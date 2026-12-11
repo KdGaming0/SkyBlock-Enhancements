@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropM
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
+import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import eu.midnightdust.lib.config.MidnightConfig;
 
 public class SkyblockEnhancementsConfig extends MidnightConfig {
@@ -59,6 +60,21 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static boolean slotManageSounds = true;
+
+    @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
+    public static Comment rarityDropGuardHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean enableRarityDropGuard = false;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static ItemRarity rarityDropGuardMinRarity = ItemRarity.RARE;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean rarityDropGuardTripleDrop = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean rarityDropGuardBlockOutsideDrop = true;
 
     // ── Tooltip Features ───────────────────────────────────────────────────────
 

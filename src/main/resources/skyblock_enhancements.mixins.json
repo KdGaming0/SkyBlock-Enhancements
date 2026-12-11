@@ -4,9 +4,12 @@
   "compatibilityLevel": "${java}",
   "mixins": [],
   "client": [
+    "dropguard.ContainerDropGuardMixin",
+    "dropguard.PlayerItemDropGuardMixin",
     "slotmanage.PlayerDropLockMixin",
     "slotmanage.SlotManageMixin",
-    "slotmanage.SlotOverlayMixin"
+    "slotmanage.SlotOverlayMixin",
+    "util.HudOverlayMixin"
   ],
   "injectors": {
     "defaultRequire": 1
