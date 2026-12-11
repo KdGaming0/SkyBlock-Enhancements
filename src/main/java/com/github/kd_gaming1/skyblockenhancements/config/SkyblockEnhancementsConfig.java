@@ -1,5 +1,10 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockCornerPosition;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropMode;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineVisibility;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
 import eu.midnightdust.lib.config.MidnightConfig;
 
 public class SkyblockEnhancementsConfig extends MidnightConfig {
@@ -8,11 +13,59 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     public static final String TOOLTIP_ENHANCEMENTS  = "tooltip_enhancements";
     public static final String GENERAL_ENHANCEMENTS  = "general_enhancements";
 
+    // ── SkyBlock Features ──────────────────────────────────────────────────────
+
     @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
-    public static Comment skyblockHeader;
+    public static Comment slotLockingHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean enableSlotLocking = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static LockCornerPosition lockCornerPosition = LockCornerPosition.TOP_LEFT;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static LockedDropMode dropLockedItemsWithQ = LockedDropMode.IN_DUNGEONS;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean showLockedSlotTint = false;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String lockedSlotTintColor = "#FF5555";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean enableSlotBinding = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static SlotBindOutlineVisibility slotBindOutlineVisibility = SlotBindOutlineVisibility.ACTIVE_ONLY;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static SlotBindLineVisibility slotBindLineVisibility = SlotBindLineVisibility.ACTIVE_ONLY;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static SlotBindLineStyle slotBindLineStyle = SlotBindLineStyle.STRAIGHT;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean slotBindMatchItemRarity = false;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String slotBindSourceColor = "#55FF55";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String slotBindTargetColor = "#5555FF";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String slotBindLineColor = "#FFFFFF";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean slotManageSounds = true;
+
+    // ── Tooltip Features ───────────────────────────────────────────────────────
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
     public static Comment tooltipHeader;
+
+    // ── General Features ───────────────────────────────────────────────────────
 
     @Comment(category = GENERAL_ENHANCEMENTS, centered = true)
     public static Comment generalHeader;

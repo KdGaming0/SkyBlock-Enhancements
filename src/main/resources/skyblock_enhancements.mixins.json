@@ -3,7 +3,11 @@
   "package": "com.github.kd_gaming1.skyblockenhancements.mixin",
   "compatibilityLevel": "${java}",
   "mixins": [],
-  "client": [],
+  "client": [
+    "slotmanage.PlayerDropLockMixin",
+    "slotmanage.SlotManageMixin",
+    "slotmanage.SlotOverlayMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

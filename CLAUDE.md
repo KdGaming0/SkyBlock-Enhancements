@@ -64,7 +64,7 @@ Rules:
 ## Documentation
 
 - `CLAUDE.md` / `AGENTS.md`: Project architecture, build setup, and workflow guidance.
-- `REBUILD_SPEC.md`: Feature list and shared infrastructure design for the 2.0 rebuild.
+- `REBUILD_SPEC.md`: Feature list, **live rebuild progress**, already-built shared infrastructure table, and verified MC `26.3` API notes. Always read this at the start of a feature chat and mark the feature (and any new shared infrastructure) `Done` when finished.
 - `IMPLEMENTATION_LOG.md`: Record of implementation decisions and reasoning. Keep entries concise (maximum 500 lines total).
 
 ## Workflow

@@ -1,0 +1,68 @@
+package com.github.kd_gaming1.skyblockenhancements.io;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotStore;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ProfileSessionTest {
+
+    @Test
+    void holdsWritesWhileGuessedAndFlushesOnConfirm(@TempDir Path root) {
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1");
+        session.register(store);
+
+        // First session: confirm profile A and save a lock.
+        session.onEnterSkyblock();
+        session.onProfileSeen("profile-a");
+        assertEquals(ProfileSession.State.CONFIRMED, session.state());
+        store.toggleLock(3);
+        session.saveAll();
+        AtomicFiles.awaitWrites();
+
+        // Reconnect: entering SkyBlock guesses profile A and loads its lock immediately.
+        session.onDisconnect();
+        session.onEnterSkyblock();
+        assertEquals(ProfileSession.State.GUESSED, session.state());
+        assertTrue(store.isLocked(3));
+
+        // Mutate while guessed, then discover we're actually on profile B:
+        // profile A must NOT be overwritten with the unconfirmed mutation!
+        store.toggleLock(4);
+        session.saveAll(); // ignored while GUESSED
+        session.onProfileSeen("profile-b");
+        AtomicFiles.awaitWrites();
+
+        assertEquals(ProfileSession.State.CONFIRMED, session.state());
+        assertFalse(store.isLocked(3));
+        assertFalse(store.isLocked(4));
+
+        // Switch back to profile A and verify slot 4 was never saved to it.
+        session.onProfileSeen("profile-a");
+        assertTrue(store.isLocked(3));
+        assertFalse(store.isLocked(4));
+    }
+
+    @Test
+    void offSkyblockUsesDefaultProfile(@TempDir Path root) {
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1");
+        session.register(store);
+
+        session.ensureOffSkyblockLoaded();
+        assertEquals(ProfileSession.State.CONFIRMED, session.state());
+        store.toggleLock(1);
+        session.saveAll();
+        AtomicFiles.awaitWrites();
+
+        session.onDisconnect();
+        session.ensureOffSkyblockLoaded();
+        assertTrue(store.isLocked(1));
+    }
+}
