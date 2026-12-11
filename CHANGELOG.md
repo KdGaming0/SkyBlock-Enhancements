@@ -1,3 +1,7 @@
+## Update 2.0.0
+
+- Complete ground-up rebuild for Minecraft 26.3 with a smaller, more polished feature set.
+
 ## Update 1.2.1
 
 ### **Auto Sprint**

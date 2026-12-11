@@ -1,36 +1,10 @@
 {
   "required": true,
   "package": "com.github.kd_gaming1.skyblockenhancements.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "plugin": "com.github.kd_gaming1.skyblockenhancements.mixin.SkyblockEnhancementsMixinPlugin",
-  "mixins": [
-  ],
+  "compatibilityLevel": "${java}",
+  "mixins": [],
+  "client": [],
   "injectors": {
     "defaultRequire": 1
-  },
-  "client": [
-    "AutoSprintMixin",
-    "ClientPacketListenerMixin",
-    "ClientPlayNetworkHandlerMixin",
-    "EntryInfoMixin",
-    "HideItemFrameMixin",
-    "LightTextureMixin",
-    "NetworkPacketMixin",
-    "OptionInstanceMixin",
-    "ProfileIdResponseMixin",
-    "PackCompatibilityMixin",
-    "PreventWeaponPlacementMixin",
-    "SignEnterToConfirmMixin",
-    "access.AbstractContainerMenuStateAccessor",
-    "access.AbstractSignEditScreenAccessor",
-    "dropguard.ContainerDropGuardMixin",
-    "dropguard.PlayerItemDropGuardMixin",
-    "potionoverlay.PotionOverlayMixin",
-    "slotmanage.PlayerDropLockMixin",
-    "slotmanage.SlotManageMixin",
-    "slotmanage.SlotOverlayMixin",
-    "savecursorposition.SaveCursorPositionMouseHandlerMixin",
-    "tooltipscroll.ClientTextTooltipAccessor",
-    "tooltipscroll.TooltipScrollGuiGraphicsMixin"
-  ]
+  }
 }

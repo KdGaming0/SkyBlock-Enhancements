@@ -46,4 +46,6 @@ graphify-out
 .graphifyignore
 .claude
 .codex
+skills/
 IMPLEMENTATION_LOG.md
+REBUILD_SPEC.md

@@ -17,51 +17,37 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
     ?.asList().orEmpty().map { it.toString() }
 
 repositories {
+    mavenCentral()
+
     fun strictMaven(url: String, alias: String, vararg groups: String) = exclusiveContent {
         forRepository { maven(url) { name = alias } }
         filter { groups.forEach(::includeGroup) }
     }
 
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
-
-    maven {
-        url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1")
-    }
-
-    exclusiveContent {
-        forRepository {
-            maven {
-                url = uri("https://maven.azureaaron.net/releases")
-            }
-        }
-        filter {
-            includeGroup("net.azureaaron")
-        }
-    }
+    strictMaven("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1", "DevAuth", "me.djtheredstoner")
+    strictMaven("https://maven.azureaaron.net/releases", "AzureAaron Maven", "net.azureaaron")
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
-    implementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
-    implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
+    loomx.applyMojangMappings()
+    modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
 
-    implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
+    modImplementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
     include("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
 
-    implementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
+    modImplementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
     include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
 
-    implementation("maven.modrinth:ui-lib:${property("deps.uilib_version")}")
-
     modRuntimeOnly("maven.modrinth:resourcepackcached:${property("deps.rpc_version")}")
-    modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.2")
+    modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${property("deps.devauth_version")}")
     modRuntimeOnly("maven.modrinth:modmenu:${property("deps.modmenu_version")}")
 
     testImplementation(platform("org.junit:junit-bom:5.10.2"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-
-    include(implementation(annotationProcessor("io.github.llamalad7:mixinextras-fabric:0.5.3")!!)!!)
 }
 
 loom {
@@ -76,8 +62,6 @@ loom {
         vmArgs("-Dmixin.debug.export=true") // Exports transformed classes for debugging
         runDir = "../../run" // Shares the run directory between versions
     }
-
-    log4jConfigs.from(file("log4j-dev.xml"))
 }
 
 java {
@@ -104,14 +88,21 @@ tasks {
             register("name", "mod.name")
             register("version", "mod.version")
             register("minecraft", "mod.mc_compat")
-            register("ui_lib", "deps.uilib_version")
             register("fabric_api", "deps.fabric_api")
             register("hm_api", "deps.hm_api_version")
             register("fabricloader", "deps.fabric_loader")
-            register("architectury_api", "deps.architectury_api_version")
+            put("java", "JAVA_${requiredJava.majorVersion}")
         }
 
-        filesMatching("fabric.mod.json") { expand(props) }
+        inputs.property("java", "JAVA_${requiredJava.majorVersion}")
+        filesMatching(listOf("fabric.mod.json", "*.mixins.json")) { expand(props) }
+    }
+
+    val modId = property("mod.id") as String
+    jar {
+        from(rootProject.file("LICENSE")) {
+            rename { fileName -> "${fileName}_$modId" }
+        }
     }
 
     // Builds the version into a shared folder in `build/libs/${mod version}/`
@@ -144,10 +135,15 @@ if (sc.current.version in compatibleVersions) {
         displayName.set("${property("mod.name")} v${property("mod.version")} for mc${sc.current.version}")
         version.set("v${property("mod.version")}-mc${sc.current.version}")
         changelog.set(publishChangelog)
-        type.set(STABLE)
+        val modVersion = property("mod.version").toString()
+        type.set(when {
+            "alpha" in modVersion -> ALPHA
+            "beta" in modVersion -> BETA
+            else -> STABLE
+        })
         modLoaders.add("fabric")
 
-        dryRun.set(providers.environmentVariable("MODRINTH_TOKEN").getOrNull() == null)
+        dryRun.set(listOf("MODRINTH_TOKEN", "CURSEFORGE_TOKEN").any { providers.environmentVariable(it).orNull == null })
 
         val modrinthId = providers.gradleProperty("publish.modrinth").orNull
         if (!modrinthId.isNullOrEmpty()) {
@@ -156,7 +152,6 @@ if (sc.current.version in compatibleVersions) {
                 accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
                 requires { slug = "P7dR8mSH" } // Fabric API
-                requires { slug = "AOEDs9Al" } // UI Lib
                 optional { slug = "mOgUt4GM" } // ModMenu
                 embeds   { slug = "codAaoxh" } // MidnightLib
             }
@@ -170,7 +165,6 @@ if (sc.current.version in compatibleVersions) {
                 minecraftVersions.addAll(compatibleVersions)
                 client.set(true)
                 requires { slug = "fabric-api" } // Fabric API
-                requires { slug = "ui" } // UI Lib
                 optional { slug = "modmenu" } // ModMenu
                 embeds   { slug = "midnightlib" } // MidnightLib
             }
