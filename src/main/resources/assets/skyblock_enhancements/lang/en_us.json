@@ -87,6 +87,16 @@
   "skyblock_enhancements.midnightconfig.enum.CursorFilterMode.WHITELIST": "Whitelist",
   "skyblock_enhancements.midnightconfig.enum.CursorFilterMode.BLACKLIST": "Blacklist",
 
+  "skyblock_enhancements.midnightconfig.potionOverlayHeader": "Potion & Compactor Overlay",
+  "skyblock_enhancements.midnightconfig.enablePotionOverlay": "Enable Potion & Compactor Status Overlay",
+  "skyblock_enhancements.midnightconfig.enablePotionOverlay.tooltip": "Shows a colored tint on enabled/disabled slots in the Toggle Potion Effects and Personal Compactor GUIs. Green = enabled, Red = disabled.",
+  "skyblock_enhancements.midnightconfig.enabledPotionOverlayColor": "Enabled Slot Color",
+  "skyblock_enhancements.midnightconfig.enabledPotionOverlayColor.tooltip": "Overlay color for enabled potion effects and personal compactor items (#RRGGBB).",
+  "skyblock_enhancements.midnightconfig.disabledPotionOverlayColor": "Disabled Slot Color",
+  "skyblock_enhancements.midnightconfig.disabledPotionOverlayColor.tooltip": "Overlay color for disabled potion effects and personal compactor items (#RRGGBB).",
+  "skyblock_enhancements.midnightconfig.potionOverlayAlpha": "Overlay Opacity",
+  "skyblock_enhancements.midnightconfig.potionOverlayAlpha.tooltip": "Transparency of the status overlay. Range: 0 (invisible) to 255 (fully opaque).",
+
   "skyblock_enhancements.midnightconfig.tooltipHeader": "Tooltip Features",
   "skyblock_enhancements.midnightconfig.generalHeader": "General Features",
 

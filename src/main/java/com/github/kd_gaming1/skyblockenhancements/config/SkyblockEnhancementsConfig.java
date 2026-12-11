@@ -97,6 +97,21 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static List<String> saveCursorPositionFilterList = new ArrayList<>();
 
+    @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
+    public static Comment potionOverlayHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean enablePotionOverlay = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String enabledPotionOverlayColor = "#44FF44";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isColor = true)
+    public static String disabledPotionOverlayColor = "#FF4444";
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isSlider = true, min = 0, max = 255)
+    public static int potionOverlayAlpha = 102;
+
     // ── Tooltip Features ───────────────────────────────────────────────────────
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
