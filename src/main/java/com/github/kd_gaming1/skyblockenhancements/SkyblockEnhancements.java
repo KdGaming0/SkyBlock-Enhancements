@@ -23,7 +23,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        MidnightConfig.init(MOD_ID, SkyblockEnhancementsConfig.class);
+        MidnightConfig.register(MOD_ID, SkyblockEnhancementsConfig.class);
         boolean devEnv = FabricLoader.getInstance().isDevelopmentEnvironment();
         if (!devEnv) {
             SkyblockEnhancementsConfig.hideDevOnlyEntries(MOD_ID);

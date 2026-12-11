@@ -2,6 +2,11 @@ package com.github.kd_gaming1.skyblockenhancements.mixin.slotmanage;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotOverlayRenderer;
+//? if >=26.4 {
+import java.util.List;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//?}
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -24,7 +29,43 @@ public abstract class SlotOverlayMixin {
     @Shadow @Final protected AbstractContainerMenu menu;
     @Shadow protected int leftPos;
     @Shadow protected int topPos;
-    @Shadow protected Slot hoveredSlot;
+    //? if >=26.4 {
+    @Shadow @Final private List<SlotGroup> slotGroups;
+
+    @Shadow
+    protected abstract SlotWidget getHoveredSlot();
+
+    @Inject(method = "extractSlots", at = @At("TAIL"))
+    private void sbe$renderSlotOverlays(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        SlotWidget hoveredWidget = getHoveredSlot();
+        Slot hovered = hoveredWidget != null ? hoveredWidget.slot() : null;
+        boolean inInventory = (Object) this instanceof InventoryScreen;
+        for (SlotGroup group : this.slotGroups) {
+            for (SlotWidget widget : group.children()) {
+                Slot slot = widget.slot();
+                if (!slot.isActive()) {
+                    continue;
+                }
+                int x = widget.getX() + 1;
+                int y = widget.getY() + 1;
+                SlotOverlayRenderer.renderSlotDecorations(graphics, slot, hovered, inInventory, x, y);
+                SlotOverlayRenderer.renderLock(graphics, slot, x, y);
+            }
+        }
+    }
+
+    @Inject(method = "extractContents", at = @At("TAIL"))
+    private void sbe$renderLines(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        SlotWidget hoveredWidget = getHoveredSlot();
+        Slot hovered = hoveredWidget != null ? hoveredWidget.slot() : null;
+        SlotManager.setHoveredSlot(hovered);
+        if ((Object) this instanceof InventoryScreen) {
+            SlotOverlayRenderer.renderLines(
+                    graphics, leftPos, topPos, graphics.mouseX(), graphics.mouseY(), hovered, menu.slots);
+        }
+    }
+    //?} else {
+    /*@Shadow protected Slot hoveredSlot;
 
     @Inject(
             method = "extractSlot",
@@ -49,4 +90,5 @@ public abstract class SlotOverlayMixin {
             SlotOverlayRenderer.renderLines(graphics, leftPos, topPos, mouseX, mouseY, this.hoveredSlot, menu.slots);
         }
     }
+    *///?}
 }

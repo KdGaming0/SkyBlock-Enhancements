@@ -1,6 +1,13 @@
 package com.github.kd_gaming1.skyblockenhancements.mixin.potionoverlay;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay.PotionOverlayRenderer;
+//? if >=26.4 {
+import java.util.List;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+//?}
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
@@ -16,9 +23,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AbstractContainerScreen.class)
 public abstract class PotionOverlayMixin {
 
-    @Inject(method = "extractSlot", at = @At("TAIL"))
+    //? if >=26.4 {
+    @Shadow @Final private List<SlotGroup> slotGroups;
+
+    @Inject(method = "extractSlots", at = @At("TAIL"))
+    private void sbe$renderPotionOverlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+        for (SlotGroup group : this.slotGroups) {
+            for (SlotWidget widget : group.children()) {
+                Slot slot = widget.slot();
+                if (!slot.isActive()) {
+                    continue;
+                }
+                PotionOverlayRenderer.render(graphics, screen, slot, widget.getX() + 1, widget.getY() + 1);
+            }
+        }
+    }
+    //?} else {
+    /*@Inject(method = "extractSlot", at = @At("TAIL"))
     private void sbe$renderPotionOverlay(
             GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         PotionOverlayRenderer.render(graphics, (AbstractContainerScreen<?>) (Object) this, slot);
     }
+    *///?}
 }

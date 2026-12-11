@@ -3,6 +3,9 @@ package com.github.kd_gaming1.skyblockenhancements.mixin.slotmanage;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.mojang.blaze3d.platform.InputConstants;
+//? if >=26.4 {
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//?}
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -33,13 +36,32 @@ public abstract class SlotManageMixin {
     @Unique
     private boolean sbe$performingBoundSwap;
 
+    //? if >=26.4 {
     @Shadow
+    protected abstract SlotWidget getHoveredSlot();
+
+    @Shadow
+    protected abstract void slotClicked(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput);
+
+    @Unique
+    private Slot sbe$hoveredSlot(double x, double y) {
+        SlotWidget widget = getHoveredSlot();
+        return widget != null ? widget.slot() : null;
+    }
+    //?} else {
+    /*@Shadow
     private Slot getHoveredSlot(double x, double y) {
         return null;
     }
 
     @Shadow
     protected abstract void slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput containerInput);
+
+    @Unique
+    private Slot sbe$hoveredSlot(double x, double y) {
+        return getHoveredSlot(x, y);
+    }
+    *///?}
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void sbe$onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
@@ -54,7 +76,7 @@ public abstract class SlotManageMixin {
         if (SlotManager.isEditKeyDown()) {
             SlotManager.notifyEditModeClick();
             if (inInventory && bindEnabled) {
-                Slot slot = getHoveredSlot(event.x(), event.y());
+                Slot slot = sbe$hoveredSlot(event.x(), event.y());
                 if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     SlotManager.beginBindPress(slot);
                 } else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && slot != null) {
@@ -68,7 +90,7 @@ public abstract class SlotManageMixin {
         if (!inInventory || !bindEnabled || !event.hasShiftDown()) {
             return;
         }
-        Slot slot = getHoveredSlot(event.x(), event.y());
+        Slot slot = sbe$hoveredSlot(event.x(), event.y());
         if (slot == null || !(slot.container instanceof Inventory)) {
             return;
         }
@@ -91,7 +113,11 @@ public abstract class SlotManageMixin {
             }
             sbe$performingBoundSwap = true;
             try {
-                slotClicked(source, source.index, hotbarButton, ContainerInput.SWAP);
+                //? if >=26.4 {
+                slotClicked(null, source.index, hotbarButton, ContainerInput.SWAP);
+                //?} else {
+                /*slotClicked(source, source.index, hotbarButton, ContainerInput.SWAP);
+                *///?}
             } finally {
                 sbe$performingBoundSwap = false;
             }
@@ -116,7 +142,7 @@ public abstract class SlotManageMixin {
         }
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && swallowedPress) {
             if (bindEnabled && (Object) this instanceof InventoryScreen) {
-                SlotManager.finishBindRelease(getHoveredSlot(event.x(), event.y()));
+                SlotManager.finishBindRelease(sbe$hoveredSlot(event.x(), event.y()));
             } else {
                 SlotManager.finishBindRelease(null);
             }
@@ -125,10 +151,15 @@ public abstract class SlotManageMixin {
     }
 
     @Inject(
-            method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+            method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
             at = @At("HEAD"),
             cancellable = true)
-    private void sbe$blockLockedSlot(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    //? if >=26.4 {
+    private void sbe$blockLockedSlot(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+        Slot slot = slotWidget != null ? slotWidget.slot() : null;
+    //?} else {
+    /*private void sbe$blockLockedSlot(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    *///?}
         if (!SkyblockEnhancementsConfig.enableSlotLocking || sbe$performingBoundSwap) {
             return;
         }

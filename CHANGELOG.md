@@ -1,6 +1,42 @@
 ## Update 2.0.0
 
-- Complete ground-up rebuild for Minecraft 26.3 with a smaller, more polished feature set.
+SkyBlock Enhancements 2.0 is a ground-up rebuild for **Minecraft 26.3 & 26.4** focused on a smaller, cleaner, and more polished set of quality-of-life features.
+
+### **Platform & Dependencies**
+- Updated to **Minecraft 26.3 & 26.4** (Fabric).
+- **UI Lib is no longer required** — only Fabric API is needed alongside SkyBlock Enhancements.
+- Switched the project license to **GNU GPL v3.0**.
+
+### **What's New & Improved (vs. 1.x)**
+- **Slot Locking & Binding:**
+  - Automatically migrates your 1.x slot lock files into a new per-profile storage layout.
+  - Upgraded binding controls: click or drag in either direction, unbind from either end, and bind multiple inventory slots to the same hotbar slot.
+  - Added Straight / Elbow connecting lines, separate line visibility options (including Hover Only), hover-focused dimming, live preview lines while binding, optional locked-slot tint, optional item-rarity color matching, and a sound toggle.
+- **Missing & Not-Maxed Enchantments:**
+  - Replaced the old Shift toggle with three display modes: **Compact Until Shift**, **Shift Only**, or **Always**.
+  - Added a **Not-Maxed Target** setting to compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
+  - Added separate **exclusion lists** to hide unwanted enchantments from the missing or not-maxed lists.
+- **Rarity Drop Guard:**
+  - Drop-guard action-bar warnings now stay visible over SkyBlock's stats bar instead of being immediately overwritten.
+- **Save Cursor Position:**
+  - Added a **"Never Reset"** option to always keep your last cursor position when opening container menus, while keeping Pause and Chat screens centered.
+- **Potion & Compactor Overlay:**
+  - No longer tints items in your own player inventory slots.
+- **Subtle Resource Pack Warning:**
+  - Replaced the bright red incompatible resource pack banner and blocking confirmation popup with a subtle translucent row tint and a small corner `!` marker with a hover tooltip.
+- **Fullbright:**
+  - Rebuilt for the modern lightmap shader with automatic Iris shader gamma fallback, and fixed Minecraft options saving while gamma mode is active.
+- **Auto Sprint, No Double Sneak & Hide Item Frames:**
+  - Rebuilt cleanly for Minecraft 26.3 & 26.4.
+
+### **Removed from 1.x**
+These features may comeback if interest is expressed, but they are not currently planned for 2.x:
+- **Reminders** (`/remindme` and its GUI) and **Kat Pet Upgrade Reminders**
+- **Item Price Tooltips** (AH / Bazaar)
+- **Tooltip Scrolling**
+- **Enter to Confirm Signs**
+- **Command Confirmation Disabler**
+- **Prevent Weapon Placement** (no longer needed, as those items can no longer be placed)
 
 ## Update 1.2.1
 

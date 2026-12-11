@@ -78,11 +78,11 @@ public final class HudFeedback {
     }
 
     public static void playUiSound(Holder<SoundEvent> sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 0.25f));
     }
 
     public static void playUiSound(SoundEvent sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        playUiSound(Holder.direct(sound), pitch);
     }
 
     /** Plays a subtle positive (higher pitch) or negative (lower pitch) UI click sound. */

@@ -1,89 +1,151 @@
-<div align="center">
+<div align="center" style="text-align: center">
 
-![Header](https://cdn.modrinth.com/data/cached_images/ea1d22fd7a048f2952455c521f1f3ee106ed156b.webp)
+[![Available on Modrinth](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/modrinth_vector.svg)](https://modrinth.com/mod/skyblock-enhancements) [![Chat with us on Discord](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/social/discord-plural_vector.svg)](https://discord.gg/FCPP2WPZ3U) [![Requires Fabric API](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/requires/fabric-api_vector.svg)](https://modrinth.com/mod/fabric-api)
 
-[![Download on Modrinth](https://raw.githubusercontent.com/intergrav/devins-badges/c7fd18efdadd1c3f12ae56b49afd834640d2d797/assets/cozy/available/modrinth_vector.svg)](https://modrinth.com/mod/skyblock-enhancements)
-[![Requires Fabric API](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/requires/fabric-api_vector.svg)](https://modrinth.com/mod/fabric-api)
-[![Modrinth Downloads](https://img.shields.io/modrinth/dt/skyblock-enhancements?color=00AF5C&label=downloads&logo=modrinth)](https://modrinth.com/mod/skyblock-enhancements)
+[![Modrinth Downloads](https://img.shields.io/modrinth/dt/skyblock-enhancements?color=00AF5C&label=downloads&logo=modrinth&style=flat-square)](https://modrinth.com/mod/skyblock-enhancements) [![Join Fluxer](https://img.shields.io/badge/Join-Fluxer-5865F2?style=flat-square)](https://fluxer.gg/3jJy9cp6)
+
+# SkyBlock Enhancements
 
 **Small but meaningful quality-of-life improvements for Hypixel SkyBlock.**
 
 </div>
 
-## ✨ Features
+<div align="center" style="text-align: center">
 
-### Skyblock Enhancements
-- **Auto Sprint**: Automatically sprint when moving forward in SkyBlock. Disabled by default, with a separate option for sprinting in water.
-- **Missing Enchants**: Identify missing and non-maxed enchantments directly in item tooltips.
-  - *Configurable*: Option to only show when holding `Shift`.
-- **Prevent Weapon Placement**: Stops weapons like Spirit Sceptre from being placed accidentally.
-- **Enter to Confirm Signs**: Press Enter to confirm Hypixel input signs (optionally all signs).
-- **Kat Pet Upgrade Reminders**: Set reminders for pet upgrades at Kat, with configurable sound alerts.
-- **General Reminders** (`/remindme`): Create and manage custom reminders with real-time or play-time triggers, repeating options, and multiple output types (chat, title box, sound, or chat + title). Includes a graphical interface (`/remindme gui`) for easy management.
-- **Slot Locking & Binding**: Link inventory slots to hotbar slots for quick item swapping. Hold the Slot Edit key (default **L**) and left-click an inventory slot, then a hotbar slot, to create the link.
-  - Hold down Shift and click one of the bound slots to instantly swap the item between the inventory and hotbar slot.
-  - Press L quickly to lock a slot, preventing accidental item movement. Press L again to unlock.
+<img src="https://cdn.modrinth.com/data/cached_images/ea1d22fd7a048f2952455c521f1f3ee106ed156b.webp" alt="SkyBlock Enhancements header">
 
-### Tooltip Enhancements
-- **Price Tooltips**: Shows AH Lowest BIN and Bazaar prices in item tooltips while on SkyBlock.
-- **Tooltip Scroll**: Scroll long tooltips vertically with configurable speed, optional top anchoring, and inverted scroll direction. Optional horizontal scrolling is also available.
+</div>
 
-### General Enhancements
-- **Fullbright**: Configurable fullbright with keybind toggle (G key), adjustable strength, and Iris shader compatibility.
-- **No Double Sneak**: Prevents accidental double-sneak.
-- **Hide Item Frames**: Hides item frame entities.
-- **Disable Resource Pack Compatibility Warning**: Removes the compatibility warning when loading resource packs.
-- **Command Confirmation Disabler**: Hides "Command execution requires confirmation" prompts.
-- **Hide Texture Errors**: Suppresses texture signature errors in logs.
+## Features
 
-### Configuration
-- **In-Game Config**: Customize all features via the MidnightConfig menu or with `/skyblockenhancements config`.
+- **[Slot Locking & Binding](#slot-locking--binding):** Lock inventory slots against accidental moves or drops, and bind inventory slots to hotbar slots for one-click swapping.
+- **[Rarity Drop Guard](#rarity-drop-guard):** Prevent accidentally dropping valuable SkyBlock items.
+- **[Save Cursor Position](#save-cursor-position):** Keep your cursor where you left it when switching between SkyBlock menus.
+- **[Potion & Compactor Overlay](#potion--compactor-overlay):** Highlight enabled and disabled slots in Toggle Potion Effects and Personal Compactor menus.
+- **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
+- **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
+- **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
+- **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, and hidden item frames.
 
-## 📥 Downloads
+### Slot Locking & Binding
 
-Download on **Modrinth**.
+Keep important items safe and swap gear quickly between your inventory and hotbar. All locks and binds are saved per account and per SkyBlock profile so different profiles never overwrite each other.
 
-[<img height="40" src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/modrinth_vector.svg">](https://modrinth.com/mod/skyblock-enhancements)
+- **Locking Slots:** Tap the Slot Edit key (<kbd>L</kbd> by default) while hovering over a player inventory slot in any container screen to lock or unlock it. Locked slots cannot be clicked or moved, and Q-drop behavior can be set to **Never**, **In Dungeons Only**, or **Always**.
+- **Binding Slots:** Hold the Slot Edit key in your inventory to enter bind mode, then click or drag between an inventory slot and a hotbar slot (in either direction). You can bind multiple inventory slots to the same hotbar slot.
+- **Swapping & Unbinding:** <kbd>Shift</kbd> + Left-click a bound slot to swap the items between the inventory and hotbar. <kbd>Shift</kbd> + Right-click (or Right-click while in bind mode) to unbind from either end.
+- **Customization:** Choose the lock icon corner, optional locked-slot tint, outline and connecting line visibility (including **Hover Only**), **Straight** or **Elbow** lines, hover-focused dimming, optional item-rarity color matching, custom colors, and UI sound feedback.
 
-## 📦 Skyblock Enhanced Modpack
+### Rarity Drop Guard
 
-Also check out the **Skyblock Enhanced** modpack! It's an easy-to-install modpack that includes **SkyBlock Enhancements** along with many other essential mods. It comes pre-configured, so you can simply install and play with everything you need.
+Prevent accidentally dropping SkyBlock items over a chosen minimum rarity (default **Rare**).
 
-[<img height="40" src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/modrinth_vector.svg">](https://modrinth.com/modpack/skyblock-enhanced-modern-edition)
+- Protects items at or above your chosen minimum SkyBlock rarity (default **Rare**), covering both pressing the drop key and dragging items outside an inventory screen.
+- **Triple-Drop Escape Hatch:** Let's you drop items above minimum rarity by trying to dorp it three times in a short time window.
 
-## 🌐 Server Hosting Partner
+### Save Cursor Position
 
-In need of your own server? I partner with **Bisect Hosting** to bring you reliable game servers. Whether you play Minecraft or another title, they deliver high‑performance hardware and fast support.
+Saves the cursor position when switching between menus fast.
 
-Use code **SBE** at checkout for **25% off** your first purchase.
+- Configurable timeout window (in milliseconds), or enable **Never Reset** to always restore your last cursor position when opening a container.
+- Optional **Whitelist** or **Blacklist** filtering by menu title.
 
-[![Bisect Hosting](https://cdn.modrinth.com/data/cached_images/01502d9d41e784dfa18a3a1903a3e906cde1af1f.webp)](https://bisecthosting.com/SBE)
+### Potion & Compactor Overlay
 
-[**🎮 Get 25% Off with Bisect Hosting**](https://bisecthosting.com/SBE)
+Renders configurable colored overlays over toggleable slots in Hypixel's **Toggle Potion Effects** and **Personal Compactor** menus (green for enabled, red for disabled by default).
 
-## 🛠️ Installation
+### Auto Sprint
 
-1. Install **Minecraft** with the **Fabric Loader**.
-2. Download the latest `.jar` file from [Modrinth](https://modrinth.com/mod/skyblock-enhancements).
-3. Ensure you have the **Fabric API** and **UI Lib** installed in your `mods` folder.
-4. Drag and drop the `SkyBlock Enhancements` `.jar` file into your `.minecraft/mods` folder.
-5. Launch the game!
+Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open. Disabled by default.
 
-## 💻 Commands
+### Missing & Not-Maxed Enchantments
 
-Access the mod's features using the following commands:
+Appends missing enchantments and enchantments below their target max level directly to the item tooltip.
 
-| Command | Description |
-| :--- | :--- |
-| `/skyblockenhancements` | Open the main configuration menu. |
-| `/skyblockenhancements config` | Alternate way to open the configuration menu. |
-| `/remindme create <amount> <unit> <trigger> <output> message <message>` | Create a custom reminder. |
-| `/remindme gui` | Open the graphical reminder management interface. |
-| `/remindme list` | List all active reminders. |
-| `/remindme remove <id>` | Remove a specific reminder. |
-| `/remindme toggle <id>` | Toggle a reminder on or off. |
-| `/remindme snooze <id> <amount> <unit>` | Delay a reminder. |
+- **Display Modes:** Choose between **Compact Until Shift** (shows a summary line that expands when holding <kbd>Shift</kbd>), **Shift Only**, or **Always**.
+- **Not-Maxed Target:** Compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
+- **Exclusion Lists:** Hide specific enchantments from the missing list, the not-maxed list, or both.
+- Enchantment data is loaded from a local cache and refreshed in the background from the NEU repository.
 
-> Licensed under the GNU General Public License v3.0 (GPL-3.0-or-later).
+### Fullbright
 
-> AI tools were extensively used during the development of this project.
+Adjustable **0–100%** fullbright without messing up Minecraft's normal brightness slider.
+
+- **Shader Path (Default):** Uses a lightweight lightmap shader override that leaves your vanilla brightness setting untouched.
+- **Iris & Gamma Fallback:** Automatically switches to gamma mode when Iris shaders are active (or if you prefer gamma mode in settings).
+- Includes an optional keybind toggle (unbound by default).
+
+### General Quality-of-Life
+
+- **No Double Sneak:** Filters stale server pose updates for your player when sneaking and unsneaking rapidly on high ping, preventing camera bounce.
+- **Subtle Resource Pack Warning:** Replaces Minecraft's bright red incompatible resource pack banner and blocking confirmation popup with a subtle translucent row tint and a small corner `!` marker whose tooltip shows the version mismatch note.
+- **Hide Item Frames:** Optionally hides the item frame model when a frame holds an item, leaving only the displayed item visible.
+
+## Keybinds and Commands
+
+| Action | Key / Command |
+| --- | --- |
+| Lock / unlock slot (tap) or bind slots (hold) | <kbd>L</kbd> (rebindable) |
+| Swap bound slots | <kbd>Shift</kbd> + Left-click |
+| Unbind slot | <kbd>Shift</kbd> + Right-click |
+| Toggle Fullbright | Unbound by default (set in Controls) |
+| Open settings | `/sbe` or `/skyblockenhancements` |
+| Open settings (alias) | `/sbe config` or `/skyblockenhancements config` |
+
+You can change keybinds in **Options → Controls → Key Binds** under **SkyBlock Enhancements**, and open the settings anytime through `/sbe` or [Mod Menu](https://modrinth.com/mod/modmenu).
+
+## Installation
+
+Client-side only. Putting it on a server does nothing.
+
+You need [Fabric Loader](https://fabricmc.net/use/installer/) and [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
+
+Drop Fabric API and the [latest SkyBlock Enhancements](https://modrinth.com/mod/skyblock-enhancements/versions) into your `mods` folder, and you are ready to play. MidnightLib and HM API are included in the mod, so you don't need to download them separately.
+
+SkyBlock Enhancements 2.0 supports **Minecraft 26.3** for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
+
+If you want a complete modpack for Hypixel SkyBlock, you can use my [SkyBlock Enhanced modpack](https://modrinth.com/modpack/skyblock-enhanced). It includes this mod and many other SkyBlock mods, giving you everything you may need in one download.
+
+## Compatibility
+
+Should work with most Fabric mods, including Sodium and Iris (Fullbright automatically switches to gamma mode while an Iris shader pack is active). Found a conflict? [Report it](https://github.com/KdGaming0/SkyBlock-Enhancements/issues).
+
+## FAQ
+
+**Is this allowed on Hypixel?**
+
+SkyBlock Enhancements is client-side and focuses on visual and quality-of-life improvements without automating gameplay or breaking vanilla rules. As with any mod, use it at your own discretion.
+
+**How do I open the settings?**
+
+Type `/sbe config` or `/skyblockenhancements config` in-game, or open the config screen from Mod Menu.
+
+**I'm updating from 1.x. Will I lose my slot locks?**
+
+No. Your 1.x slot lock files are automatically migrated into the new per-profile storage layout the first time you join SkyBlock. Version 2.0 is a ground-up rebuild for Minecraft 26.3, so a few things changed:
+
+## Support & Community
+
+Found a bug or have a feature request? Come say hi.
+
+- **Chat:** [Discord](https://discord.gg/FCPP2WPZ3U) or [Fluxer](https://fluxer.gg/3jJy9cp6)
+- **Bug reports:** [GitHub Issues](https://github.com/KdGaming0/SkyBlock-Enhancements/issues)
+- **Source code:** [GitHub](https://github.com/KdGaming0/SkyBlock-Enhancements)
+
+If you'd like to support development, you can do so on [Ko-fi](https://ko-fi.com/kdgaming1). Every contribution is appreciated.
+
+## Need a Minecraft Server?
+
+[![Bisect Hosting Banner](https://www.bisecthosting.com/partners/custom-banners/8a1e1ba8-343f-4e31-a276-a1eba99388f3.webp)](https://www.bisecthosting.com/SBE)
+
+SkyBlock Enhancements is partnered with **Bisect Hosting**. They're great for modded Minecraft, set up fast, and their support actually answers. Use code **SBE** for **25% off** your first month.
+
+👉 [Get a server here](https://www.bisecthosting.com/SBE). Every server bought through this link supports SkyBlock Enhancements' development.
+
+## Credits & Attribution
+
+**Libraries & Data**
+
+- [MidnightLib](https://modrinth.com/mod/midnightlib) by MidnightDust: the settings menu.
+- [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron: Hypixel Mod API client, used for SkyBlock and dungeon detection.
+- [NotEnoughUpdates (NEU) Repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO): enchantment definitions used for Missing & Not-Maxed Enchantments.

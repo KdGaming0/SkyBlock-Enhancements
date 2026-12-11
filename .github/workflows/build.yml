@@ -23,6 +23,7 @@ jobs:
       matrix:
         project:
           - "26.3"
+          - "26.4"
 
     steps:
       - uses: actions/checkout@v4

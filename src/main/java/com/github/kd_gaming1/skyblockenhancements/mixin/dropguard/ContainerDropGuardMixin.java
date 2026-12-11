@@ -2,6 +2,9 @@ package com.github.kd_gaming1.skyblockenhancements.mixin.dropguard;
 
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.dropguard.DropGuard;
+//? if >=26.4 {
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//?}
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -32,10 +35,15 @@ public abstract class ContainerDropGuardMixin {
     @Shadow @Final protected AbstractContainerMenu menu;
 
     @Inject(
-            method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+            method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
             at = @At("HEAD"),
             cancellable = true)
-    private void sbe$guardRareDrop(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    //? if >=26.4 {
+    private void sbe$guardRareDrop(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+        Slot slot = slotWidget != null ? slotWidget.slot() : null;
+    //?} else {
+    /*private void sbe$guardRareDrop(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    *///?}
         ItemStack stack;
         String context;
         if (slotId == -999) {

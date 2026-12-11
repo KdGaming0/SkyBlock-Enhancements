@@ -86,13 +86,22 @@ public abstract class PackCompatibilityMixin {
     }
 
     @Inject(method = "extractContent", at = @At("TAIL"))
+    //? if >=26.4 {
     private void sbe$renderSubtleCompatibilityBadge(
+            GuiGraphicsExtractor graphics,
+            boolean isHovering,
+            CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    //?} else {
+    /*private void sbe$renderSubtleCompatibilityBadge(
             GuiGraphicsExtractor graphics,
             int mouseX,
             int mouseY,
             boolean isHovering,
             float partialTick,
             CallbackInfo ci) {
+    *///?}
         if (!SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning) {
             return;
         }

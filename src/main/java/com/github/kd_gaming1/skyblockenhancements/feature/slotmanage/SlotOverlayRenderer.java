@@ -5,7 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsCon
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
@@ -43,17 +43,28 @@ public final class SlotOverlayRenderer {
 
     /** Renders the padlock sprite on locked player-inventory slots. */
     public static void renderLock(GuiGraphicsExtractor graphics, Slot slot) {
+        renderLock(graphics, slot, slot.x, slot.y);
+    }
+
+    /** Renders the padlock sprite on locked player-inventory slots at the given screen/local position. */
+    public static void renderLock(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
         if (!SkyblockEnhancementsConfig.enableSlotLocking) {
             return;
         }
         if (!(slot.container instanceof Inventory) || !SlotManager.isLocked(slot.getContainerSlot())) {
             return;
         }
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, lockSprite(), slot.x, slot.y, 16, 16);
+        graphics.blitSprite(GuiPipeline.TEXTURED, lockSprite(), x, y, 16, 16);
     }
 
     /** Renders optional locked-slot tint and per-slot bind outlines below item decorations. */
     public static void renderSlotDecorations(GuiGraphicsExtractor graphics, Slot slot, Slot hoveredSlot, boolean inInventory) {
+        renderSlotDecorations(graphics, slot, hoveredSlot, inInventory, slot.x, slot.y);
+    }
+
+    /** Renders optional locked-slot tint and per-slot bind outlines at the given screen/local position. */
+    public static void renderSlotDecorations(
+            GuiGraphicsExtractor graphics, Slot slot, Slot hoveredSlot, boolean inInventory, int x, int y) {
         if (!(slot.container instanceof Inventory)) {
             return;
         }
@@ -64,7 +75,7 @@ public final class SlotOverlayRenderer {
                 && SlotManager.isLocked(containerSlot)) {
             int tint = ColorUtil.parseArgb(
                     SkyblockEnhancementsConfig.lockedSlotTintColor, LOCK_TINT_ALPHA, LOCK_FALLBACK_RGB);
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, tint);
+            graphics.fill(x, y, x + 16, y + 16, tint);
         }
 
         if (!inInventory || !SkyblockEnhancementsConfig.enableSlotBinding) {
@@ -74,11 +85,11 @@ public final class SlotOverlayRenderer {
         Integer activeAnchor = SlotManager.getActiveBindAnchorSlot();
         if (activeAnchor != null && (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress())) {
             if (activeAnchor == containerSlot) {
-                graphics.outline(slot.x, slot.y, 16, 16, (pulseAlpha() << 24) | PENDING_RGB);
+                graphics.outline(x, y, 16, 16, (pulseAlpha() << 24) | PENDING_RGB);
                 return;
             }
             if (slot == hoveredSlot && isOppositeSide(activeAnchor, containerSlot)) {
-                graphics.outline(slot.x, slot.y, 16, 16, (0xEE << 24) | VALID_TARGET_RGB);
+                graphics.outline(x, y, 16, 16, (0xEE << 24) | VALID_TARGET_RGB);
                 return;
             }
         }
@@ -89,10 +100,10 @@ public final class SlotOverlayRenderer {
         Map<Integer, Integer> binds = SlotManager.getCurrentBindings();
         if (binds.containsKey(containerSlot)) {
             int rgb = resolveSlotRgb(slot, SkyblockEnhancementsConfig.slotBindSourceColor);
-            graphics.outline(slot.x, slot.y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+            graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
         } else if (containerSlot >= 0 && containerSlot <= 8 && binds.containsValue(containerSlot)) {
             int rgb = resolveSlotRgb(slot, SkyblockEnhancementsConfig.slotBindTargetColor);
-            graphics.outline(slot.x, slot.y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+            graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
         }
     }
 

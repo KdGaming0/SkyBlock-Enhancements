@@ -41,7 +41,9 @@ dependencies {
     modImplementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
     include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
 
-    modRuntimeOnly("maven.modrinth:resourcepackcached:${property("deps.rpc_version")}")
+    sc.properties.rawOrNull("deps", "rpc_version")?.toString()?.takeIf(String::isNotBlank)?.let {
+        modRuntimeOnly("maven.modrinth:resourcepackcached:$it")
+    }
     modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${property("deps.devauth_version")}")
     modRuntimeOnly("maven.modrinth:modmenu:${property("deps.modmenu_version")}")
 

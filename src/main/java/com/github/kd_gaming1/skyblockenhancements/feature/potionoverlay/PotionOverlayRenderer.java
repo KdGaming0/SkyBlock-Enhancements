@@ -46,9 +46,17 @@ public final class PotionOverlayRenderer {
     }
 
     /**
-     * Called from {@code PotionOverlayMixin} at the tail of {@code AbstractContainerScreen#extractSlot}.
+     * Called from {@code PotionOverlayMixin} for each rendered container slot.
      */
     public static void render(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
+        render(graphics, screen, slot, slot.x, slot.y);
+    }
+
+    /**
+     * Called from {@code PotionOverlayMixin} for each rendered container slot at the given coordinates.
+     */
+    public static void render(
+            GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot, int x, int y) {
         if (!SkyblockEnhancementsConfig.enablePotionOverlay || slot.container instanceof Inventory) {
             return;
         }
@@ -69,7 +77,7 @@ public final class PotionOverlayRenderer {
         int rgb = status == PotionStatus.ENABLED
                 ? ColorUtil.parseRgb(SkyblockEnhancementsConfig.enabledPotionOverlayColor, DEFAULT_ENABLED_RGB)
                 : ColorUtil.parseRgb(SkyblockEnhancementsConfig.disabledPotionOverlayColor, DEFAULT_DISABLED_RGB);
-        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, (alpha << 24) | rgb);
+        graphics.fill(x, y, x + 16, y + 16, (alpha << 24) | rgb);
     }
 
     private static PotionStatus resolveStatus(AbstractContainerScreen<?> screen, Slot slot) {
