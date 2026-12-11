@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * Unified SkyBlock item & lore inspector shared across features (Slot Binding rarity colors,
- * Rarity Drop Guard, Prevent Weapon Placement, Potion Effect Overlay, Missing Enchantments).
+ * Rarity Drop Guard, Potion Effect Overlay, Missing Enchantments).
  */
 public final class SkyblockItemUtil {
 

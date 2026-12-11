@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements;
 
 import com.github.kd_gaming1.skyblockenhancements.command.Commands;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileIdRequester;
@@ -9,6 +10,7 @@ import com.github.kd_gaming1.skyblockenhancements.io.ProfileSession;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +22,10 @@ public class SkyblockEnhancements implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MidnightConfig.init(MOD_ID, SkyblockEnhancementsConfig.class);
+        boolean devEnv = FabricLoader.getInstance().isDevelopmentEnvironment();
+        if (!devEnv) {
+            SkyblockEnhancementsConfig.hideDevOnlyEntries(MOD_ID);
+        }
         Commands.register();
 
         // Shared infrastructure
@@ -30,5 +36,8 @@ public class SkyblockEnhancements implements ClientModInitializer {
 
         // Features
         SlotManager.init();
+        if (devEnv) {
+            LogFilterRegistry.register();
+        }
     }
 }

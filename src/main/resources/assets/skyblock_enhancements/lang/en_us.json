@@ -97,8 +97,24 @@
   "skyblock_enhancements.midnightconfig.potionOverlayAlpha": "Overlay Opacity",
   "skyblock_enhancements.midnightconfig.potionOverlayAlpha.tooltip": "Transparency of the status overlay. Range: 0 (invisible) to 255 (fully opaque).",
 
+  "skyblock_enhancements.midnightconfig.autoSprintHeader": "Auto Sprint",
+  "skyblock_enhancements.midnightconfig.autoSprint": "Auto Sprint",
+  "skyblock_enhancements.midnightconfig.autoSprint.tooltip": "Automatically supplies sprint input when moving forward in SkyBlock (like vanilla Toggle Sprint). Normal vanilla sprint restrictions still apply. Inactive outside SkyBlock or while a screen is open.",
+  "skyblock_enhancements.midnightconfig.autoSprintInWater": "Auto Sprint in Water",
+  "skyblock_enhancements.midnightconfig.autoSprintInWater.tooltip": "Allow Auto Sprint to activate in water. Requires Auto Sprint. When off, manual sprint still works and an existing sprint is not forcibly stopped.",
+
   "skyblock_enhancements.midnightconfig.tooltipHeader": "Tooltip Features",
   "skyblock_enhancements.midnightconfig.generalHeader": "General Features",
+  "skyblock_enhancements.midnightconfig.noDoubleSneak": "No Double Sneak",
+  "skyblock_enhancements.midnightconfig.noDoubleSneak.tooltip": "Filters out stale server sneak pose updates for the local player to prevent camera bounce when sneaking and unsneaking rapidly on high ping.",
+  "skyblock_enhancements.midnightconfig.disableResourcePackCompatibilityWarning": "Subtle Resource Pack Warning",
+  "skyblock_enhancements.midnightconfig.disableResourcePackCompatibilityWarning.tooltip": "Replaces the bright red incompatible pack banner and confirmation popup with a subtle tint and a small corner warning icon with a hover tooltip.",
+  "skyblock_enhancements.midnightconfig.hideItemFrames": "Hide Item Frames",
+  "skyblock_enhancements.midnightconfig.hideItemFrames.tooltip": "Hides the item frame model when it holds an item while keeping the displayed item visible.",
+  "skyblock_enhancements.midnightconfig.hideTextureErrors": "Hide Texture Signature Errors",
+  "skyblock_enhancements.midnightconfig.hideTextureErrors.tooltip": "Suppresses noisy Yggdrasil and SkinManager texture signature error spam in the client logs.",
+
+  "skyblock_enhancements.pack_compat.tooltip_title": "§eMay not work properly",
 
   "key.category.skyblock_enhancements.general": "SkyBlock Enhancements",
   "key.skyblock_enhancements.lock_slot": "Slot Edit (tap = lock, hold = bind)",

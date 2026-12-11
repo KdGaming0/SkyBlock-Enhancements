@@ -112,6 +112,15 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     @Entry(category = SKYBLOCK_ENHANCEMENTS, isSlider = true, min = 0, max = 255)
     public static int potionOverlayAlpha = 102;
 
+    @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
+    public static Comment autoSprintHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean autoSprint = false;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean autoSprintInWater = true;
+
     // ── Tooltip Features ───────────────────────────────────────────────────────
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
@@ -121,4 +130,21 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Comment(category = GENERAL_ENHANCEMENTS, centered = true)
     public static Comment generalHeader;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean noDoubleSneak = true;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean disableResourcePackCompatibilityWarning = true;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean hideItemFrames = false;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean hideTextureErrors = false;
+
+    /** Removes dev-only options from the config UI outside a development environment. */
+    public static void hideDevOnlyEntries(String modId) {
+        entries.remove(modId + ":hideTextureErrors");
+    }
 }

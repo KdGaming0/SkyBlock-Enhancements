@@ -4,9 +4,13 @@
   "compatibilityLevel": "${java}",
   "mixins": [],
   "client": [
+    "autosprint.AutoSprintMixin",
     "dropguard.ContainerDropGuardMixin",
     "dropguard.PlayerItemDropGuardMixin",
+    "hideitemframes.HideItemFrameMixin",
+    "nodoublesneak.NoDoubleSneakMixin",
     "potionoverlay.PotionOverlayMixin",
+    "resourcepack.PackCompatibilityMixin",
     "savecursorposition.SaveCursorPositionMixin",
     "slotmanage.PlayerDropLockMixin",
     "slotmanage.SlotManageMixin",
