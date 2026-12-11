@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements;
 import com.github.kd_gaming1.skyblockenhancements.command.Commands;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
+import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileIdRequester;
@@ -36,6 +37,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
 
         // Features
         SlotManager.init();
+        MissingEnchants.init();
         if (devEnv) {
             LogFilterRegistry.register();
         }

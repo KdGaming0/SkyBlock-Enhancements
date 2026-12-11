@@ -103,7 +103,25 @@
   "skyblock_enhancements.midnightconfig.autoSprintInWater": "Auto Sprint in Water",
   "skyblock_enhancements.midnightconfig.autoSprintInWater.tooltip": "Allow Auto Sprint to activate in water. Requires Auto Sprint. When off, manual sprint still works and an existing sprint is not forcibly stopped.",
 
-  "skyblock_enhancements.midnightconfig.tooltipHeader": "Tooltip Features",
+  "skyblock_enhancements.midnightconfig.tooltipHeader": "Missing & Not-Maxed Enchantments",
+  "skyblock_enhancements.midnightconfig.showMissingEnchantments": "Show Missing Enchantments",
+  "skyblock_enhancements.midnightconfig.showMissingEnchantments.tooltip": "Shows enchantments that are missing from an item in its tooltip.",
+  "skyblock_enhancements.midnightconfig.showNotMaxedEnchantments": "Show Not-Maxed Enchantments",
+  "skyblock_enhancements.midnightconfig.showNotMaxedEnchantments.tooltip": "Highlights enchantments that are not at their target maximum level.",
+  "skyblock_enhancements.midnightconfig.enchantTooltipMode": "Enchantment Tooltip Display",
+  "skyblock_enhancements.midnightconfig.enchantTooltipMode.tooltip": "Compact Until Shift shows a summary line and expands on Shift. Shift Only hides the section completely unless Shift is held. Always shows the full list.",
+  "skyblock_enhancements.midnightconfig.enum.EnchantTooltipMode.COMPACT_UNTIL_SHIFT": "Compact Until Shift",
+  "skyblock_enhancements.midnightconfig.enum.EnchantTooltipMode.SHIFT_ONLY": "Shift Only",
+  "skyblock_enhancements.midnightconfig.enum.EnchantTooltipMode.ALWAYS": "Always",
+  "skyblock_enhancements.midnightconfig.notMaxedLevelTarget": "Not-Maxed Level Target",
+  "skyblock_enhancements.midnightconfig.notMaxedLevelTarget.tooltip": "Absolute Max checks against the highest possible level (including T6/T7 books). Table Max checks against the Enchantment Table max level when available.",
+  "skyblock_enhancements.midnightconfig.enum.NotMaxedLevelTarget.ABSOLUTE_MAX": "Absolute Max",
+  "skyblock_enhancements.midnightconfig.enum.NotMaxedLevelTarget.TABLE_MAX": "Table Max",
+  "skyblock_enhancements.midnightconfig.excludedMissingEnchantments": "Excluded Missing Enchantments",
+  "skyblock_enhancements.midnightconfig.excludedMissingEnchantments.tooltip": "Enchantments to hide from the missing list (e.g. Knockback, Corruption, Turbo-Wheat, Ultimate enchant). Case-insensitive; display names and raw IDs both work.",
+  "skyblock_enhancements.midnightconfig.excludedNotMaxedEnchantments": "Excluded Not-Maxed Enchantments",
+  "skyblock_enhancements.midnightconfig.excludedNotMaxedEnchantments.tooltip": "Enchantments to hide from the not-maxed list (e.g. Chimera, Scavenger, Compact). Case-insensitive; display names and raw IDs both work.",
+
   "skyblock_enhancements.midnightconfig.generalHeader": "General Features",
   "skyblock_enhancements.midnightconfig.noDoubleSneak": "No Double Sneak",
   "skyblock_enhancements.midnightconfig.noDoubleSneak.tooltip": "Filters out stale server sneak pose updates for the local player to prevent camera bounce when sneaking and unsneaking rapidly on high ping.",
@@ -127,6 +145,12 @@
 
   "skyblock_enhancements.dropguard.blocked": "§cDrop blocked §7(%s§7)",
   "skyblock_enhancements.dropguard.blocked_countdown": "§cDrop blocked §7(%s§7) §f— press §e%s §fmore to drop",
+
+  "skyblock_enhancements.missing_enchants.collapsed_missing": "◆ Missing enchantments: %s (hold Shift)",
+  "skyblock_enhancements.missing_enchants.collapsed_not_maxed": "◆ Not maxed: %s (hold Shift)",
+  "skyblock_enhancements.missing_enchants.header_missing": "◆ Missing enchantments:",
+  "skyblock_enhancements.missing_enchants.header_not_maxed": "◆ Not maxed enchantments:",
+  "skyblock_enhancements.missing_enchants.ultimate_placeholder": "Ultimate enchant",
 
   "skyblock_enhancements.command.not_in_game": "You must be in-game to open the config menu."
 }

@@ -1,5 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.EnchantTooltipMode;
+import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.NotMaxedLevelTarget;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorFilterMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockCornerPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropMode;
@@ -125,6 +127,24 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
     public static Comment tooltipHeader;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean showMissingEnchantments = true;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean showNotMaxedEnchantments = true;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static EnchantTooltipMode enchantTooltipMode = EnchantTooltipMode.COMPACT_UNTIL_SHIFT;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static NotMaxedLevelTarget notMaxedLevelTarget = NotMaxedLevelTarget.ABSOLUTE_MAX;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static List<String> excludedMissingEnchantments = new ArrayList<>();
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static List<String> excludedNotMaxedEnchantments = new ArrayList<>();
 
     // ── General Features ───────────────────────────────────────────────────────
 
