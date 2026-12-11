@@ -122,6 +122,14 @@
   "skyblock_enhancements.midnightconfig.excludedNotMaxedEnchantments": "Excluded Not-Maxed Enchantments",
   "skyblock_enhancements.midnightconfig.excludedNotMaxedEnchantments.tooltip": "Enchantments to hide from the not-maxed list (e.g. Chimera, Scavenger, Compact). Case-insensitive; display names and raw IDs both work.",
 
+  "skyblock_enhancements.midnightconfig.fullbrightHeader": "Fullbright",
+  "skyblock_enhancements.midnightconfig.enableFullbright": "Enable Fullbright",
+  "skyblock_enhancements.midnightconfig.enableFullbright.tooltip": "Makes the world bright regardless of light level. Can also be toggled with the Toggle Fullbright keybind.",
+  "skyblock_enhancements.midnightconfig.fullbrightUseGamma": "Use Gamma Mode",
+  "skyblock_enhancements.midnightconfig.fullbrightUseGamma.tooltip": "Overrides vanilla gamma instead of using the custom lightmap shader. Automatically used when Iris shaders are active, or enable manually if another mod or resource pack overrides the lightmap shader.",
+  "skyblock_enhancements.midnightconfig.fullbrightStrength": "Fullbright Strength",
+  "skyblock_enhancements.midnightconfig.fullbrightStrength.tooltip": "Strength of the fullbright effect from 0%% (off) to 100%% (fully bright).",
+
   "skyblock_enhancements.midnightconfig.generalHeader": "General Features",
   "skyblock_enhancements.midnightconfig.noDoubleSneak": "No Double Sneak",
   "skyblock_enhancements.midnightconfig.noDoubleSneak.tooltip": "Filters out stale server sneak pose updates for the local player to prevent camera bounce when sneaking and unsneaking rapidly on high ping.",
@@ -136,6 +144,7 @@
 
   "key.category.skyblock_enhancements.general": "SkyBlock Enhancements",
   "key.skyblock_enhancements.lock_slot": "Slot Edit (tap = lock, hold = bind)",
+  "key.skyblock_enhancements.fullbright": "Toggle Fullbright",
 
   "skyblock_enhancements.slotlock.locked": "Slot §clocked",
   "skyblock_enhancements.slotlock.unlocked": "Slot §aunlocked",
@@ -151,6 +160,9 @@
   "skyblock_enhancements.missing_enchants.header_missing": "◆ Missing enchantments:",
   "skyblock_enhancements.missing_enchants.header_not_maxed": "◆ Not maxed enchantments:",
   "skyblock_enhancements.missing_enchants.ultimate_placeholder": "Ultimate enchant",
+
+  "skyblock_enhancements.fullbright.enabled": "Fullbright §aenabled",
+  "skyblock_enhancements.fullbright.disabled": "Fullbright §cdisabled",
 
   "skyblock_enhancements.command.not_in_game": "You must be in-game to open the config menu."
 }

@@ -149,6 +149,18 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     // ── General Features ───────────────────────────────────────────────────────
 
     @Comment(category = GENERAL_ENHANCEMENTS, centered = true)
+    public static Comment fullbrightHeader;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean enableFullbright = true;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean fullbrightUseGamma = false;
+
+    @Entry(category = GENERAL_ENHANCEMENTS, isSlider = true, min = 0, max = 100)
+    public static double fullbrightStrength = 100.0;
+
+    @Comment(category = GENERAL_ENHANCEMENTS, centered = true)
     public static Comment generalHeader;
 
     @Entry(category = GENERAL_ENHANCEMENTS)

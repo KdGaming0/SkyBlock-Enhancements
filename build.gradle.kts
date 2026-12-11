@@ -50,6 +50,23 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+val shaderRuntimeMods = configurations.create("shaderRuntimeMods") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
+dependencies {
+    shaderRuntimeMods("maven.modrinth:sodium:${property("deps.sodium_version")}")
+    shaderRuntimeMods("maven.modrinth:iris:${property("deps.iris_version")}")
+}
+
+val shaderModsDir = layout.buildDirectory.dir("shader-mods")
+val syncShaderMods = tasks.register<Sync>("syncShaderMods") {
+    from(shaderRuntimeMods)
+    into(shaderModsDir)
+}
+
 loom {
     fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json")
 
@@ -57,11 +74,22 @@ loom {
         options.put("mark-corresponding-synthetics", "1") // Adds names to lambdas - useful for mixins
     }
 
-    runConfigs.all {
-        ideConfigGenerated(true)
-        vmArgs("-Dmixin.debug.export=true") // Exports transformed classes for debugging
-        runDir = "../../run" // Shares the run directory between versions
+    runConfigs {
+        create("clientShaders") {
+            client()
+            configName = "Minecraft Client (Shaders)"
+            vmArgs("-Dfabric.addMods=${shaderModsDir.get().asFile.absolutePath}")
+        }
+        all {
+            ideConfigGenerated(true)
+            vmArgs("-Dmixin.debug.export=true") // Exports transformed classes for debugging
+            runDir = "../../run" // Shares the run directory between versions
+        }
     }
+}
+
+tasks.matching { it.name == "runClientShaders" }.configureEach {
+    dependsOn(syncShaderMods)
 }
 
 java {
