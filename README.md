@@ -84,6 +84,6 @@ Access the mod's features using the following commands:
 | `/remindme toggle <id>` | Toggle a reminder on or off. |
 | `/remindme snooze <id> <amount> <unit>` | Delay a reminder. |
 
-> Previously licensed under Polyform Shield, now MIT as of 08.04.2026
+> Licensed under the GNU General Public License v3.0 (GPL-3.0-or-later).
 
 > AI tools were extensively used during the development of this project.

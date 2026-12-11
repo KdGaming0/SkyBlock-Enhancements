@@ -6,6 +6,7 @@
   "client": [
     "dropguard.ContainerDropGuardMixin",
     "dropguard.PlayerItemDropGuardMixin",
+    "savecursorposition.SaveCursorPositionMixin",
     "slotmanage.PlayerDropLockMixin",
     "slotmanage.SlotManageMixin",
     "slotmanage.SlotOverlayMixin",

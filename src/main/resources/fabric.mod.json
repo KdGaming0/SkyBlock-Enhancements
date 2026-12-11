@@ -11,7 +11,7 @@
     "homepage": "https://modrinth.com/mod/skyblock-enhancements",
     "sources": "https://github.com/KdGaming0/SkyBlock-Enhancements"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "icon": "assets/skyblock_enhancements/logo.png",
   "environment": "client",
   "entrypoints": {

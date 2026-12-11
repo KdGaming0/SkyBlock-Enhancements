@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorFilterMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockCornerPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineStyle;
@@ -7,6 +8,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLin
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import eu.midnightdust.lib.config.MidnightConfig;
+import java.util.ArrayList;
+import java.util.List;
 
 public class SkyblockEnhancementsConfig extends MidnightConfig {
 
@@ -75,6 +78,24 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static boolean rarityDropGuardBlockOutsideDrop = true;
+
+    @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
+    public static Comment saveCursorPositionHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean saveCursorPosition = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean saveCursorPositionNeverReset = false;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS, isSlider = true, min = 10, max = 5000)
+    public static int saveCursorPositionToleranceMs = 500;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static CursorFilterMode saveCursorPositionFilterMode = CursorFilterMode.ALL;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static List<String> saveCursorPositionFilterList = new ArrayList<>();
 
     // ── Tooltip Features ───────────────────────────────────────────────────────
 

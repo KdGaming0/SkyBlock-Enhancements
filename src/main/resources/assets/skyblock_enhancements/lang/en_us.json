@@ -72,6 +72,21 @@
   "skyblock_enhancements.midnightconfig.enum.ItemRarity.ULTIMATE": "Ultimate",
   "skyblock_enhancements.midnightconfig.enum.ItemRarity.ADMIN": "Admin",
 
+  "skyblock_enhancements.midnightconfig.saveCursorPositionHeader": "Save Cursor Position",
+  "skyblock_enhancements.midnightconfig.saveCursorPosition": "Save Cursor Position Between Inventories",
+  "skyblock_enhancements.midnightconfig.saveCursorPosition.tooltip": "Remembers your mouse position when closing a container GUI and restores it when a new container GUI opens quickly.",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionNeverReset": "Never Reset Cursor Position",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionNeverReset.tooltip": "When enabled, ignores the tolerance timer and always restores the last cursor position whenever you open a container GUI (unless the window was resized).",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionToleranceMs": "Cursor Save Tolerance (ms)",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionToleranceMs.tooltip": "Maximum time in milliseconds that a cursor position is remembered between container GUIs.",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionFilterMode": "Cursor Save Filter Mode",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionFilterMode.tooltip": "All applies to every container GUI. Whitelist only restores for listed titles. Blacklist skips listed titles.",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionFilterList": "Cursor Save Filter List",
+  "skyblock_enhancements.midnightconfig.saveCursorPositionFilterList.tooltip": "Container title substrings for the whitelist/blacklist. Matching is case-insensitive.",
+  "skyblock_enhancements.midnightconfig.enum.CursorFilterMode.ALL": "All",
+  "skyblock_enhancements.midnightconfig.enum.CursorFilterMode.WHITELIST": "Whitelist",
+  "skyblock_enhancements.midnightconfig.enum.CursorFilterMode.BLACKLIST": "Blacklist",
+
   "skyblock_enhancements.midnightconfig.tooltipHeader": "Tooltip Features",
   "skyblock_enhancements.midnightconfig.generalHeader": "General Features",
 
