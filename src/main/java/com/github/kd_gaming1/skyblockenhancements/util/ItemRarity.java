@@ -1,7 +1,5 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -53,28 +51,18 @@ public enum ItemRarity {
         return minimum != null && this.ordinal() >= minimum.ordinal();
     }
 
-    /** Longest-first so {@code VERY SPECIAL} beats {@code SPECIAL} and {@code UNCOMMON} beats {@code COMMON}. */
-    private static final ItemRarity[] BY_KEYWORD_LENGTH_DESC =
-            Arrays.stream(values())
-                    .sorted(Comparator.comparingInt((ItemRarity r) -> r.keyword.length()).reversed())
-                    .toArray(ItemRarity[]::new);
+    private static final ItemRarity[] VALUES = values();
 
     /**
      * Parses a rarity keyword from a single stripped lore line using whole-word boundaries (so
      * words like {@code "Commonly"} do not falsely match {@code COMMON}).
      */
     public static Optional<ItemRarity> fromStrippedLine(String strippedLine) {
-        if (strippedLine == null || strippedLine.isBlank()) {
+        if (strippedLine == null || strippedLine.isEmpty()) {
             return Optional.empty();
         }
-        String upper = strippedLine.toUpperCase(Locale.ROOT);
-        for (ItemRarity rarity : BY_KEYWORD_LENGTH_DESC) {
-            int idx = findWholeWord(upper, rarity.keyword);
-            if (idx >= 0) {
-                return Optional.of(rarity);
-            }
-        }
-        return Optional.empty();
+        long packed = scanRarity(strippedLine);
+        return packed < 0L ? Optional.empty() : Optional.of(VALUES[(int) (packed >>> 32)]);
     }
 
     /**
@@ -82,40 +70,110 @@ public enum ItemRarity {
      * a stripped lore line.
      */
     public static Optional<RarityLine> parseRarityLine(String strippedLine) {
-        if (strippedLine == null || strippedLine.isBlank()) {
+        if (strippedLine == null || strippedLine.isEmpty()) {
             return Optional.empty();
         }
-        String upper = strippedLine.toUpperCase(Locale.ROOT);
-        for (ItemRarity rarity : BY_KEYWORD_LENGTH_DESC) {
-            int idx = findWholeWord(upper, rarity.keyword);
-            if (idx >= 0) {
-                String trailing = upper.substring(idx + rarity.keyword.length()).trim();
-                // Strip trailing obfuscated recombobulator markers (e.g. "a" / symbols left after §k)
-                trailing = stripRecombMarker(trailing);
-                return Optional.of(new RarityLine(rarity, trailing));
-            }
+        long packed = scanRarity(strippedLine);
+        if (packed < 0L) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        ItemRarity found = VALUES[(int) (packed >>> 32)];
+        int afterKeyword = (int) packed;
+        String trailing = afterKeyword >= strippedLine.length()
+                ? ""
+                : strippedLine.substring(afterKeyword).trim().toUpperCase(Locale.ROOT);
+        // Strip trailing obfuscated recombobulator markers (e.g. "a" / symbols left after §k)
+        trailing = stripRecombMarker(trailing);
+        return Optional.of(new RarityLine(found, trailing));
     }
 
-    private static int findWholeWord(String haystack, String needle) {
-        int start = 0;
-        int nLen = needle.length();
-        int hLen = haystack.length();
-        while (start <= hLen - nLen) {
-            int idx = haystack.indexOf(needle, start);
-            if (idx < 0) {
-                return -1;
+    /**
+     * Single-pass, zero-allocation case-insensitive whole-word scanner for all 11 rarity keywords.
+     *
+     * <p>Returns {@code ((long) rarity.ordinal() << 32) | (matchEnd & 0xFFFFFFFFL)}, or {@code -1L}
+     * if no keyword matches. Preserves longest-keyword priority (e.g. {@code VERY SPECIAL} before
+     * {@code SPECIAL}, {@code UNCOMMON} before {@code COMMON}).
+     */
+    private static long scanRarity(String s) {
+        int len = s.length();
+        ItemRarity best = null;
+        int bestEnd = -1;
+        boolean inWord = false;
+
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            boolean isWordChar = isAsciiLetterOrDigit(c) || (c > 127 && Character.isLetterOrDigit(c));
+            if (!isWordChar) {
+                inWord = false;
+                continue;
             }
-            boolean leftOk = idx == 0 || !Character.isLetterOrDigit(haystack.charAt(idx - 1));
-            int end = idx + nLen;
-            boolean rightOk = end == hLen || !Character.isLetterOrDigit(haystack.charAt(end));
-            if (leftOk && rightOk) {
-                return idx;
+            if (inWord) {
+                continue;
             }
-            start = idx + 1;
+            inWord = true;
+
+            char upper = (c >= 'a' && c <= 'z') ? (char) (c - 32) : c;
+            ItemRarity candidate = matchCandidateAt(s, i, len, upper);
+            if (candidate != null
+                    && (best == null || candidate.keyword.length() > best.keyword.length())) {
+                best = candidate;
+                bestEnd = i + candidate.keyword.length();
+                if (best == VERY_SPECIAL) {
+                    break; // Longest possible keyword (12 chars)
+                }
+            }
         }
-        return -1;
+
+        return best == null ? -1L : (((long) best.ordinal()) << 32) | (bestEnd & 0xFFFFFFFFL);
+    }
+
+    private static ItemRarity matchCandidateAt(String s, int pos, int len, char firstUpper) {
+        return switch (firstUpper) {
+            case 'V' -> matchesWord(s, pos, len, "VERY SPECIAL") ? VERY_SPECIAL : null;
+            case 'L' -> matchesWord(s, pos, len, "LEGENDARY") ? LEGENDARY : null;
+            case 'U' -> {
+                if (matchesWord(s, pos, len, "UNCOMMON")) {
+                    yield UNCOMMON;
+                }
+                yield matchesWord(s, pos, len, "ULTIMATE") ? ULTIMATE : null;
+            }
+            case 'S' -> matchesWord(s, pos, len, "SPECIAL") ? SPECIAL : null;
+            case 'C' -> matchesWord(s, pos, len, "COMMON") ? COMMON : null;
+            case 'M' -> matchesWord(s, pos, len, "MYTHIC") ? MYTHIC : null;
+            case 'D' -> matchesWord(s, pos, len, "DIVINE") ? DIVINE : null;
+            case 'A' -> matchesWord(s, pos, len, "ADMIN") ? ADMIN : null;
+            case 'R' -> matchesWord(s, pos, len, "RARE") ? RARE : null;
+            case 'E' -> matchesWord(s, pos, len, "EPIC") ? EPIC : null;
+            default -> null;
+        };
+    }
+
+    private static boolean matchesWord(String s, int pos, int len, String upperKeyword) {
+        int kLen = upperKeyword.length();
+        int end = pos + kLen;
+        if (end > len) {
+            return false;
+        }
+        if (end < len) {
+            char next = s.charAt(end);
+            if (isAsciiLetterOrDigit(next) || (next > 127 && Character.isLetterOrDigit(next))) {
+                return false;
+            }
+        }
+        for (int j = 1; j < kLen; j++) {
+            char c = s.charAt(pos + j);
+            if (c >= 'a' && c <= 'z') {
+                c = (char) (c - 32);
+            }
+            if (c != upperKeyword.charAt(j)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAsciiLetterOrDigit(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
     }
 
     private static String stripRecombMarker(String text) {

@@ -28,6 +28,8 @@ SkyBlock Enhancements 2.0 is a ground-up rebuild for **Minecraft 26.3 & 26.4** f
   - Rebuilt for the modern lightmap shader with automatic Iris shader gamma fallback, and fixed Minecraft options saving while gamma mode is active.
 - **Auto Sprint, No Double Sneak & Hide Item Frames:**
   - Rebuilt cleanly for Minecraft 26.3 & 26.4.
+- **Performance:**
+  - Optimized hot render, tooltip, and option hooks to minimize per-frame CPU overhead and memory allocations.
 
 ### **Removed from 1.x**
 These features may comeback if interest is expressed, but they are not currently planned for 2.x:

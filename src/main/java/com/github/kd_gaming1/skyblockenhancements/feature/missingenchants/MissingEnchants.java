@@ -7,10 +7,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +45,7 @@ public final class MissingEnchants {
 
     private MissingEnchantResolver resolver;
     private CachedItem cachedItem;
+    private DisplaySettings cachedDisplaySettings;
 
     MissingEnchants(ToIntFunction<String> textWidth) {
         this.textWidth = textWidth;
@@ -78,13 +82,23 @@ public final class MissingEnchants {
                 ? SkyblockEnhancementsConfig.notMaxedLevelTarget
                 : NotMaxedLevelTarget.ABSOLUTE_MAX;
 
-        DisplaySettings settings = new DisplaySettings(
-                showMissing,
-                showNotMaxed,
-                mode,
-                levelTarget,
-                missingExclusionCache.resolve(SkyblockEnhancementsConfig.excludedMissingEnchantments),
-                notMaxedExclusionCache.resolve(SkyblockEnhancementsConfig.excludedNotMaxedEnchantments));
+        Set<String> excludedMissing =
+                missingExclusionCache.resolve(SkyblockEnhancementsConfig.excludedMissingEnchantments);
+        Set<String> excludedNotMaxed =
+                notMaxedExclusionCache.resolve(SkyblockEnhancementsConfig.excludedNotMaxedEnchantments);
+
+        DisplaySettings settings = cachedDisplaySettings;
+        if (settings == null
+                || settings.showMissing() != showMissing
+                || settings.showNotMaxed() != showNotMaxed
+                || settings.mode() != mode
+                || settings.levelTarget() != levelTarget
+                || settings.excludedMissing() != excludedMissing
+                || settings.excludedNotMaxed() != excludedNotMaxed) {
+            settings = new DisplaySettings(
+                    showMissing, showNotMaxed, mode, levelTarget, excludedMissing, excludedNotMaxed);
+            cachedDisplaySettings = settings;
+        }
         appendTooltip(stack, lines, settings, shiftDown);
     }
 
@@ -109,12 +123,12 @@ public final class MissingEnchants {
         CachedItem item = cachedItem;
         if (item == null
                 || !item.settings.equals(settings)
-                || !ItemStack.isSameItemSameComponents(stack, item.stack)) {
+                || !matchesCachedStack(stack, item)) {
             HoveredEnchantReader.HoveredItemInfo hovered =
                     enchantReader.readHoveredItemInfo(stack, lines, resolver::supportsItemType);
             if (hovered == null) {
                 // Cache skipped items too so hovering non-enchantable items doesn't re-parse every frame.
-                cachedItem = new CachedItem(stack.copy(), settings, Map.of(), List.of(), List.of());
+                cachedItem = new CachedItem(stack, settings, Map.of(), List.of(), List.of());
                 return;
             }
             List<String> missing = settings.showMissing()
@@ -128,7 +142,7 @@ public final class MissingEnchants {
                             settings.excludedNotMaxed())
                     : List.of();
             item = new CachedItem(
-                    stack.copy(), settings, hovered.currentEnchants(), missing, notMaxed);
+                    stack, settings, hovered.currentEnchants(), missing, notMaxed);
             cachedItem = item;
         }
 
@@ -141,7 +155,16 @@ public final class MissingEnchants {
                     : buildCollapsedBlock(item.missing.size(), item.notMaxed.size());
             item.expanded = expanded;
         }
-        lines.addAll(findInsertIndex(lines, item), item.renderBlock);
+        lines.addAll(resolveInsertIndex(lines, item), item.renderBlock);
+    }
+
+    private static boolean matchesCachedStack(ItemStack stack, CachedItem item) {
+        if (stack.getItem() == item.item
+                && stack.get(DataComponents.LORE) == item.lore
+                && stack.get(DataComponents.CUSTOM_DATA) == item.customData) {
+            return true;
+        }
+        return ItemStack.isSameItemSameComponents(stack, item.stack);
     }
 
     private static List<Component> buildCollapsedBlock(int missingCount, int notMaxedCount) {
@@ -220,6 +243,22 @@ public final class MissingEnchants {
         }
     }
 
+    private static int resolveInsertIndex(List<Component> tooltipLines, CachedItem item) {
+        int size = tooltipLines.size();
+        if (item.lastTooltipSize == size
+                && item.lastInsertIndex >= 0
+                && item.lastInsertIndex <= size
+                && (item.lastAnchorIndex < 0
+                        || (item.lastAnchorIndex < size
+                                && tooltipLines.get(item.lastAnchorIndex) == item.lastAnchorLine))) {
+            return item.lastInsertIndex;
+        }
+        int insertIndex = findInsertIndex(tooltipLines, item);
+        item.lastTooltipSize = size;
+        item.lastInsertIndex = insertIndex;
+        return insertIndex;
+    }
+
     private static int findInsertIndex(List<Component> tooltipLines, CachedItem item) {
         List<String> tokens = item.normalizedTokens;
         if (tokens == null) {
@@ -264,6 +303,8 @@ public final class MissingEnchants {
         int anchor = lastRomanLine >= 0 ? lastRomanLine
                 : lastEnchantLine >= 0 ? lastEnchantLine
                 : tooltipLines.size() - 1;
+        item.lastAnchorIndex = anchor;
+        item.lastAnchorLine = anchor >= 0 && anchor < tooltipLines.size() ? tooltipLines.get(anchor) : null;
 
         int base = Math.min(anchor + 1, tooltipLines.size());
 
@@ -312,6 +353,9 @@ public final class MissingEnchants {
     /** Owns cached analysis and rendered lines for the currently hovered stack. */
     private static final class CachedItem {
         final ItemStack stack;
+        final Item item;
+        final ItemLore lore;
+        final CustomData customData;
         final DisplaySettings settings;
         final Map<String, Integer> currentEnchants;
         final List<String> missing;
@@ -319,14 +363,21 @@ public final class MissingEnchants {
         List<Component> renderBlock;
         boolean expanded;
         List<String> normalizedTokens;
+        int lastTooltipSize = -1;
+        int lastInsertIndex = -1;
+        int lastAnchorIndex = -1;
+        Component lastAnchorLine;
 
         CachedItem(
-                ItemStack stack,
+                ItemStack sourceStack,
                 DisplaySettings settings,
                 Map<String, Integer> currentEnchants,
                 List<String> missing,
                 List<String> notMaxed) {
-            this.stack = stack;
+            this.stack = sourceStack.copy();
+            this.item = sourceStack.getItem();
+            this.lore = sourceStack.get(DataComponents.LORE);
+            this.customData = sourceStack.get(DataComponents.CUSTOM_DATA);
             this.settings = settings;
             this.currentEnchants = currentEnchants;
             this.missing = missing;

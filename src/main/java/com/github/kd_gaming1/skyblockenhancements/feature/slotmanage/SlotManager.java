@@ -113,6 +113,18 @@ public final class SlotManager {
         return ensureReady(false) ? STORE.bindings() : Collections.emptyMap();
     }
 
+    public static boolean hasBindingForSource(int containerSlot) {
+        return ensureReady(false) && STORE.hasBindingForSource(containerSlot);
+    }
+
+    public static boolean isHotbarBound(int hotbarSlot) {
+        return ensureReady(false) && STORE.isHotbarBound(hotbarSlot);
+    }
+
+    public static boolean hasAnyBindings() {
+        return ensureReady(false) && STORE.hasAnyBindings();
+    }
+
     /** Returns the slot currently being dragged from, or the pending click-bind slot. */
     public static Integer getActiveBindAnchorSlot() {
         return pressAnchorSlot != null ? pressAnchorSlot : pendingBindSlot;
@@ -252,10 +264,14 @@ public final class SlotManager {
             return;
         }
         if (!(client.gui.screen() instanceof AbstractContainerScreen<?>)) {
-            pendingBindSlot = null;
-            pressAnchorSlot = null;
-            swallowedEditPress = false;
-            contextHoveredSlot = null;
+            if (pendingBindSlot != null
+                    || pressAnchorSlot != null
+                    || swallowedEditPress
+                    || contextHoveredSlot != null
+                    || editKeyWasDown) {
+                clearTransientUiState();
+            }
+            return;
         }
         boolean down = isEditKeyDown();
         if (down && !editKeyWasDown) {

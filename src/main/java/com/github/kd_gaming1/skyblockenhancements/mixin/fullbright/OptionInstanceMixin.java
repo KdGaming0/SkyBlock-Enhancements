@@ -7,8 +7,10 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -19,17 +21,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class OptionInstanceMixin<T> {
 
     @Shadow @Final private Component caption;
+    @Unique private boolean sbe$isGamma;
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void skyblockenhancements$cacheIsGamma(CallbackInfo ci) {
+        this.sbe$isGamma =
+                this.caption.getContents() instanceof TranslatableContents tc
+                        && "options.gamma".equals(tc.getKey());
+    }
 
     @Inject(method = "get", at = @At("HEAD"), cancellable = true)
     @SuppressWarnings("unchecked")
     private void skyblockenhancements$overrideGamma(CallbackInfoReturnable<T> cir) {
-        if (!Fullbright.isGammaOverrideActive()) {
-            return;
+        if (this.sbe$isGamma && Fullbright.isGammaOverrideActive()) {
+            cir.setReturnValue((T) Fullbright.getGammaOverrideBoxed());
         }
-        if (!(caption.getContents() instanceof TranslatableContents tc)
-                || !tc.getKey().equals("options.gamma")) {
-            return;
-        }
-        cir.setReturnValue((T) Double.valueOf(Fullbright.getGammaOverride()));
     }
 }

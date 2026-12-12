@@ -5,6 +5,7 @@ import java.util.WeakHashMap;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Low-overhead cached title lookup for {@link AbstractContainerScreen} instances.
@@ -20,15 +21,28 @@ public final class GuiContext {
     private GuiContext() {}
 
     /**
+     * Returns the cached color-stripped title for a container screen, or {@code null} when
+     * {@code screen} is not an {@link AbstractContainerScreen} or has an empty title.
+     */
+    public static @Nullable String getTitleOrNull(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> container)) {
+            return null;
+        }
+        String title = TITLE_CACHE.get(container);
+        if (title == null) {
+            title = extractTitle(container);
+            TITLE_CACHE.put(container, title);
+        }
+        return title.isEmpty() ? null : title;
+    }
+
+    /**
      * Returns the cached color-stripped title for a container screen, or {@link Optional#empty()}
      * when {@code screen} is not an {@link AbstractContainerScreen} or has an empty title.
      */
     public static Optional<String> getTitle(Screen screen) {
-        if (!(screen instanceof AbstractContainerScreen<?> container)) {
-            return Optional.empty();
-        }
-        String title = TITLE_CACHE.computeIfAbsent(container, ignored -> extractTitle(container));
-        return title.isEmpty() ? Optional.empty() : Optional.of(title);
+        String title = getTitleOrNull(screen);
+        return title == null ? Optional.empty() : Optional.of(title);
     }
 
     /**
@@ -36,7 +50,11 @@ public final class GuiContext {
      * {@code prefix}.
      */
     public static boolean matches(Screen screen, String prefix) {
-        return prefix != null && getTitle(screen).filter(t -> t.startsWith(prefix)).isPresent();
+        if (prefix == null) {
+            return false;
+        }
+        String title = getTitleOrNull(screen);
+        return title != null && title.startsWith(prefix);
     }
 
     /**
@@ -44,7 +62,11 @@ public final class GuiContext {
      * {@code substring}.
      */
     public static boolean contains(Screen screen, String substring) {
-        return substring != null && getTitle(screen).filter(t -> t.contains(substring)).isPresent();
+        if (substring == null) {
+            return false;
+        }
+        String title = getTitleOrNull(screen);
+        return title != null && title.contains(substring);
     }
 
     /** Removes a screen from the title cache (useful if a screen's title mutates). */

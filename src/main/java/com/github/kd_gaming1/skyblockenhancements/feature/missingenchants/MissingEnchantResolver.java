@@ -30,8 +30,8 @@ final class MissingEnchantResolver {
     };
 
     private final EnchantCatalog catalog;
-    private final Map<String, List<Integer>> poolIdsByEnchant = new HashMap<>();
-    private final Map<String, String> prettyNameCache = new HashMap<>(512);
+    private final Map<String, int[]> poolIdsByEnchant = new HashMap<>();
+    private final Map<String, String> prettyNameCache = new HashMap<>(64);
     private int poolCount;
 
     MissingEnchantResolver(EnchantCatalog catalog) {
@@ -54,7 +54,13 @@ final class MissingEnchantResolver {
             return List.of();
         }
 
-        BitSet satisfiedPools = buildSatisfiedPools(currentEnchants);
+        if (currentEnchants.contains(HoveredEnchantReader.ONE_FOR_ALL)) {
+            return List.of();
+        }
+
+        boolean useBitMask = poolCount <= 64;
+        long satisfiedMask = useBitMask ? buildSatisfiedPoolsMask(currentEnchants) : 0L;
+        BitSet satisfiedPools = useBitMask ? null : buildSatisfiedPools(currentEnchants);
         boolean itemSupportsUltimate = false;
         boolean hasUltimateOnItem = hasUltimateEnchant(currentEnchants);
 
@@ -64,7 +70,7 @@ final class MissingEnchantResolver {
                 itemSupportsUltimate = true;
                 continue;
             }
-            if (isMissingEnchant(enchantId, currentEnchants, satisfiedPools)) {
+            if (isMissingEnchant(enchantId, currentEnchants, satisfiedMask, satisfiedPools)) {
                 String pretty = toPrettyName(enchantId);
                 if (!isExcluded(enchantId, pretty, normalizedExclusions)) {
                     missing.add(pretty);
@@ -176,17 +182,39 @@ final class MissingEnchantResolver {
     private void loadPools() {
         List<List<String>> pools = catalog.getEnchantPools();
         poolCount = pools.size();
+        Map<String, List<Integer>> temp = new HashMap<>();
         for (int poolId = 0; poolId < pools.size(); poolId++) {
             for (String enchantId : pools.get(poolId)) {
-                poolIdsByEnchant.computeIfAbsent(enchantId, k -> new ArrayList<>()).add(poolId);
+                temp.computeIfAbsent(enchantId, k -> new ArrayList<>(2)).add(poolId);
             }
         }
+        for (Map.Entry<String, List<Integer>> entry : temp.entrySet()) {
+            List<Integer> list = entry.getValue();
+            int[] arr = new int[list.size()];
+            for (int i = 0; i < list.size(); i++) {
+                arr[i] = list.get(i);
+            }
+            poolIdsByEnchant.put(entry.getKey(), arr);
+        }
+    }
+
+    private long buildSatisfiedPoolsMask(Set<String> currentEnchants) {
+        long mask = 0L;
+        for (String enchantId : currentEnchants) {
+            int[] poolIds = poolIdsByEnchant.get(enchantId);
+            if (poolIds != null) {
+                for (int poolId : poolIds) {
+                    mask |= (1L << poolId);
+                }
+            }
+        }
+        return mask;
     }
 
     private BitSet buildSatisfiedPools(Set<String> currentEnchants) {
         BitSet satisfiedPools = new BitSet(poolCount);
         for (String enchantId : currentEnchants) {
-            List<Integer> poolIds = poolIdsByEnchant.get(enchantId);
+            int[] poolIds = poolIdsByEnchant.get(enchantId);
             if (poolIds != null) {
                 for (int poolId : poolIds) {
                     satisfiedPools.set(poolId);
@@ -197,18 +225,25 @@ final class MissingEnchantResolver {
     }
 
     private boolean isMissingEnchant(
-            String enchantId, Set<String> currentEnchants, BitSet satisfiedPools) {
-        if (currentEnchants.contains(enchantId)
-                || currentEnchants.contains(HoveredEnchantReader.ONE_FOR_ALL)) {
+            String enchantId, Set<String> currentEnchants, long satisfiedMask, BitSet satisfiedPools) {
+        if (currentEnchants.contains(enchantId)) {
             return false;
         }
-        List<Integer> poolIds = poolIdsByEnchant.get(enchantId);
+        int[] poolIds = poolIdsByEnchant.get(enchantId);
         if (poolIds == null) {
             return true;
         }
-        for (int poolId : poolIds) {
-            if (satisfiedPools.get(poolId)) {
-                return false;
+        if (satisfiedPools == null) {
+            for (int poolId : poolIds) {
+                if ((satisfiedMask & (1L << poolId)) != 0L) {
+                    return false;
+                }
+            }
+        } else {
+            for (int poolId : poolIds) {
+                if (satisfiedPools.get(poolId)) {
+                    return false;
+                }
             }
         }
         return true;

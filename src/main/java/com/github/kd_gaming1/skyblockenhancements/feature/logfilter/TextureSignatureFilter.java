@@ -32,11 +32,16 @@ public final class TextureSignatureFilter extends AbstractFilter {
         if (!SkyblockEnhancementsConfig.hideTextureErrors || event == null) {
             return Result.NEUTRAL;
         }
+        Level level = event.getLevel();
+        if (level != Level.ERROR && level != Level.WARN) {
+            return Result.NEUTRAL;
+        }
+        String loggerName = event.getLoggerName();
+        if (loggerName == null || !isTextureLogger(loggerName)) {
+            return Result.NEUTRAL;
+        }
         Message msg = event.getMessage();
-        return shouldDeny(
-                        event.getLoggerName(),
-                        event.getLevel(),
-                        msg != null ? msg.getFormattedMessage() : null)
+        return msg != null && containsTextureMessage(msg.getFormattedMessage())
                 ? Result.DENY
                 : Result.NEUTRAL;
     }
@@ -47,10 +52,14 @@ public final class TextureSignatureFilter extends AbstractFilter {
         if (!SkyblockEnhancementsConfig.hideTextureErrors || logger == null) {
             return Result.NEUTRAL;
         }
-        return shouldDeny(
-                        logger.getName(),
-                        level,
-                        msg != null ? msg.getFormattedMessage() : null)
+        if (level != Level.ERROR && level != Level.WARN) {
+            return Result.NEUTRAL;
+        }
+        String loggerName = logger.getName();
+        if (loggerName == null || !isTextureLogger(loggerName)) {
+            return Result.NEUTRAL;
+        }
+        return msg != null && containsTextureMessage(msg.getFormattedMessage())
                 ? Result.DENY
                 : Result.NEUTRAL;
     }

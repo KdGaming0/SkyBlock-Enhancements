@@ -1,7 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
 /**
- * Shared hex color parsing utilities for config-driven overlays.
+ * Shared zero-allocation hex color parsing utilities for config-driven overlays.
  */
 public final class ColorUtil {
 
@@ -13,28 +13,30 @@ public final class ColorUtil {
      * Returns {@code fallbackRgb & 0x00FFFFFF} on null or malformed input.
      */
     public static int parseRgb(String hex, int fallbackRgb) {
+        int fallback = fallbackRgb & 0x00FFFFFF;
         if (hex == null) {
-            return fallbackRgb & 0x00FFFFFF;
+            return fallback;
         }
-        String s = hex.trim();
-        if (s.startsWith("#")) {
-            s = s.substring(1);
+        int start = 0;
+        int end = hex.length();
+        while (start < end && hex.charAt(start) <= ' ') {
+            start++;
         }
-        if (s.length() == 6) {
-            try {
-                return Integer.parseInt(s, 16) & 0x00FFFFFF;
-            } catch (NumberFormatException ignored) {
-                return fallbackRgb & 0x00FFFFFF;
-            }
+        while (end > start && hex.charAt(end - 1) <= ' ') {
+            end--;
         }
-        if (s.length() == 8) {
-            try {
-                return (int) (Long.parseLong(s, 16) & 0x00FFFFFFL);
-            } catch (NumberFormatException ignored) {
-                return fallbackRgb & 0x00FFFFFF;
-            }
+        if (start < end && hex.charAt(start) == '#') {
+            start++;
         }
-        return fallbackRgb & 0x00FFFFFF;
+        int len = end - start;
+        if (len != 6 && len != 8) {
+            return fallback;
+        }
+        int value = parseHexRange(hex, start, end);
+        if (value == -1 && !isAllFs(hex, start, end)) {
+            return fallback;
+        }
+        return value & 0x00FFFFFF;
     }
 
     /**
@@ -44,20 +46,74 @@ public final class ColorUtil {
      */
     public static int parseArgb(String hex, int defaultAlpha, int fallbackRgb) {
         int clampedAlpha = Math.clamp(defaultAlpha, 0, 255);
-        if (hex != null) {
-            String s = hex.trim();
-            if (s.startsWith("#")) {
-                s = s.substring(1);
+        int fallback = (clampedAlpha << 24) | (fallbackRgb & 0x00FFFFFF);
+        if (hex == null) {
+            return fallback;
+        }
+        int start = 0;
+        int end = hex.length();
+        while (start < end && hex.charAt(start) <= ' ') {
+            start++;
+        }
+        while (end > start && hex.charAt(end - 1) <= ' ') {
+            end--;
+        }
+        if (start < end && hex.charAt(start) == '#') {
+            start++;
+        }
+        int len = end - start;
+        if (len == 8) {
+            int value = parseHexRange(hex, start, end);
+            if (value == -1 && !isAllFs(hex, start, end)) {
+                return fallback;
             }
-            if (s.length() == 8) {
-                try {
-                    return (int) Long.parseLong(s, 16);
-                } catch (NumberFormatException ignored) {
-                    // fall through to fallback
-                }
+            return value;
+        }
+        if (len == 6) {
+            int value = parseHexRange(hex, start, end);
+            if (value == -1 && !isAllFs(hex, start, end)) {
+                return fallback;
+            }
+            return (clampedAlpha << 24) | (value & 0x00FFFFFF);
+        }
+        return fallback;
+    }
+
+    private static int parseHexRange(String hex, int start, int end) {
+        int acc = 0;
+        for (int i = start; i < end; i++) {
+            int digit = hexDigit(hex.charAt(i));
+            if (digit < 0) {
+                return -1;
+            }
+            acc = (acc << 4) | digit;
+        }
+        return acc;
+    }
+
+    private static boolean isAllFs(String hex, int start, int end) {
+        if (end - start != 8) {
+            return false;
+        }
+        for (int i = start; i < end; i++) {
+            char c = hex.charAt(i);
+            if (c != 'F' && c != 'f') {
+                return false;
             }
         }
-        int rgb = parseRgb(hex, fallbackRgb);
-        return (clampedAlpha << 24) | rgb;
+        return true;
+    }
+
+    private static int hexDigit(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
     }
 }

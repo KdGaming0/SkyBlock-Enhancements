@@ -18,6 +18,21 @@ final class PotionOverlayCache {
     private long disabledBitset = 0L;
 
     /**
+     * Returns the cached {@link PotionStatus} if {@code screen} and {@code stateId} match the
+     * current cache, or {@code null} on a cache miss (allowing callers to skip lambda allocation
+     * on the hot hit path).
+     */
+    PotionStatus getIfCached(Object screen, int stateId, int slotIndex) {
+        if (slotIndex < 0 || slotIndex >= CAPACITY) {
+            return PotionStatus.NONE;
+        }
+        if (screen == null || cachedScreenRef.get() != screen || cachedStateId != stateId) {
+            return null;
+        }
+        return statusForBit(slotIndex);
+    }
+
+    /**
      * Returns the cached {@link PotionStatus} for {@code slotIndex}, recomputing all slots
      * (up to {@value #CAPACITY}) whenever {@code screen} or {@code stateId} changes.
      */
@@ -29,6 +44,10 @@ final class PotionOverlayCache {
         if (screen == null || cachedScreenRef.get() != screen || cachedStateId != stateId) {
             recompute(screen, stateId, slotCount, classifier);
         }
+        return statusForBit(slotIndex);
+    }
+
+    private PotionStatus statusForBit(int slotIndex) {
         long bit = 1L << slotIndex;
         if ((disabledBitset & bit) != 0L) {
             return PotionStatus.DISABLED;

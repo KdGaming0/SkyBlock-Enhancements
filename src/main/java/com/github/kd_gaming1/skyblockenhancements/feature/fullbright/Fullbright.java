@@ -32,6 +32,8 @@ public final class Fullbright {
 
     private static KeyMapping toggleKey;
     private static int suppressGammaOverrideDepth;
+    private static double cachedGammaStrength = Double.NaN;
+    private static Double cachedGammaBoxed = GAMMA_SCALE;
 
     private Fullbright() {}
 
@@ -101,6 +103,19 @@ public final class Fullbright {
     /** Returns the overridden gamma value for the gamma fallback path. */
     public static double getGammaOverride() {
         return gammaValue(SkyblockEnhancementsConfig.fullbrightStrength);
+    }
+
+    /**
+     * Returns a cached boxed {@link Double} for {@code OptionInstanceMixin} to avoid per-call
+     * boxing on {@code OptionInstance#get()}.
+     */
+    public static Double getGammaOverrideBoxed() {
+        double strength = SkyblockEnhancementsConfig.fullbrightStrength;
+        if (Double.doubleToRawLongBits(strength) != Double.doubleToRawLongBits(cachedGammaStrength)) {
+            cachedGammaStrength = strength;
+            cachedGammaBoxed = gammaValue(strength);
+        }
+        return cachedGammaBoxed;
     }
 
     static float shaderIntensity(

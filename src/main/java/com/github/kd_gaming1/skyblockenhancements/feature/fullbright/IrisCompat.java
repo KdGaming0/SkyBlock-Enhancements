@@ -1,6 +1,8 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.fullbright;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -11,27 +13,29 @@ public final class IrisCompat {
 
     private static final boolean IRIS_LOADED = FabricLoader.getInstance().isModLoaded("iris");
 
-    private static final Object IRIS_API_INSTANCE;
-    private static final Method IS_SHADER_PACK_IN_USE;
+    private static final MethodHandle IS_SHADER_PACK_IN_USE;
 
     private static boolean cachedShadersActive;
 
     static {
-        Object instance = null;
-        Method method = null;
+        MethodHandle boundHandle = null;
         if (IRIS_LOADED) {
             try {
                 Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                instance = api.getMethod("getInstance").invoke(null);
+                Object instance = api.getMethod("getInstance").invoke(null);
                 // Resolve from the interface rather than the concrete implementation class.
-                method = api.getMethod("isShaderPackInUse");
-            } catch (Exception ignored) {
-                instance = null;
-                method = null;
+                MethodHandle unreflect =
+                        MethodHandles.publicLookup()
+                                .findVirtual(
+                                        api,
+                                        "isShaderPackInUse",
+                                        MethodType.methodType(boolean.class));
+                boundHandle = unreflect.bindTo(instance);
+            } catch (Throwable ignored) {
+                boundHandle = null;
             }
         }
-        IRIS_API_INSTANCE = instance;
-        IS_SHADER_PACK_IN_USE = method;
+        IS_SHADER_PACK_IN_USE = boundHandle;
     }
 
     private IrisCompat() {}
@@ -42,8 +46,8 @@ public final class IrisCompat {
             return;
         }
         try {
-            cachedShadersActive = (boolean) IS_SHADER_PACK_IN_USE.invoke(IRIS_API_INSTANCE);
-        } catch (Exception ignored) {
+            cachedShadersActive = (boolean) IS_SHADER_PACK_IN_USE.invokeExact();
+        } catch (Throwable ignored) {
             cachedShadersActive = false;
         }
     }

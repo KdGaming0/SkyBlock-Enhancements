@@ -49,9 +49,9 @@ public final class SaveCursorPosition {
             return null;
         }
 
-        String title = GuiContext.getTitle(newScreen).orElse("");
+        String title = GuiContext.getTitleOrNull(newScreen);
         boolean allowed = CursorPositionTracker.passesTitleFilter(
-                title,
+                title != null ? title : "",
                 SkyblockEnhancementsConfig.saveCursorPositionFilterMode,
                 SkyblockEnhancementsConfig.saveCursorPositionFilterList);
         return allowed ? restored : null;

@@ -5,11 +5,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Per-profile store for locked inventory slots and 1-to-1 inventory→hotbar slot bindings.
@@ -22,48 +21,83 @@ public final class SlotStore extends ProfileScopedStore {
 
     private static final String FILE_NAME = "slot_locks.json";
     private static final int VERSION = 1;
+    private static final int MAX_SLOT_COUNT = 41;
+    private static final int HOTBAR_SLOT_COUNT = 9;
 
-    private final Set<Integer> locked = new HashSet<>();
+    /** Bitmask of locked container slots (0–63), avoiding HashSet/Integer boxing on render paths. */
+    private long lockedMask;
+
     private final Map<Integer, Integer> binds = new HashMap<>();
+    private final Map<Integer, Integer> unmodifiableBinds = Collections.unmodifiableMap(binds);
+    private final byte[] bindTargetBySource = new byte[MAX_SLOT_COUNT];
+    private final byte[] hotbarBindCounts = new byte[HOTBAR_SLOT_COUNT];
 
     public SlotStore() {
         super(FILE_NAME, VERSION);
+        Arrays.fill(bindTargetBySource, (byte) -1);
     }
 
     public boolean isLocked(int containerSlot) {
-        return locked.contains(containerSlot);
+        return containerSlot >= 0 && containerSlot < 64 && (lockedMask & (1L << containerSlot)) != 0L;
     }
 
     /** Toggles the lock on {@code containerSlot} and returns the new locked state. */
     public boolean toggleLock(int containerSlot) {
-        boolean nowLocked = locked.add(containerSlot);
-        if (!nowLocked) {
-            locked.remove(containerSlot);
+        if (containerSlot < 0 || containerSlot >= 64) {
+            return false;
         }
+        long bit = 1L << containerSlot;
+        lockedMask ^= bit;
         markDirty();
-        return nowLocked;
+        return (lockedMask & bit) != 0L;
     }
 
     /** Returns the hotbar slot (0–8) bound to {@code sourceSlot}, or {@code null} if unbound. */
     public Integer getBinding(int sourceSlot) {
-        return binds.get(sourceSlot);
+        int target = getBindingPrimitive(sourceSlot);
+        return target >= 0 ? target : null;
+    }
+
+    /** Returns the hotbar slot (0–8) bound to {@code sourceSlot}, or {@code -1} if unbound. */
+    public int getBindingPrimitive(int sourceSlot) {
+        if (sourceSlot < 0 || sourceSlot >= MAX_SLOT_COUNT) {
+            return -1;
+        }
+        return bindTargetBySource[sourceSlot];
+    }
+
+    /** Returns {@code true} if {@code sourceSlot} is bound to a hotbar slot (zero allocation). */
+    public boolean hasBindingForSource(int sourceSlot) {
+        return sourceSlot >= 0 && sourceSlot < MAX_SLOT_COUNT && bindTargetBySource[sourceSlot] >= 0;
+    }
+
+    /** Returns {@code true} if at least one inventory slot is bound to {@code hotbarSlot}. */
+    public boolean isHotbarBound(int hotbarSlot) {
+        return hotbarSlot >= 0 && hotbarSlot < HOTBAR_SLOT_COUNT && hotbarBindCounts[hotbarSlot] > 0;
+    }
+
+    /** Returns {@code true} if any slot bindings exist. */
+    public boolean hasAnyBindings() {
+        return !binds.isEmpty();
     }
 
     /**
      * Returns the lowest-index inventory slot bound to {@code hotbarSlot}, or {@code null} if none.
      */
     public Integer getSourceBoundToHotbar(int hotbarSlot) {
-        Integer best = null;
-        for (Map.Entry<Integer, Integer> entry : binds.entrySet()) {
-            if (entry.getValue() == hotbarSlot && (best == null || entry.getKey() < best)) {
-                best = entry.getKey();
+        if (hotbarSlot < 0 || hotbarSlot >= HOTBAR_SLOT_COUNT || hotbarBindCounts[hotbarSlot] == 0) {
+            return null;
+        }
+        for (int source = HOTBAR_SLOT_COUNT; source < MAX_SLOT_COUNT; source++) {
+            if (bindTargetBySource[source] == hotbarSlot) {
+                return source;
             }
         }
-        return best;
+        return null;
     }
 
     public Map<Integer, Integer> bindings() {
-        return Collections.unmodifiableMap(binds);
+        return unmodifiableBinds;
     }
 
     /**
@@ -74,6 +108,12 @@ public final class SlotStore extends ProfileScopedStore {
         if (hotbarSlot < 0 || hotbarSlot > 8 || sourceSlot < 9 || sourceSlot > 40) {
             return;
         }
+        int prevTarget = bindTargetBySource[sourceSlot];
+        if (prevTarget >= 0) {
+            hotbarBindCounts[prevTarget]--;
+        }
+        bindTargetBySource[sourceSlot] = (byte) hotbarSlot;
+        hotbarBindCounts[hotbarSlot]++;
         binds.put(sourceSlot, hotbarSlot);
         markDirty();
     }
@@ -83,12 +123,25 @@ public final class SlotStore extends ProfileScopedStore {
      * (9–40) or the hotbar target (0–8). Returns {@code true} if a binding was removed.
      */
     public boolean unbindAny(int containerSlot) {
-        if (binds.remove(containerSlot) != null) {
-            markDirty();
-            return true;
+        if (containerSlot >= 9 && containerSlot < MAX_SLOT_COUNT) {
+            int prevTarget = bindTargetBySource[containerSlot];
+            if (prevTarget >= 0) {
+                bindTargetBySource[containerSlot] = -1;
+                hotbarBindCounts[prevTarget]--;
+                binds.remove(containerSlot);
+                markDirty();
+                return true;
+            }
+            return false;
         }
-        if (containerSlot >= 0 && containerSlot <= 8
-                && binds.values().removeIf(target -> target == containerSlot)) {
+        if (containerSlot >= 0 && containerSlot < HOTBAR_SLOT_COUNT && hotbarBindCounts[containerSlot] > 0) {
+            for (int source = HOTBAR_SLOT_COUNT; source < MAX_SLOT_COUNT; source++) {
+                if (bindTargetBySource[source] == containerSlot) {
+                    bindTargetBySource[source] = -1;
+                    binds.remove(source);
+                }
+            }
+            hotbarBindCounts[containerSlot] = 0;
             markDirty();
             return true;
         }
@@ -98,13 +151,20 @@ public final class SlotStore extends ProfileScopedStore {
     @Override
     protected void writeTo(JsonObject root) {
         JsonArray lockedArr = new JsonArray();
-        locked.stream().sorted().forEach(lockedArr::add);
+        for (int slot = 0; slot < 64; slot++) {
+            if ((lockedMask & (1L << slot)) != 0L) {
+                lockedArr.add(slot);
+            }
+        }
         root.add("locked", lockedArr);
 
         JsonObject bindsObj = new JsonObject();
-        binds.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .forEach(entry -> bindsObj.addProperty(String.valueOf(entry.getKey()), entry.getValue()));
+        for (int source = HOTBAR_SLOT_COUNT; source < MAX_SLOT_COUNT; source++) {
+            int target = bindTargetBySource[source];
+            if (target >= 0) {
+                bindsObj.addProperty(String.valueOf(source), target);
+            }
+        }
         root.add("binds", bindsObj);
     }
 
@@ -113,7 +173,10 @@ public final class SlotStore extends ProfileScopedStore {
         if (root.has("locked") && root.get("locked").isJsonArray()) {
             for (JsonElement el : root.getAsJsonArray("locked")) {
                 if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
-                    locked.add(el.getAsInt());
+                    int slot = el.getAsInt();
+                    if (slot >= 0 && slot < 64) {
+                        lockedMask |= (1L << slot);
+                    }
                 }
             }
         }
@@ -123,6 +186,12 @@ public final class SlotStore extends ProfileScopedStore {
                     int source = Integer.parseInt(entry.getKey());
                     int target = entry.getValue().getAsInt();
                     if (target >= 0 && target <= 8 && source >= 9 && source <= 40) {
+                        int prevTarget = bindTargetBySource[source];
+                        if (prevTarget >= 0) {
+                            hotbarBindCounts[prevTarget]--;
+                        }
+                        bindTargetBySource[source] = (byte) target;
+                        hotbarBindCounts[target]++;
                         binds.put(source, target);
                     }
                 } catch (NumberFormatException | UnsupportedOperationException ignored) {
@@ -134,7 +203,9 @@ public final class SlotStore extends ProfileScopedStore {
 
     @Override
     protected void clearMemory() {
-        locked.clear();
+        lockedMask = 0L;
         binds.clear();
+        Arrays.fill(bindTargetBySource, (byte) -1);
+        Arrays.fill(hotbarBindCounts, (byte) 0);
     }
 }

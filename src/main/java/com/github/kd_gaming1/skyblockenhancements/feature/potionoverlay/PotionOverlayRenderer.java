@@ -3,7 +3,8 @@ package com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
-import java.util.Optional;
+import java.lang.ref.WeakReference;
+import java.util.Objects;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
@@ -30,6 +31,16 @@ public final class PotionOverlayRenderer {
     private static final int DEFAULT_DISABLED_RGB = 0xFF4444;
 
     private static final PotionOverlayCache CACHE = new PotionOverlayCache();
+
+    // Cached screen-support check so non-matching GUIs exit in a single reference comparison.
+    private static WeakReference<AbstractContainerScreen<?>> lastScreenRef = new WeakReference<>(null);
+    private static boolean lastScreenSupported;
+
+    // Cached parsed config colors.
+    private static String cachedEnabledHex;
+    private static int cachedEnabledRgb = DEFAULT_ENABLED_RGB;
+    private static String cachedDisabledHex;
+    private static int cachedDisabledRgb = DEFAULT_DISABLED_RGB;
 
     private PotionOverlayRenderer() {}
 
@@ -61,11 +72,7 @@ public final class PotionOverlayRenderer {
             return;
         }
         int alpha = Math.clamp(SkyblockEnhancementsConfig.potionOverlayAlpha, 0, 255);
-        if (alpha == 0 || slot.getItem().isEmpty()) {
-            return;
-        }
-        Optional<String> title = GuiContext.getTitle(screen);
-        if (title.isEmpty() || !isSupportedTitle(title.get())) {
+        if (alpha == 0 || !isSupportedScreen(screen) || slot.getItem().isEmpty()) {
             return;
         }
 
@@ -74,10 +81,36 @@ public final class PotionOverlayRenderer {
             return;
         }
 
-        int rgb = status == PotionStatus.ENABLED
-                ? ColorUtil.parseRgb(SkyblockEnhancementsConfig.enabledPotionOverlayColor, DEFAULT_ENABLED_RGB)
-                : ColorUtil.parseRgb(SkyblockEnhancementsConfig.disabledPotionOverlayColor, DEFAULT_DISABLED_RGB);
+        int rgb = status == PotionStatus.ENABLED ? cachedEnabledRgb() : cachedDisabledRgb();
         graphics.fill(x, y, x + 16, y + 16, (alpha << 24) | rgb);
+    }
+
+    private static boolean isSupportedScreen(AbstractContainerScreen<?> screen) {
+        if (lastScreenRef.get() == screen) {
+            return lastScreenSupported;
+        }
+        boolean supported = isSupportedTitle(GuiContext.getTitleOrNull(screen));
+        lastScreenRef = new WeakReference<>(screen);
+        lastScreenSupported = supported;
+        return supported;
+    }
+
+    private static int cachedEnabledRgb() {
+        String hex = SkyblockEnhancementsConfig.enabledPotionOverlayColor;
+        if (!Objects.equals(hex, cachedEnabledHex)) {
+            cachedEnabledHex = hex;
+            cachedEnabledRgb = ColorUtil.parseRgb(hex, DEFAULT_ENABLED_RGB);
+        }
+        return cachedEnabledRgb;
+    }
+
+    private static int cachedDisabledRgb() {
+        String hex = SkyblockEnhancementsConfig.disabledPotionOverlayColor;
+        if (!Objects.equals(hex, cachedDisabledHex)) {
+            cachedDisabledHex = hex;
+            cachedDisabledRgb = ColorUtil.parseRgb(hex, DEFAULT_DISABLED_RGB);
+        }
+        return cachedDisabledRgb;
     }
 
     private static PotionStatus resolveStatus(AbstractContainerScreen<?> screen, Slot slot) {
@@ -86,7 +119,12 @@ public final class PotionOverlayRenderer {
             return classifyStack(slot.getItem());
         }
         AbstractContainerMenu menu = screen.getMenu();
-        return CACHE.get(screen, menu.getStateId(), slotIndex, menu.slots.size(),
+        int stateId = menu.getStateId();
+        PotionStatus cached = CACHE.getIfCached(screen, stateId, slotIndex);
+        if (cached != null) {
+            return cached;
+        }
+        return CACHE.get(screen, stateId, slotIndex, menu.slots.size(),
                 i -> classifyMenuSlot(menu.getSlot(i)));
     }
 
