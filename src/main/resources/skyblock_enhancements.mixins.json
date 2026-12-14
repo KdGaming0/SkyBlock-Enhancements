@@ -5,6 +5,7 @@
   "mixins": [],
   "client": [
     "autosprint.AutoSprintMixin",
+    "confirmdisconnect.PauseScreenMixin",
     "dropguard.ContainerDropGuardMixin",
     "dropguard.PlayerItemDropGuardMixin",
     "fullbright.LightTextureMixin",

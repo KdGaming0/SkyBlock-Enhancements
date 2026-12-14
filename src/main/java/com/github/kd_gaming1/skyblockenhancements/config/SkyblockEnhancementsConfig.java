@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.confirmdisconnect.ConfirmDisconnectMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.EnchantTooltipMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.NotMaxedLevelTarget;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorFilterMode;
@@ -171,6 +172,9 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Entry(category = GENERAL_ENHANCEMENTS)
     public static boolean hideItemFrames = false;
+
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static ConfirmDisconnectMode confirmDisconnect = ConfirmDisconnectMode.OFF;
 
     @Entry(category = GENERAL_ENHANCEMENTS)
     public static boolean hideTextureErrors = false;

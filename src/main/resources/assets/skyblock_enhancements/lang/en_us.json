@@ -137,6 +137,12 @@
   "skyblock_enhancements.midnightconfig.disableResourcePackCompatibilityWarning.tooltip": "Replaces the bright red incompatible pack banner and confirmation popup with a subtle tint and a small corner warning icon with a hover tooltip.",
   "skyblock_enhancements.midnightconfig.hideItemFrames": "Hide Item Frames",
   "skyblock_enhancements.midnightconfig.hideItemFrames.tooltip": "Hides the item frame model when it holds an item while keeping the displayed item visible.",
+  "skyblock_enhancements.midnightconfig.confirmDisconnect": "Confirm Disconnect",
+  "skyblock_enhancements.midnightconfig.confirmDisconnect.tooltip": "Prevents accidentally disconnecting from multiplayer servers. Confirm Screen opens a confirmation popup; Double Click and Triple Click require clicking Disconnect again within 3 seconds. Singleplayer Save & Quit is unaffected.",
+  "skyblock_enhancements.midnightconfig.enum.ConfirmDisconnectMode.OFF": "Off",
+  "skyblock_enhancements.midnightconfig.enum.ConfirmDisconnectMode.CONFIRM_SCREEN": "Confirm Screen",
+  "skyblock_enhancements.midnightconfig.enum.ConfirmDisconnectMode.DOUBLE_CLICK": "Double Click",
+  "skyblock_enhancements.midnightconfig.enum.ConfirmDisconnectMode.TRIPLE_CLICK": "Triple Click",
   "skyblock_enhancements.midnightconfig.hideTextureErrors": "Hide Texture Signature Errors",
   "skyblock_enhancements.midnightconfig.hideTextureErrors.tooltip": "Suppresses noisy Yggdrasil and SkinManager texture signature error spam in the client logs.",
 
@@ -163,6 +169,11 @@
 
   "skyblock_enhancements.fullbright.enabled": "Fullbright §aenabled",
   "skyblock_enhancements.fullbright.disabled": "Fullbright §cdisabled",
+
+  "skyblock_enhancements.confirm_disconnect.title": "Disconnect?",
+  "skyblock_enhancements.confirm_disconnect.message": "Are you sure you want to disconnect from this server?",
+  "skyblock_enhancements.confirm_disconnect.click_again": "§cClick again to disconnect",
+  "skyblock_enhancements.confirm_disconnect.click_more": "§eClick %s more times to disconnect",
 
   "skyblock_enhancements.command.not_in_game": "You must be in-game to open the config menu."
 }
