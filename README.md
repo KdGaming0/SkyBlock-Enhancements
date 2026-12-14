@@ -24,8 +24,9 @@
 - **[Potion & Compactor Overlay](#potion--compactor-overlay):** Highlight enabled and disabled slots in Toggle Potion Effects and Personal Compactor menus.
 - **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
 - **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
+- **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
 - **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
-- **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, and hidden item frames.
+- **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, hidden item frames, and multiplayer disconnect confirmation.
 
 ### Slot Locking & Binding
 
@@ -41,7 +42,7 @@ Keep important items safe and swap gear quickly between your inventory and hotba
 Prevent accidentally dropping SkyBlock items over a chosen minimum rarity (default **Rare**).
 
 - Protects items at or above your chosen minimum SkyBlock rarity (default **Rare**), covering both pressing the drop key and dragging items outside an inventory screen.
-- **Triple-Drop Escape Hatch:** Let's you drop items above minimum rarity by trying to dorp it three times in a short time window.
+- **Triple-Drop Escape Hatch:** Lets you drop items at or above the minimum rarity by pressing drop three times in a short time window.
 
 ### Save Cursor Position
 
@@ -56,7 +57,7 @@ Renders configurable colored overlays over toggleable slots in Hypixel's **Toggl
 
 ### Auto Sprint
 
-Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open. Disabled by default.
+Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open, with a separate option to allow **Auto Sprint in Water**. Disabled by default.
 
 ### Missing & Not-Maxed Enchantments
 
@@ -66,6 +67,14 @@ Appends missing enchantments and enchantments below their target max level direc
 - **Not-Maxed Target:** Compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
 - **Exclusion Lists:** Hide specific enchantments from the missing list, the not-maxed list, or both.
 - Enchantment data is loaded from a local cache and refreshed in the background from the NEU repository.
+
+### Tooltip Scrolling
+
+Scroll long item tooltips smoothly with your mouse wheel.
+
+- **Smooth or Instant Scrolling:** Frame-rate-independent smooth scrolling by default (or switch to instant scrolling), with configurable scroll speed, inverted direction, and top-anchoring for tall tooltips.
+- **Horizontal Scroll Mode:** Choose between **Ctrl + Scroll** (default, keeping <kbd>Shift</kbd> free for expanding Missing Enchantments), **Shift + Scroll**, **Native Only** (trackpad/tilt-wheel), or **Off**.
+- **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens.
 
 ### Fullbright
 
@@ -80,6 +89,7 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 - **No Double Sneak:** Filters stale server pose updates for your player when sneaking and unsneaking rapidly on high ping, preventing camera bounce.
 - **Subtle Resource Pack Warning:** Replaces Minecraft's bright red incompatible resource pack banner and blocking confirmation popup with a subtle translucent row tint and a small corner `!` marker whose tooltip shows the version mismatch note.
 - **Hide Item Frames:** Optionally hides the item frame model when a frame holds an item, leaving only the displayed item visible.
+- **Confirm Disconnect:** Prevents accidentally leaving multiplayer servers with **Confirm Screen**, **Double Click**, or **Triple Click** modes (off by default; singleplayer Save & Quit is unaffected).
 
 ## Keybinds and Commands
 
@@ -88,6 +98,7 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 | Lock / unlock slot (tap) or bind slots (hold) | <kbd>L</kbd> (rebindable) |
 | Swap bound slots | <kbd>Shift</kbd> + Left-click |
 | Unbind slot | <kbd>Shift</kbd> + Right-click |
+| Tooltip Scroll Priority | <kbd>Left Alt</kbd> (rebindable) |
 | Toggle Fullbright | Unbound by default (set in Controls) |
 | Open settings | `/sbe` or `/skyblockenhancements` |
 | Open settings (alias) | `/sbe config` or `/skyblockenhancements config` |
@@ -102,7 +113,7 @@ You need [Fabric Loader](https://fabricmc.net/use/installer/) and [Fabric API](h
 
 Drop Fabric API and the [latest SkyBlock Enhancements](https://modrinth.com/mod/skyblock-enhancements/versions) into your `mods` folder, and you are ready to play. MidnightLib and HM API are included in the mod, so you don't need to download them separately.
 
-SkyBlock Enhancements 2.0 supports **Minecraft 26.3** for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
+SkyBlock Enhancements 2.0 supports **Minecraft 26.3 & 26.4** for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
 
 If you want a complete modpack for Hypixel SkyBlock, you can use my [SkyBlock Enhanced modpack](https://modrinth.com/modpack/skyblock-enhanced). It includes this mod and many other SkyBlock mods, giving you everything you may need in one download.
 
@@ -118,11 +129,11 @@ SkyBlock Enhancements is client-side and focuses on visual and quality-of-life i
 
 **How do I open the settings?**
 
-Type `/sbe config` or `/skyblockenhancements config` in-game, or open the config screen from Mod Menu.
+Type `/sbe` or `/skyblockenhancements` in-game (or with `config` appended), or open the config screen from Mod Menu.
 
 **I'm updating from 1.x. Will I lose my slot locks?**
 
-No. Your 1.x slot lock files are automatically migrated into the new per-profile storage layout the first time you join SkyBlock. Version 2.0 is a ground-up rebuild for Minecraft 26.3, so a few things changed:
+No. Your 1.x slot lock files are automatically migrated into the new per-profile storage layout the first time you join SkyBlock. Version 2.0 is a ground-up rebuild for Minecraft 26.3 & 26.4 — UI Lib is no longer required, and some legacy 1.x features were removed. See [CHANGELOG.md](CHANGELOG.md) for the full list of changes.
 
 ## Support & Community
 

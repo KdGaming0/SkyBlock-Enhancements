@@ -16,6 +16,10 @@ SkyBlock Enhancements 2.0 is a ground-up rebuild for **Minecraft 26.3 & 26.4** f
   - Replaced the old Shift toggle with three display modes: **Compact Until Shift**, **Shift Only**, or **Always**.
   - Added a **Not-Maxed Target** setting to compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
   - Added separate **exclusion lists** to hide unwanted enchantments from the missing or not-maxed lists.
+- **Tooltip Scrolling:**
+  - Rebuilt with smooth, frame-rate-independent scrolling (with an option for instant scrolling), soft screen-edge clamping so tooltips can scroll freely without disappearing off-screen, and accurate per-slot scroll resets.
+  - Added configurable **Horizontal Scroll Mode** (**Ctrl + Scroll** by default so holding Shift to expand Missing Enchantments still scrolls vertically, plus **Shift + Scroll**, **Native Only**, and **Off**).
+  - Made the **Tooltip Scroll Priority** key rebindable in Controls (default Left Alt) to avoid conflicts with other mods.
 - **Rarity Drop Guard:**
   - Drop-guard action-bar warnings now stay visible over SkyBlock's stats bar instead of being immediately overwritten.
 - **Save Cursor Position:**
@@ -37,7 +41,6 @@ SkyBlock Enhancements 2.0 is a ground-up rebuild for **Minecraft 26.3 & 26.4** f
 These features may comeback if interest is expressed, but they are not currently planned for 2.x:
 - **Reminders** (`/remindme` and its GUI) and **Kat Pet Upgrade Reminders**
 - **Item Price Tooltips** (AH / Bazaar)
-- **Tooltip Scrolling**
 - **Enter to Confirm Signs**
 - **Command Confirmation Disabler**
 - **Prevent Weapon Placement** (no longer needed, as those items can no longer be placed)

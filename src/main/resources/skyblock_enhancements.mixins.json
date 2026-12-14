@@ -19,6 +19,9 @@
     "slotmanage.PlayerDropLockMixin",
     "slotmanage.SlotManageMixin",
     "slotmanage.SlotOverlayMixin",
+    "tooltipscroll.ClientTextTooltipAccessor",
+    "tooltipscroll.HoveredSlotAccessor",
+    "tooltipscroll.TooltipScrollGuiGraphicsMixin",
     "util.HudOverlayMixin"
   ],
   "injectors": {

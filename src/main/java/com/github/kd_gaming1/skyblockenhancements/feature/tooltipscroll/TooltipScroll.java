@@ -1,0 +1,236 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll;
+
+import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.mixin.tooltipscroll.ClientTextTooltipAccessor;
+import com.github.kd_gaming1.skyblockenhancements.mixin.tooltipscroll.HoveredSlotAccessor;
+import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=26.4 {
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//?}
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.inventory.Slot;
+import org.joml.Matrix3x2fStack;
+import org.joml.Vector2i;
+import org.joml.Vector2ic;
+
+/**
+ * Smooth, soft-clamped tooltip scrolling with a rebindable priority keybind and configurable
+ * horizontal scroll modifier.
+ */
+public final class TooltipScroll {
+
+    private static final TooltipScrollController CONTROLLER = new TooltipScrollController();
+    private static final Vector2i ANCHORED_POS = new Vector2i();
+
+    private static KeyMapping priorityKey;
+
+    private TooltipScroll() {}
+
+    public static void init() {
+        priorityKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.skyblock_enhancements.tooltip_scroll_priority",
+                InputConstants.KEY_LALT,
+                KeybindCategories.GENERAL));
+
+        ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            ScreenEvents.beforeExtract(screen).register(TooltipScroll::onBeforeExtract);
+            ScreenEvents.remove(screen).register(TooltipScroll::onScreenRemove);
+
+            ScreenMouseEvents.allowMouseScroll(screen).register(TooltipScroll::allowScreenScroll);
+            ScreenMouseEvents.afterMouseScroll(screen).register(TooltipScroll::afterScreenScroll);
+        });
+    }
+
+    //? if >=26.4 {
+    private static void onBeforeExtract(Screen currentScreen, GuiGraphicsExtractor graphics) {
+        CONTROLLER.beginFrame();
+    }
+    //?} else {
+    /*private static void onBeforeExtract(
+            Screen currentScreen,
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            float tickProgress) {
+        CONTROLLER.beginFrame();
+    }*/
+    //?}
+
+    private static void onScreenRemove(Screen currentScreen) {
+        CONTROLLER.resetAll();
+    }
+
+    public static void onTooltipHead(
+            List<ClientTooltipComponent> components, int mouseX, int mouseY) {
+        if (!SkyblockEnhancementsConfig.enableTooltipScroll || components.isEmpty()) {
+            return;
+        }
+        Screen screen = Minecraft.getInstance().gui.screen();
+        CONTROLLER.trackTooltip(
+                screen, getHoveredSlotIndex(screen), extractFirstLineSequence(components), mouseX, mouseY);
+    }
+
+    public static Vector2ic positionAndUpdate(
+            ClientTooltipPositioner positioner,
+            int screenWidth,
+            int screenHeight,
+            int mouseX,
+            int mouseY,
+            int tooltipWidth,
+            int tooltipHeight) {
+        Vector2ic basePos = positioner.positionTooltip(
+                screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight);
+        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+            return basePos;
+        }
+
+        if (SkyblockEnhancementsConfig.anchorTooltipToTop
+                && basePos.y() < TooltipScrollController.SCREEN_MARGIN) {
+            basePos = ANCHORED_POS.set(basePos.x(), TooltipScrollController.SCREEN_MARGIN);
+        }
+
+        CONTROLLER.updateLayout(
+                screenWidth,
+                screenHeight,
+                basePos.x(),
+                basePos.y(),
+                tooltipWidth,
+                tooltipHeight,
+                SkyblockEnhancementsConfig.smoothTooltipScroll);
+        return basePos;
+    }
+
+    public static void applyScrollOffset(Matrix3x2fStack pose) {
+        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+            return;
+        }
+        float xOffset = CONTROLLER.getXOffset();
+        float yOffset = CONTROLLER.getYOffset();
+        if (xOffset != 0f || yOffset != 0f) {
+            pose.translate(xOffset, yOffset);
+        }
+    }
+
+    // ── Mouse scroll routing ──────────────────────────────────────────────────
+
+    private static boolean allowScreenScroll(
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            double horizontalAmount,
+            double verticalAmount) {
+        if (isPriorityKeyDown()
+                && canHandleScroll(screen, mouseX, mouseY, horizontalAmount, verticalAmount)) {
+            applyScroll(horizontalAmount, verticalAmount);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean afterScreenScroll(
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            double horizontalAmount,
+            double verticalAmount,
+            boolean consumed) {
+        if (!consumed && canHandleScroll(screen, mouseX, mouseY, horizontalAmount, verticalAmount)) {
+            applyScroll(horizontalAmount, verticalAmount);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean canHandleScroll(
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            double horizontalAmount,
+            double verticalAmount) {
+        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+            return false;
+        }
+        boolean hasInput = verticalAmount != 0.0
+                || (horizontalScrollMode() != HorizontalScrollMode.OFF && horizontalAmount != 0.0);
+        return hasInput
+                && CONTROLLER.isTooltipActive(screen, getHoveredSlotIndex(screen), mouseX, mouseY);
+    }
+
+    private static void applyScroll(double horizontalAmount, double verticalAmount) {
+        double step = (SkyblockEnhancementsConfig.invertTooltipScroll ? -1.0 : 1.0)
+                * SkyblockEnhancementsConfig.tooltipScrollSpeed;
+        HorizontalScrollMode mode = horizontalScrollMode();
+
+        if (mode != HorizontalScrollMode.OFF && horizontalAmount != 0.0) {
+            CONTROLLER.scrollX(horizontalAmount * step);
+        }
+        if (verticalAmount != 0.0) {
+            if (isHorizontalModifierDown(mode)) {
+                CONTROLLER.scrollX(verticalAmount * step);
+            } else {
+                CONTROLLER.scrollY(verticalAmount * step);
+            }
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static HorizontalScrollMode horizontalScrollMode() {
+        return SkyblockEnhancementsConfig.tooltipHorizontalScrollMode != null
+                ? SkyblockEnhancementsConfig.tooltipHorizontalScrollMode
+                : HorizontalScrollMode.CTRL;
+    }
+
+    private static boolean isHorizontalModifierDown(HorizontalScrollMode mode) {
+        return switch (mode) {
+            case CTRL -> InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                    || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+            case SHIFT -> InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                    || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+            case NATIVE_ONLY, OFF -> false;
+        };
+    }
+
+    private static FormattedCharSequence extractFirstLineSequence(List<ClientTooltipComponent> components) {
+        if (!(components.getFirst() instanceof ClientTextTooltip textComp)) {
+            return null;
+        }
+        return ((ClientTextTooltipAccessor) textComp).skyblockenhancements$getText();
+    }
+
+    private static int getHoveredSlotIndex(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> container)) {
+            return -1;
+        }
+        //? if >=26.4 {
+        SlotWidget widget = ((HoveredSlotAccessor) container).skyblockenhancements$getHoveredSlotWidget();
+        Slot slot = widget != null ? widget.slot() : null;
+        //?} else {
+        /*Slot slot = ((HoveredSlotAccessor) container).skyblockenhancements$getHoveredSlot();*/
+        //?}
+        return slot != null ? slot.index : -1;
+    }
+
+    private static boolean isPriorityKeyDown() {
+        if (priorityKey == null) {
+            return false;
+        }
+        InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(priorityKey);
+        return key.getType() == InputConstants.Type.KEYBOARD
+                && key.getValue() != InputConstants.UNKNOWN.getValue()
+                && InputConstants.isKeyDown(key.getValue());
+    }
+}

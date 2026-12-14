@@ -9,6 +9,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropM
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
+import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.HorizontalScrollMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import eu.midnightdust.lib.config.MidnightConfig;
 import java.util.ArrayList;
@@ -146,6 +147,27 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Entry(category = TOOLTIP_ENHANCEMENTS)
     public static List<String> excludedNotMaxedEnchantments = new ArrayList<>();
+
+    @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
+    public static Comment tooltipScrollHeader;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean enableTooltipScroll = true;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean anchorTooltipToTop = true;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean smoothTooltipScroll = true;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS, isSlider = true, min = 1, max = 30)
+    public static int tooltipScrollSpeed = 15;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean invertTooltipScroll = false;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static HorizontalScrollMode tooltipHorizontalScrollMode = HorizontalScrollMode.CTRL;
 
     // ── General Features ───────────────────────────────────────────────────────
 
