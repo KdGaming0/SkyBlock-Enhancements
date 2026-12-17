@@ -18,7 +18,7 @@ public class PlayerDropLockMixin {
 
     @Inject(method = "dropItem", at = @At("HEAD"), cancellable = true)
     private void sbe$blockLockedDrop(LocalPlayer player, boolean all, CallbackInfo ci) {
-        if (!SkyblockEnhancementsConfig.enableSlotLocking) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableSlotLocking) {
             return;
         }
         if (SlotManager.isLocked(player.getInventory().getSelectedSlot())

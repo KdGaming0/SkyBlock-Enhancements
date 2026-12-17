@@ -23,7 +23,10 @@ public final class NoDoubleSneakFilter {
      */
     public static List<SynchedEntityData.DataValue<?>> filterForEntity(
             int entityId, List<SynchedEntityData.DataValue<?>> values) {
-        if (!SkyblockEnhancementsConfig.noDoubleSneak || values == null || values.isEmpty()) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.noDoubleSneak
+                || values == null
+                || values.isEmpty()) {
             return values;
         }
         Minecraft mc = Minecraft.getInstance();

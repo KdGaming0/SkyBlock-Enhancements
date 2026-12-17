@@ -68,7 +68,9 @@ public final class PotionOverlayRenderer {
      */
     public static void render(
             GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot, int x, int y) {
-        if (!SkyblockEnhancementsConfig.enablePotionOverlay || slot.container instanceof Inventory) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enablePotionOverlay
+                || slot.container instanceof Inventory) {
             return;
         }
         int alpha = Math.clamp(SkyblockEnhancementsConfig.potionOverlayAlpha, 0, 255);

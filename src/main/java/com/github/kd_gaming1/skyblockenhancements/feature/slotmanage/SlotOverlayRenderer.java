@@ -69,7 +69,7 @@ public final class SlotOverlayRenderer {
 
     /** Renders the padlock sprite on locked player-inventory slots at the given screen/local position. */
     public static void renderLock(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
-        if (!SkyblockEnhancementsConfig.enableSlotLocking) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableSlotLocking) {
             return;
         }
         if (!(slot.container instanceof Inventory) || !SlotManager.isLocked(slot.getContainerSlot())) {
@@ -86,7 +86,7 @@ public final class SlotOverlayRenderer {
     /** Renders optional locked-slot tint and per-slot bind outlines at the given screen/local position. */
     public static void renderSlotDecorations(
             GuiGraphicsExtractor graphics, Slot slot, Slot hoveredSlot, boolean inInventory, int x, int y) {
-        if (!(slot.container instanceof Inventory)) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !(slot.container instanceof Inventory)) {
             return;
         }
         int containerSlot = slot.getContainerSlot();
@@ -132,7 +132,7 @@ public final class SlotOverlayRenderer {
             int mouseX, int mouseY,
             Slot hoveredSlot,
             List<Slot> slots) {
-        if (!SkyblockEnhancementsConfig.enableSlotBinding) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableSlotBinding) {
             return;
         }
 

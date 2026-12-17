@@ -34,6 +34,8 @@ SkyBlock Enhancements 2.0 is a ground-up rebuild for **Minecraft 26.3 & 26.4** f
   - Rebuilt cleanly for Minecraft 26.3 & 26.4.
 - **Confirm Disconnect:**
   - Added an optional multiplayer disconnect confirmation setting (**Off**, **Confirm Screen**, **Double Click**, or **Triple Click**) to prevent accidentally leaving a server.
+- **Mod Toggle & OneConfig Support:**
+  - Added an **Enable Mod** master switch in the General config tab, synced with OneConfig's mod toggle so you can temporarily disable all features without losing individual settings.
 - **Performance:**
   - Optimized hot render, tooltip, and option hooks to minimize per-frame CPU overhead and memory allocations.
 

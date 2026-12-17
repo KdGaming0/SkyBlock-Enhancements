@@ -27,6 +27,7 @@ repositories {
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
     strictMaven("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1", "DevAuth", "me.djtheredstoner")
     strictMaven("https://maven.azureaaron.net/releases", "AzureAaron Maven", "net.azureaaron")
+    strictMaven("https://repo.polyfrost.org/releases", "Polyfrost", "org.polyfrost.oneconfig")
 }
 
 dependencies {
@@ -40,6 +41,8 @@ dependencies {
 
     modImplementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
     include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
+
+    compileOnly("org.polyfrost.oneconfig:mod-toggles:${property("deps.oneconfig_toggles")}")
 
     sc.properties.rawOrNull("deps", "rpc_version")?.toString()?.takeIf(String::isNotBlank)?.let {
         modRuntimeOnly("maven.modrinth:resourcepackcached:$it")

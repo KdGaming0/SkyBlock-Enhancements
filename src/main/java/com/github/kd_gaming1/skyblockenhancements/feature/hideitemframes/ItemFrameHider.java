@@ -26,7 +26,7 @@ public final class ItemFrameHider {
     private ItemFrameHider() {}
 
     public static void maybeHideFrame(ItemFrame entity, ItemFrameRenderState state) {
-        if (!SkyblockEnhancementsConfig.hideItemFrames) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.hideItemFrames) {
             return;
         }
         // Fast path: a frame holding an item is always hidden with zero cache/map overhead.

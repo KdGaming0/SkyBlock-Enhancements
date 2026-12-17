@@ -23,7 +23,9 @@ public final class AutoSprint {
         if (original) {
             return true;
         }
-        if (!SkyblockEnhancementsConfig.autoSprint || !HypixelLocationState.isOnSkyblock()) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.autoSprint
+                || !HypixelLocationState.isOnSkyblock()) {
             return false;
         }
         return shouldSupplySprint(

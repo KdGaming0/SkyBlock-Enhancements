@@ -13,6 +13,7 @@ import net.minecraft.server.packs.repository.PackCompatibility;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -33,6 +34,12 @@ public abstract class PackCompatibilityMixin {
     @Final
     protected Minecraft minecraft;
 
+    @Unique
+    private static boolean sbe$isPackWarningDisabled() {
+        return SkyblockEnhancementsConfig.modEnabled
+                && SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning;
+    }
+
     @WrapOperation(
             method = "extractContent",
             at =
@@ -48,7 +55,7 @@ public abstract class PackCompatibilityMixin {
             int y2,
             int color,
             Operation<Void> original) {
-        if (SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning) {
+        if (sbe$isPackWarningDisabled()) {
             // Shrink by 1px on each side so the subtle tint stays inside the selection border.
             original.call(
                     graphics,
@@ -71,7 +78,7 @@ public abstract class PackCompatibilityMixin {
                                     "Lnet/minecraft/server/packs/repository/PackCompatibility;isCompatible()Z",
                             ordinal = 1))
     private boolean sbe$keepPackTitleOnHover(boolean original) {
-        return original || SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning;
+        return original || sbe$isPackWarningDisabled();
     }
 
     @ModifyExpressionValue(
@@ -82,7 +89,7 @@ public abstract class PackCompatibilityMixin {
                             target =
                                     "Lnet/minecraft/server/packs/repository/PackCompatibility;isCompatible()Z"))
     private boolean sbe$skipConfirmationDialog(boolean original) {
-        return original || SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning;
+        return original || sbe$isPackWarningDisabled();
     }
 
     @Inject(method = "extractContent", at = @At("TAIL"))
@@ -102,7 +109,7 @@ public abstract class PackCompatibilityMixin {
             float partialTick,
             CallbackInfo ci) {
     *///?}
-        if (!SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning) {
+        if (!sbe$isPackWarningDisabled()) {
             return;
         }
         PackCompatibility compatibility = this.pack.getCompatibility();

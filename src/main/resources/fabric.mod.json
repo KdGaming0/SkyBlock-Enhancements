@@ -17,6 +17,9 @@
   "entrypoints": {
     "client": [
       "com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements"
+    ],
+    "oneconfig:toggle": [
+      "com.github.kd_gaming1.skyblockenhancements.compat.OneConfigModToggle"
     ]
   },
   "mixins": [

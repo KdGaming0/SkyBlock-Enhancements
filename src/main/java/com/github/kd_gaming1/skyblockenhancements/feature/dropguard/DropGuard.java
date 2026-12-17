@@ -32,7 +32,7 @@ public final class DropGuard {
      * @return {@code true} if the drop should be blocked, {@code false} to allow it
      */
     public static boolean shouldBlockDrop(ItemStack stack, String slotContext) {
-        if (!SkyblockEnhancementsConfig.enableRarityDropGuard) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableRarityDropGuard) {
             return false;
         }
         if (!HypixelLocationState.isOnSkyblock()) {

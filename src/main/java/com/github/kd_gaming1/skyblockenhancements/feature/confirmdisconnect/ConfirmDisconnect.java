@@ -32,7 +32,9 @@ public final class ConfirmDisconnect {
     private void handlePress(
             PauseScreen screen, Minecraft minecraft, Button button, Button.OnPress original) {
         ConfirmDisconnectMode mode = SkyblockEnhancementsConfig.confirmDisconnect;
-        if (mode == ConfirmDisconnectMode.OFF || minecraft.isLocalServer()) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || mode == ConfirmDisconnectMode.OFF
+                || minecraft.isLocalServer()) {
             original.onPress(button);
             return;
         }

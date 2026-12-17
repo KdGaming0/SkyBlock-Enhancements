@@ -171,6 +171,9 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     // ── General Features ───────────────────────────────────────────────────────
 
+    @Entry(category = GENERAL_ENHANCEMENTS)
+    public static boolean modEnabled = true;
+
     @Comment(category = GENERAL_ENHANCEMENTS, centered = true)
     public static Comment fullbrightHeader;
 

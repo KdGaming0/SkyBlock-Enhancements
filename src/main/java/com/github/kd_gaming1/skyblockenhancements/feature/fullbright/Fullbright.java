@@ -52,6 +52,12 @@ public final class Fullbright {
         if (toggleKey == null) {
             return;
         }
+        if (!SkyblockEnhancementsConfig.modEnabled) {
+            while (toggleKey.consumeClick()) {
+                // Drain queued keybind presses while the mod is disabled.
+            }
+            return;
+        }
         boolean toggled = false;
         while (toggleKey.consumeClick()) {
             SkyblockEnhancementsConfig.enableFullbright =
@@ -72,7 +78,7 @@ public final class Fullbright {
     /** Returns the {@code FullbrightIntensity} uniform value in {@code [0.0, 1.0]} for the shader path. */
     public static float getShaderIntensity() {
         return shaderIntensity(
-                SkyblockEnhancementsConfig.enableFullbright,
+                SkyblockEnhancementsConfig.modEnabled && SkyblockEnhancementsConfig.enableFullbright,
                 SkyblockEnhancementsConfig.fullbrightUseGamma,
                 IrisCompat.isShadersActive(),
                 SkyblockEnhancementsConfig.fullbrightStrength);
@@ -95,7 +101,7 @@ public final class Fullbright {
     public static boolean isGammaOverrideActive() {
         return suppressGammaOverrideDepth == 0
                 && shouldUseGammaPath(
-                        SkyblockEnhancementsConfig.enableFullbright,
+                        SkyblockEnhancementsConfig.modEnabled && SkyblockEnhancementsConfig.enableFullbright,
                         SkyblockEnhancementsConfig.fullbrightUseGamma,
                         IrisCompat.isShadersActive());
     }

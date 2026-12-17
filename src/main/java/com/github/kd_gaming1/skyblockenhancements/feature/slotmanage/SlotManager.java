@@ -258,8 +258,9 @@ public final class SlotManager {
     // ── Tick ────────────────────────────────────────────────────────────────────
 
     private static void onClientTick(Minecraft client) {
-        if (!SkyblockEnhancementsConfig.enableSlotLocking
-                && !SkyblockEnhancementsConfig.enableSlotBinding) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || (!SkyblockEnhancementsConfig.enableSlotLocking
+                        && !SkyblockEnhancementsConfig.enableSlotBinding)) {
             clearTransientUiState();
             return;
         }
@@ -285,7 +286,9 @@ public final class SlotManager {
     }
 
     private static void maybeTapLock(Minecraft client) {
-        if (!SkyblockEnhancementsConfig.enableSlotLocking || editModeClickConsumed) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enableSlotLocking
+                || editModeClickConsumed) {
             return;
         }
         if (Util.getMillis() - editKeyDownAtMillis > TAP_MAX_MILLIS) {
@@ -320,7 +323,7 @@ public final class SlotManager {
         return containerSlot >= 0 && containerSlot <= 8;
     }
 
-    private static void clearTransientUiState() {
+    public static void clearTransientUiState() {
         pendingBindSlot = null;
         pressAnchorSlot = null;
         swallowedEditPress = false;

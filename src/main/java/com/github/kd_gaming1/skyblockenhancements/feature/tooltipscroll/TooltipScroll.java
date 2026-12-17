@@ -73,9 +73,18 @@ public final class TooltipScroll {
         CONTROLLER.resetAll();
     }
 
+    /** Resets all transient scroll offsets and tracking state. */
+    public static void reset() {
+        CONTROLLER.resetAll();
+    }
+
+    private static boolean isEnabled() {
+        return SkyblockEnhancementsConfig.modEnabled && SkyblockEnhancementsConfig.enableTooltipScroll;
+    }
+
     public static void onTooltipHead(
             List<ClientTooltipComponent> components, int mouseX, int mouseY) {
-        if (!SkyblockEnhancementsConfig.enableTooltipScroll || components.isEmpty()) {
+        if (!isEnabled() || components.isEmpty()) {
             return;
         }
         Screen screen = Minecraft.getInstance().gui.screen();
@@ -93,7 +102,7 @@ public final class TooltipScroll {
             int tooltipHeight) {
         Vector2ic basePos = positioner.positionTooltip(
                 screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight);
-        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+        if (!isEnabled()) {
             return basePos;
         }
 
@@ -114,7 +123,7 @@ public final class TooltipScroll {
     }
 
     public static void applyScrollOffset(Matrix3x2fStack pose) {
-        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+        if (!isEnabled()) {
             return;
         }
         float xOffset = CONTROLLER.getXOffset();
@@ -160,7 +169,7 @@ public final class TooltipScroll {
             double mouseY,
             double horizontalAmount,
             double verticalAmount) {
-        if (!SkyblockEnhancementsConfig.enableTooltipScroll) {
+        if (!isEnabled()) {
             return false;
         }
         boolean hasInput = verticalAmount != 0.0

@@ -65,6 +65,9 @@ public abstract class SlotManageMixin {
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void sbe$onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        if (!SkyblockEnhancementsConfig.modEnabled) {
+            return;
+        }
         boolean lockEnabled = SkyblockEnhancementsConfig.enableSlotLocking;
         boolean bindEnabled = SkyblockEnhancementsConfig.enableSlotBinding;
         if (!lockEnabled && !bindEnabled) {
@@ -131,6 +134,9 @@ public abstract class SlotManageMixin {
 
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void sbe$onMouseReleased(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (!SkyblockEnhancementsConfig.modEnabled) {
+            return;
+        }
         boolean lockEnabled = SkyblockEnhancementsConfig.enableSlotLocking;
         boolean bindEnabled = SkyblockEnhancementsConfig.enableSlotBinding;
         if (!lockEnabled && !bindEnabled) {
@@ -160,7 +166,9 @@ public abstract class SlotManageMixin {
     //?} else {
     /*private void sbe$blockLockedSlot(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
     *///?}
-        if (!SkyblockEnhancementsConfig.enableSlotLocking || sbe$performingBoundSwap) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enableSlotLocking
+                || sbe$performingBoundSwap) {
             return;
         }
         if (slot != null && slot.container instanceof Inventory && SlotManager.isLocked(slot.getContainerSlot())) {

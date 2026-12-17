@@ -66,6 +66,9 @@ public final class MissingEnchants {
 
     private void onTooltip(
             ItemStack stack, Item.TooltipContext ctx, TooltipFlag flag, List<Component> lines) {
+        if (!SkyblockEnhancementsConfig.modEnabled) {
+            return;
+        }
         boolean showMissing = SkyblockEnhancementsConfig.showMissingEnchantments;
         boolean showNotMaxed = SkyblockEnhancementsConfig.showNotMaxedEnchantments;
         if ((!showMissing && !showNotMaxed) || !HypixelLocationState.isOnHypixel()) {

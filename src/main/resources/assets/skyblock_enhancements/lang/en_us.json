@@ -140,6 +140,9 @@
   "skyblock_enhancements.midnightconfig.enum.HorizontalScrollMode.NATIVE_ONLY": "Native Only",
   "skyblock_enhancements.midnightconfig.enum.HorizontalScrollMode.OFF": "Off",
 
+  "skyblock_enhancements.midnightconfig.modEnabled": "Enable Mod",
+  "skyblock_enhancements.midnightconfig.modEnabled.tooltip": "Master switch for SkyBlock Enhancements. When off, all mod features are temporarily disabled without changing your individual settings.",
+
   "skyblock_enhancements.midnightconfig.fullbrightHeader": "Fullbright",
   "skyblock_enhancements.midnightconfig.enableFullbright": "Enable Fullbright",
   "skyblock_enhancements.midnightconfig.enableFullbright.tooltip": "Makes the world bright regardless of light level. Can also be toggled with the Toggle Fullbright keybind.",

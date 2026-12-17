@@ -17,10 +17,15 @@ public final class SaveCursorPosition {
 
     private SaveCursorPosition() {}
 
+    /** Clears any saved cursor position. */
+    public static void clear() {
+        TRACKER.clear();
+    }
+
     /** Called from {@code MouseHandler#grabMouse} before vanilla re-centers {@code xpos}/{@code ypos}. */
     public static void onGrabMouse(
             double cursorX, double cursorY, double middleX, double middleY) {
-        if (!SkyblockEnhancementsConfig.saveCursorPosition) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.saveCursorPosition) {
             TRACKER.clear();
             return;
         }
@@ -35,7 +40,7 @@ public final class SaveCursorPosition {
      */
     public static @Nullable CursorPosition onReleaseMouse(
             double middleX, double middleY, @Nullable Screen newScreen) {
-        if (!SkyblockEnhancementsConfig.saveCursorPosition) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.saveCursorPosition) {
             TRACKER.clear();
             return null;
         }

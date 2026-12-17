@@ -29,7 +29,9 @@ public final class TextureSignatureFilter extends AbstractFilter {
 
     @Override
     public Result filter(LogEvent event) {
-        if (!SkyblockEnhancementsConfig.hideTextureErrors || event == null) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.hideTextureErrors
+                || event == null) {
             return Result.NEUTRAL;
         }
         Level level = event.getLevel();
@@ -49,7 +51,9 @@ public final class TextureSignatureFilter extends AbstractFilter {
     @Override
     public Result filter(
             Logger logger, Level level, Marker marker, Message msg, Throwable t) {
-        if (!SkyblockEnhancementsConfig.hideTextureErrors || logger == null) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.hideTextureErrors
+                || logger == null) {
             return Result.NEUTRAL;
         }
         if (level != Level.ERROR && level != Level.WARN) {
@@ -67,7 +71,9 @@ public final class TextureSignatureFilter extends AbstractFilter {
     @Override
     public Result filter(
             Logger logger, Level level, Marker marker, String msg, Object... params) {
-        if (!SkyblockEnhancementsConfig.hideTextureErrors || logger == null) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.hideTextureErrors
+                || logger == null) {
             return Result.NEUTRAL;
         }
         return shouldDeny(logger.getName(), level, msg) ? Result.DENY : Result.NEUTRAL;
