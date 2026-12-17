@@ -18,6 +18,9 @@ import java.util.Map;
 final class EnchantCatalog {
 
     private static final Gson GSON = new Gson();
+    private static final Map<String, String> ITEM_TYPE_FALLBACKS = Map.of(
+            "SLAYER SWORD", "SWORD"
+    );
 
     private final Map<String, List<String>> enchants;
     private final List<List<String>> pools;
@@ -70,15 +73,24 @@ final class EnchantCatalog {
     }
 
     boolean hasItemType(String itemType) {
-        return itemType != null && !itemType.isEmpty()
-                && enchants.containsKey(itemType.toUpperCase(Locale.ROOT));
+        return resolveItemType(itemType) != null;
     }
 
     List<String> getEnchants(String itemType) {
+        String resolved = resolveItemType(itemType);
+        return resolved == null ? List.of() : enchants.getOrDefault(resolved, List.of());
+    }
+
+    private String resolveItemType(String itemType) {
         if (itemType == null || itemType.isEmpty()) {
-            return List.of();
+            return null;
         }
-        return enchants.getOrDefault(itemType.toUpperCase(Locale.ROOT), List.of());
+        String key = itemType.toUpperCase(Locale.ROOT);
+        if (enchants.containsKey(key)) {
+            return key;
+        }
+        String fallback = ITEM_TYPE_FALLBACKS.get(key);
+        return (fallback != null && enchants.containsKey(fallback)) ? fallback : null;
     }
 
     List<List<String>> getEnchantPools() {
