@@ -18,7 +18,7 @@ public final class CursorPositionTracker {
     private @Nullable SavedCursorPosition saved;
 
     public CursorPositionTracker() {
-        this(System::currentTimeMillis);
+        this(() -> System.nanoTime() / 1_000_000L);
     }
 
     CursorPositionTracker(LongSupplier clock) {

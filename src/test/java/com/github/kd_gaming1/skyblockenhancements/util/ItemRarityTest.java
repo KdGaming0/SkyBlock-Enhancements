@@ -18,10 +18,12 @@ class ItemRarityTest {
     }
 
     @Test
-    void ignoresSubstringsInsideOtherWords() {
+    void ignoresSubstringsInsideOtherWordsAndLowercaseProse() {
         assertEquals(Optional.empty(), ItemRarity.fromStrippedLine("Commonly found in the Hub"));
         assertEquals(Optional.empty(), ItemRarity.fromStrippedLine("A specialized tool"));
         assertEquals(Optional.empty(), ItemRarity.fromStrippedLine("Rarely drops from mobs"));
+        assertEquals(Optional.empty(), ItemRarity.fromStrippedLine("This is a rare drop"));
+        assertEquals(Optional.empty(), ItemRarity.fromStrippedLine("Grants a special bonus"));
     }
 
     @Test
@@ -33,6 +35,10 @@ class ItemRarityTest {
         var recomb = ItemRarity.parseRarityLine("a MYTHIC BOW a").orElseThrow();
         assertEquals(ItemRarity.MYTHIC, recomb.rarity());
         assertEquals("BOW", recomb.itemType());
+
+        var recombNoType = ItemRarity.parseRarityLine("a MYTHIC a").orElseThrow();
+        assertEquals(ItemRarity.MYTHIC, recombNoType.rarity());
+        assertEquals("", recombNoType.itemType());
     }
 
     @Test

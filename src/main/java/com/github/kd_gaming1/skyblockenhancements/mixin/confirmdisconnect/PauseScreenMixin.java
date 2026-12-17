@@ -34,8 +34,9 @@ public abstract class PauseScreenMixin extends Screen {
             method = "createPauseMenu",
             at =
                     @At(
-                            value = "NEW",
-                            target = "Lnet/minecraft/client/gui/screens/reporting/DraftIconButton;"),
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/screens/reporting/DraftIconButton;<init>(IILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/Button$OnPress;Lnet/minecraft/client/gui/components/Tooltip;Ljava/util/function/Predicate;)V"),
             index = 3)
     //?} else {
     /*@ModifyArg(
@@ -51,7 +52,8 @@ public abstract class PauseScreenMixin extends Screen {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/components/Button;builder(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/Button$OnPress;)Lnet/minecraft/client/gui/components/Button$Builder;"),
+                                    "Lnet/minecraft/client/gui/components/Button;builder(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/Button$OnPress;)Lnet/minecraft/client/gui/components/Button$Builder;",
+                            ordinal = 0),
             index = 1)
     *///?}
     private Button.OnPress sbe$wrapDisconnectButton(Button.OnPress original) {

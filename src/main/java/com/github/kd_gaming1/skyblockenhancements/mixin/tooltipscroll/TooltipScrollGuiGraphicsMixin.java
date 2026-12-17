@@ -1,6 +1,8 @@
 package com.github.kd_gaming1.skyblockenhancements.mixin.tooltipscroll;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,7 +16,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -48,23 +49,26 @@ public abstract class TooltipScrollGuiGraphicsMixin {
         TooltipScroll.onTooltipHead(components, x, y);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;I)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;positionTooltip(IIIIII)Lorg/joml/Vector2ic;"
             )
     )
-    private Vector2ic skyblockenhancements$redirectPositioner(
+    private Vector2ic skyblockenhancements$wrapPositioner(
             ClientTooltipPositioner positioner,
             int screenWidth,
             int screenHeight,
             int mouseX,
             int mouseY,
             int tooltipWidth,
-            int tooltipHeight) {
-        return TooltipScroll.positionAndUpdate(
+            int tooltipHeight,
+            Operation<Vector2ic> original) {
+        Vector2ic basePos = original.call(
                 positioner, screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight);
+        return TooltipScroll.adjustPositionAndUpdate(
+                basePos, screenWidth, screenHeight, tooltipWidth, tooltipHeight);
     }
 
     @Inject(
@@ -105,23 +109,26 @@ public abstract class TooltipScrollGuiGraphicsMixin {
         TooltipScroll.onTooltipHead(components, x, y);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;positionTooltip(IIIIII)Lorg/joml/Vector2ic;"
             )
     )
-    private Vector2ic skyblockenhancements$redirectPositioner(
+    private Vector2ic skyblockenhancements$wrapPositioner(
             ClientTooltipPositioner positioner,
             int screenWidth,
             int screenHeight,
             int mouseX,
             int mouseY,
             int tooltipWidth,
-            int tooltipHeight) {
-        return TooltipScroll.positionAndUpdate(
+            int tooltipHeight,
+            Operation<Vector2ic> original) {
+        Vector2ic basePos = original.call(
                 positioner, screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight);
+        return TooltipScroll.adjustPositionAndUpdate(
+                basePos, screenWidth, screenHeight, tooltipWidth, tooltipHeight);
     }
 
     @Inject(

@@ -57,6 +57,17 @@ public final class PotionOverlayRenderer {
     }
 
     /**
+     * Fast per-screen gate so batch callers (e.g. MC 26.4 {@code extractSlots}) can skip iterating
+     * slot widgets entirely when the overlay is disabled or the screen is unsupported.
+     */
+    public static boolean shouldRender(AbstractContainerScreen<?> screen) {
+        return SkyblockEnhancementsConfig.modEnabled
+                && SkyblockEnhancementsConfig.enablePotionOverlay
+                && SkyblockEnhancementsConfig.potionOverlayAlpha > 0
+                && isSupportedScreen(screen);
+    }
+
+    /**
      * Called from {@code PotionOverlayMixin} for each rendered container slot.
      */
     public static void render(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
@@ -78,6 +89,27 @@ public final class PotionOverlayRenderer {
             return;
         }
 
+        renderResolved(graphics, screen, slot, x, y, alpha);
+    }
+
+    /**
+     * Renders a single slot after {@link #shouldRender(AbstractContainerScreen)} has already returned
+     * {@code true} for this frame.
+     */
+    public static void renderVerified(
+            GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot, int x, int y) {
+        if (slot.container instanceof Inventory || slot.getItem().isEmpty()) {
+            return;
+        }
+        int alpha = Math.clamp(SkyblockEnhancementsConfig.potionOverlayAlpha, 0, 255);
+        if (alpha == 0) {
+            return;
+        }
+        renderResolved(graphics, screen, slot, x, y, alpha);
+    }
+
+    private static void renderResolved(
+            GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot, int x, int y, int alpha) {
         PotionStatus status = resolveStatus(screen, slot);
         if (status == PotionStatus.NONE) {
             return;
@@ -117,16 +149,23 @@ public final class PotionOverlayRenderer {
 
     private static PotionStatus resolveStatus(AbstractContainerScreen<?> screen, Slot slot) {
         int slotIndex = slot.index;
+        ItemStack stack = slot.getItem();
         if (slotIndex < 0 || slotIndex >= PotionOverlayCache.CAPACITY) {
-            return classifyStack(slot.getItem());
+            return classifyStack(stack);
         }
         AbstractContainerMenu menu = screen.getMenu();
         int stateId = menu.getStateId();
-        PotionStatus cached = CACHE.getIfCached(screen, stateId, slotIndex);
+        PotionStatus cached = CACHE.getIfCached(screen, stateId, slotIndex, stack);
         if (cached != null) {
             return cached;
         }
-        return CACHE.get(screen, stateId, slotIndex, menu.slots.size(),
+        return CACHE.get(
+                screen,
+                stateId,
+                slotIndex,
+                menu.slots.size(),
+                stack,
+                i -> menu.getSlot(i).getItem(),
                 i -> classifyMenuSlot(menu.getSlot(i)));
     }
 

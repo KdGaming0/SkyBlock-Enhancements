@@ -57,54 +57,74 @@ public final class LegacySlotMigration {
         }
 
         int migratedBuckets = 0;
+        boolean hadWriteFailure = false;
         if (root.has("buckets") && root.get("buckets").isJsonObject()) {
             for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("buckets").entrySet()) {
-                if (migrateBucket(modConfigDir, entry.getKey(), entry.getValue())) {
+                BucketResult result = migrateBucket(modConfigDir, entry.getKey(), entry.getValue());
+                if (result == BucketResult.MIGRATED) {
                     migratedBuckets++;
+                } else if (result == BucketResult.WRITE_FAILED) {
+                    hadWriteFailure = true;
                 }
             }
         }
 
-        markMigrated(legacyFile);
+        if (!hadWriteFailure) {
+            markMigrated(legacyFile);
+        } else {
+            SkyblockEnhancements.LOGGER.warn(
+                    "Leaving legacy {} unrenamed due to write failure(s)", legacyFile);
+        }
         if (migratedBuckets > 0) {
             SkyblockEnhancements.LOGGER.info(
                     "Migrated {} legacy slot-lock profile bucket(s) to 2.0 layout", migratedBuckets);
         }
     }
 
-    private static boolean migrateBucket(Path modConfigDir, String bucketKey, JsonElement value) {
+    private enum BucketResult {
+        SKIPPED,
+        MIGRATED,
+        WRITE_FAILED
+    }
+
+    private static BucketResult migrateBucket(Path modConfigDir, String bucketKey, JsonElement value) {
         if (bucketKey == null || bucketKey.isBlank() || value == null) {
-            return false;
+            return BucketResult.SKIPPED;
         }
         int sep = bucketKey.indexOf('|');
         String account = (sep >= 0) ? bucketKey.substring(0, sep) : bucketKey;
         String profile = (sep >= 0 && sep + 1 < bucketKey.length())
                 ? bucketKey.substring(sep + 1)
                 : DEFAULT_PROFILE;
-        if (account.isBlank() || profile.isBlank()) {
-            return false;
+        if (!AtomicFiles.isSafePathSegment(account) || !AtomicFiles.isSafePathSegment(profile)) {
+            SkyblockEnhancements.LOGGER.warn("Skipping legacy bucket with unsafe key: {}", bucketKey);
+            return BucketResult.SKIPPED;
         }
 
-        Path target = modConfigDir
-                .resolve("profiles")
+        Path profilesRoot = modConfigDir.resolve("profiles").normalize();
+        Path target = profilesRoot
                 .resolve(account)
                 .resolve(profile)
-                .resolve(LEGACY_SLOTS_FILE);
+                .resolve(LEGACY_SLOTS_FILE)
+                .normalize();
+        if (!target.startsWith(profilesRoot)) {
+            return BucketResult.SKIPPED;
+        }
         if (Files.exists(target)) {
-            return false;
+            return BucketResult.SKIPPED;
         }
 
         JsonObject out = buildV1Payload(value);
         if (out == null) {
-            return false;
+            return BucketResult.SKIPPED;
         }
 
         try {
             AtomicFiles.writeJson(target, out);
-            return true;
+            return BucketResult.MIGRATED;
         } catch (IOException e) {
             SkyblockEnhancements.LOGGER.error("Failed to write migrated slot locks to {}", target, e);
-            return false;
+            return BucketResult.WRITE_FAILED;
         }
     }
 
@@ -130,13 +150,17 @@ public final class LegacySlotMigration {
             }
             if (obj.has("binds") && obj.get("binds").isJsonObject()) {
                 for (Map.Entry<String, JsonElement> bind : obj.getAsJsonObject("binds").entrySet()) {
+                    JsonElement val = bind.getValue();
+                    if (val == null || !val.isJsonPrimitive() || !val.getAsJsonPrimitive().isNumber()) {
+                        continue;
+                    }
                     try {
                         int source = Integer.parseInt(bind.getKey());
-                        int target = bind.getValue().getAsInt();
-                        if (target >= 0 && target <= 8) {
+                        int target = val.getAsInt();
+                        if (target >= 0 && target <= 8 && source >= 9 && source <= 40) {
                             binds.addProperty(String.valueOf(source), target);
                         }
-                    } catch (NumberFormatException | UnsupportedOperationException ignored) {
+                    } catch (NumberFormatException ignored) {
                         // Skip malformed bind entry.
                     }
                 }
@@ -175,30 +199,38 @@ public final class LegacySlotMigration {
             return;
         }
 
+        Path accountsRoot = modConfigDir.resolve("accounts").normalize();
+        boolean hadWriteFailure = false;
         for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
             String account = entry.getKey();
-            if (account.isBlank() || !entry.getValue().isJsonPrimitive()) {
+            if (!AtomicFiles.isSafePathSegment(account) || !entry.getValue().isJsonPrimitive()) {
                 continue;
             }
             String profile = entry.getValue().getAsString().strip();
-            if (profile.isBlank()) {
+            if (!AtomicFiles.isSafePathSegment(profile)) {
                 continue;
             }
-            Path pointer = modConfigDir
-                    .resolve("accounts")
+            Path pointer = accountsRoot
                     .resolve(account)
-                    .resolve("last_profile.txt");
-            if (Files.exists(pointer)) {
+                    .resolve("last_profile.txt")
+                    .normalize();
+            if (!pointer.startsWith(accountsRoot) || Files.exists(pointer)) {
                 continue;
             }
             try {
                 AtomicFiles.writeString(pointer, profile);
             } catch (IOException e) {
+                hadWriteFailure = true;
                 SkyblockEnhancements.LOGGER.error("Failed to migrate profile pointer for {}", account, e);
             }
         }
 
-        markMigrated(legacyCache);
+        if (!hadWriteFailure) {
+            markMigrated(legacyCache);
+        } else {
+            SkyblockEnhancements.LOGGER.warn(
+                    "Leaving legacy {} unrenamed due to write failure(s)", legacyCache);
+        }
     }
 
     private static void markMigrated(Path file) {

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.ToIntFunction;
 
@@ -253,7 +254,7 @@ public final class MissingEnchants {
                 && item.lastInsertIndex <= size
                 && (item.lastAnchorIndex < 0
                         || (item.lastAnchorIndex < size
-                                && tooltipLines.get(item.lastAnchorIndex) == item.lastAnchorLine))) {
+                                && Objects.equals(tooltipLines.get(item.lastAnchorIndex), item.lastAnchorLine)))) {
             return item.lastInsertIndex;
         }
         int insertIndex = findInsertIndex(tooltipLines, item);
@@ -346,7 +347,7 @@ public final class MissingEnchants {
                 return Set.of();
             }
             if (!raw.equals(lastRaw)) {
-                lastRaw = List.copyOf(raw);
+                lastRaw = new ArrayList<>(raw);
                 normalized = MissingEnchantResolver.normalizeExclusions(lastRaw);
             }
             return normalized;

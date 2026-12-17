@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public final class ProfileIdRequester {
 
     private static final Pattern PROFILE_ID_PATTERN =
-            Pattern.compile("profile id:\\s*([0-9a-f-]{36})");
+            Pattern.compile("^profile id:\\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$");
     private static final String SUGGEST_LINE = "click this to suggest it in chat";
 
     private static final int WAIT_TICKS = 200;
@@ -58,7 +58,7 @@ public final class ProfileIdRequester {
     }
 
     private static boolean onGameMessage(Component message) {
-        if (message == null) {
+        if (message == null || !HypixelLocationState.isOnHypixel()) {
             return true;
         }
         String raw = message.getString();
@@ -71,8 +71,8 @@ public final class ProfileIdRequester {
             return false;
         }
 
-        Matcher matcher = PROFILE_ID_PATTERN.matcher(text);
-        if (!matcher.find()) {
+        String profileId = extractProfileId(text);
+        if (profileId == null) {
             return true;
         }
 
@@ -82,8 +82,17 @@ public final class ProfileIdRequester {
             suppressOutputTicks = SUPPRESS_TICKS_AFTER_REPLY;
         }
 
-        ProfileSession.getInstance().onProfileSeen(matcher.group(1));
+        ProfileSession.getInstance().onProfileSeen(profileId);
         return !wasOurRequest;
+    }
+
+    /** Extracts a strict UUID from a stripped, lowercased, trimmed {@code Profile ID:} line, or {@code null}. */
+    static String extractProfileId(String normalizedLine) {
+        if (normalizedLine == null) {
+            return null;
+        }
+        Matcher matcher = PROFILE_ID_PATTERN.matcher(normalizedLine);
+        return matcher.matches() ? matcher.group(1) : null;
     }
 
     private static boolean containsProfileIdHint(String raw) {

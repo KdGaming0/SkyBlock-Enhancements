@@ -21,23 +21,34 @@ final class EnchantHttpClient {
         this.http = http;
     }
 
-    /** Performs a GET request and returns the UTF-8 response body, or {@code null} on failure. */
-    String getString(String url) {
+    /**
+     * Performs a conditional GET request using {@code If-None-Match} when {@code etag} is present.
+     * Returns {@link FetchResult#NOT_MODIFIED} on HTTP 304, a body+ETag result on HTTP 2xx, or
+     * {@code null} on failure.
+     */
+    FetchResult getIfChanged(String url, String etag) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .header("User-Agent", USER_AGENT)
                     .timeout(TIMEOUT)
-                    .GET()
-                    .build();
+                    .GET();
+            if (etag != null && !etag.isBlank()) {
+                builder.header("If-None-Match", etag);
+            }
 
             HttpResponse<String> response =
-                    http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                SkyblockEnhancements.LOGGER.warn("HTTP {} fetching {}", response.statusCode(), url);
+                    http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            if (status == 304) {
+                return FetchResult.NOT_MODIFIED;
+            }
+            if (status < 200 || status >= 300) {
+                SkyblockEnhancements.LOGGER.warn("HTTP {} fetching {}", status, url);
                 return null;
             }
-            return response.body();
+            String responseEtag = response.headers().firstValue("ETag").orElse(null);
+            return new FetchResult(response.body(), responseEtag, false);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             SkyblockEnhancements.LOGGER.warn("Interrupted fetching {}", url);
@@ -46,5 +57,9 @@ final class EnchantHttpClient {
             SkyblockEnhancements.LOGGER.warn("GET request to {} failed: {}", url, e.getMessage());
             return null;
         }
+    }
+
+    record FetchResult(String body, String etag, boolean notModified) {
+        static final FetchResult NOT_MODIFIED = new FetchResult(null, null, true);
     }
 }

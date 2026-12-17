@@ -10,8 +10,17 @@ final class DisconnectClickTracker {
 
     private static final long CONFIRM_WINDOW_MS = 3_000L;
 
+    private final java.util.function.LongSupplier clockMs;
     private int clicks;
     private long lastClickMs;
+
+    DisconnectClickTracker() {
+        this(() -> System.nanoTime() / 1_000_000L);
+    }
+
+    DisconnectClickTracker(java.util.function.LongSupplier clockMs) {
+        this.clockMs = java.util.Objects.requireNonNull(clockMs, "clockMs");
+    }
 
     /**
      * Records a disconnect button click and returns how many more clicks are needed to confirm.
@@ -25,8 +34,9 @@ final class DisconnectClickTracker {
             return 0;
         }
 
-        long now = System.currentTimeMillis();
-        if (clicks > 0 && now - lastClickMs > CONFIRM_WINDOW_MS) {
+        long now = clockMs.getAsLong();
+        long elapsed = now - lastClickMs;
+        if (clicks > 0 && (elapsed < 0L || elapsed > CONFIRM_WINDOW_MS)) {
             clicks = 0;
         }
 
@@ -47,7 +57,8 @@ final class DisconnectClickTracker {
      * @return {@code true} if an active pending sequence just expired
      */
     boolean checkExpired() {
-        if (clicks > 0 && System.currentTimeMillis() - lastClickMs > CONFIRM_WINDOW_MS) {
+        long elapsed = clockMs.getAsLong() - lastClickMs;
+        if (clicks > 0 && (elapsed < 0L || elapsed > CONFIRM_WINDOW_MS)) {
             reset();
             return true;
         }

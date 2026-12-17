@@ -109,6 +109,10 @@ java {
 }
 
 tasks {
+    withType<JavaCompile>().configureEach {
+        options.debugOptions.debugLevel = "source,lines"
+    }
+
     processResources {
         fun MutableMap<String, String>.register(key: String, property: String) {
             val value: String = sc.properties[property]
@@ -122,17 +126,27 @@ tasks {
             register("version", "mod.version")
             register("minecraft", "mod.mc_compat")
             register("fabric_api", "deps.fabric_api")
-            register("hm_api", "deps.hm_api_version")
             register("fabricloader", "deps.fabric_loader")
             put("java", "JAVA_${requiredJava.majorVersion}")
         }
 
         inputs.property("java", "JAVA_${requiredJava.majorVersion}")
         filesMatching(listOf("fabric.mod.json", "*.mixins.json")) { expand(props) }
+
+        doLast {
+            val slurper = groovy.json.JsonSlurper()
+            destinationDir.walkTopDown()
+                .filter { it.isFile && it.extension == "json" }
+                .forEach { jsonFile ->
+                    val parsed = slurper.parse(jsonFile)
+                    jsonFile.writeText(groovy.json.JsonOutput.toJson(parsed), Charsets.UTF_8)
+                }
+        }
     }
 
     val modId = property("mod.id") as String
     jar {
+        includeEmptyDirs = false
         from(rootProject.file("LICENSE")) {
             rename { fileName -> "${fileName}_$modId" }
         }
@@ -176,7 +190,7 @@ if (sc.current.version in compatibleVersions) {
         })
         modLoaders.add("fabric")
 
-        dryRun.set(listOf("MODRINTH_TOKEN", "CURSEFORGE_TOKEN").any { providers.environmentVariable(it).orNull == null })
+        dryRun.set(listOf("MODRINTH_TOKEN", "CURSEFORGE_TOKEN").any { providers.environmentVariable(it).orNull.isNullOrBlank() })
 
         val modrinthId = providers.gradleProperty("publish.modrinth").orNull
         if (!modrinthId.isNullOrEmpty()) {

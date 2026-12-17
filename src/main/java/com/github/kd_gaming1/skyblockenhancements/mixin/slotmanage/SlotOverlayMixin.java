@@ -37,19 +37,20 @@ public abstract class SlotOverlayMixin {
 
     @Inject(method = "extractSlots", at = @At("TAIL"))
     private void sbe$renderSlotOverlays(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        boolean inInventory = (Object) this instanceof InventoryScreen;
+        if (!SlotOverlayRenderer.prepareSlotFrame(inInventory)) {
+            return;
+        }
         SlotWidget hoveredWidget = getHoveredSlot();
         Slot hovered = hoveredWidget != null ? hoveredWidget.slot() : null;
-        boolean inInventory = (Object) this instanceof InventoryScreen;
         for (SlotGroup group : this.slotGroups) {
             for (SlotWidget widget : group.children()) {
                 Slot slot = widget.slot();
                 if (!slot.isActive()) {
                     continue;
                 }
-                int x = widget.getX() + 1;
-                int y = widget.getY() + 1;
-                SlotOverlayRenderer.renderSlotDecorations(graphics, slot, hovered, inInventory, x, y);
-                SlotOverlayRenderer.renderLock(graphics, slot, x, y);
+                SlotOverlayRenderer.renderPreparedSlot(
+                        graphics, slot, hovered, widget.getX() + 1, widget.getY() + 1);
             }
         }
     }

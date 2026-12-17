@@ -10,6 +10,7 @@
     "dropguard.PlayerItemDropGuardMixin",
     "fullbright.LightTextureMixin",
     "fullbright.OptionInstanceMixin",
+    "fullbright.OptionInstanceSliderButtonMixin",
     "fullbright.OptionsSaveMixin",
     "hideitemframes.HideItemFrameMixin",
     "nodoublesneak.NoDoubleSneakMixin",

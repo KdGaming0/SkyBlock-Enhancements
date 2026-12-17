@@ -28,6 +28,7 @@ public final class HypixelLocationState {
     private static boolean inDungeon;
 
     private static final List<Runnable> skyblockEnterListeners = new ArrayList<>();
+    private static final List<Runnable> skyblockLeaveListeners = new ArrayList<>();
 
     private HypixelLocationState() {}
 
@@ -57,9 +58,15 @@ public final class HypixelLocationState {
                 for (Runnable listener : skyblockEnterListeners) {
                     listener.run();
                 }
+            } else if (!onSkyblock && wasOnSkyblock) {
+                for (Runnable listener : skyblockLeaveListeners) {
+                    listener.run();
+                }
             }
         });
 
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+                client.execute(HypixelLocationState::reset));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> reset());
     }
@@ -67,6 +74,11 @@ public final class HypixelLocationState {
     /** Registers a callback invoked on the client thread whenever the player enters SkyBlock. */
     public static void onEnterSkyblock(Runnable listener) {
         skyblockEnterListeners.add(listener);
+    }
+
+    /** Registers a callback invoked on the client thread whenever the player leaves SkyBlock. */
+    public static void onLeaveSkyblock(Runnable listener) {
+        skyblockLeaveListeners.add(listener);
     }
 
     public static boolean isOnHypixel() {

@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.slotmanage;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.joml.Matrix3x2fStack;
 
 /**
  * Draws edge-clipped connecting lines (straight or right-angle elbow) with a subtle dark shadow
@@ -60,11 +61,30 @@ public final class SlotLineRenderer {
         drawShadowedLine(graphics, unpackX(p0), unpackY(p0), targetX, targetY, color);
     }
 
-    /** Draws a 1px Bresenham line with a proportional dark shadow offset by (1, 1). */
+    /** Draws a 1px line with a proportional dark shadow offset by (1, 1) using at most 2 quads. */
     public static void drawShadowedLine(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
+        int dx = x1 - x0;
+        int dy = y1 - y0;
+        if (dx == 0 || dy == 0) {
+            drawShadowedOrthogonal(graphics, x0, y0, x1, y1, color);
+            return;
+        }
+        int length = (int) Math.ceil(Math.hypot(dx, dy));
+        float angle = (float) Math.atan2(dy, dx);
         int shadowColor = shadowFor(color);
-        drawLine(graphics, x0 + 1, y0 + 1, x1 + 1, y1 + 1, shadowColor);
-        drawLine(graphics, x0, y0, x1, y1, color);
+        Matrix3x2fStack pose = graphics.pose();
+
+        pose.pushMatrix();
+        pose.translate(x0 + 1.5f, y0 + 1.5f);
+        pose.rotate(angle);
+        graphics.fill(0, 0, length, 1, shadowColor);
+        pose.popMatrix();
+
+        pose.pushMatrix();
+        pose.translate(x0 + 0.5f, y0 + 0.5f);
+        pose.rotate(angle);
+        graphics.fill(0, 0, length, 1, color);
+        pose.popMatrix();
     }
 
     private static void drawShadowedOrthogonal(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
@@ -74,59 +94,6 @@ public final class SlotLineRenderer {
         int maxY = Math.max(y0, y1) + 1;
         graphics.fill(minX + 1, minY + 1, maxX + 1, maxY + 1, shadowFor(color));
         graphics.fill(minX, minY, maxX, maxY, color);
-    }
-
-    public static void drawLine(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
-        int dx = Math.abs(x1 - x0);
-        int dy = Math.abs(y1 - y0);
-        if (dx == 0 || dy == 0) {
-            graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1, color);
-            return;
-        }
-
-        int stepX = x0 < x1 ? 1 : -1;
-        int stepY = y0 < y1 ? 1 : -1;
-        int negDy = -dy;
-        int error = dx + negDy;
-
-        // Merge consecutive pixels along the major axis into single fill spans.
-        boolean horizontalMajor = dx >= dy;
-        int runStartX = x0;
-        int runStartY = y0;
-        int prevX = x0;
-        int prevY = y0;
-
-        while (true) {
-            if (x0 == x1 && y0 == y1) {
-                emitSpan(graphics, runStartX, runStartY, x0, y0, color);
-                break;
-            }
-            int doubled = 2 * error;
-            int nextX = x0;
-            int nextY = y0;
-            if (doubled >= negDy) {
-                error += negDy;
-                nextX += stepX;
-            }
-            if (doubled <= dx) {
-                error += dx;
-                nextY += stepY;
-            }
-            boolean sameRun = horizontalMajor ? (nextY == runStartY) : (nextX == runStartX);
-            if (!sameRun) {
-                emitSpan(graphics, runStartX, runStartY, prevX, prevY, color);
-                runStartX = nextX;
-                runStartY = nextY;
-            }
-            prevX = nextX;
-            prevY = nextY;
-            x0 = nextX;
-            y0 = nextY;
-        }
-    }
-
-    private static void emitSpan(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
-        graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1, color);
     }
 
     private static long clipToBoxEdge(int cx, int cy, int tx, int ty, int halfExtent) {

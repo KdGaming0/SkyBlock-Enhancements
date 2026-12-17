@@ -79,4 +79,24 @@ class SlotStoreTest {
         assertTrue(store.bindings().isEmpty());
         assertTrue(Files.exists(dir.resolve("slot_locks.json.corrupt")));
     }
+
+    @Test
+    void ignoresMalformedBindArrayWithoutDisablingStore(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("slot_locks.json"), """
+                {
+                  "version": 1,
+                  "locked": [2],
+                  "binds": { "18": [], "19": [1, 2], "20": 3 }
+                }
+                """);
+
+        SlotStore store = new SlotStore();
+        store.load(dir);
+
+        assertTrue(store.isLoaded());
+        assertTrue(store.isLocked(2));
+        assertNull(store.getBinding(18));
+        assertNull(store.getBinding(19));
+        assertEquals(3, store.getBinding(20));
+    }
 }

@@ -52,14 +52,18 @@ class PotionOverlayTest {
     // ── PotionOverlayCache ─────────────────────────────────────────────────────
 
     @Test
-    void cachesBitsetsAndRecomputesOnlyOnScreenOrStateChange() {
+    void cachesBitsetsAndRecomputesOnScreenStateOrItemChange() {
         PotionOverlayCache cache = new PotionOverlayCache();
         Object screenA = new Object();
         Object screenB = new Object();
+        Object[] items = new Object[PotionOverlayCache.CAPACITY];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = new Object();
+        }
         AtomicInteger calls = new AtomicInteger();
 
         // First lookup populates cache for all 64 slots
-        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 0, 90, i -> {
+        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 0, 90, items[0], i -> items[i], i -> {
             calls.incrementAndGet();
             return switch (i) {
                 case 0, 10, 63 -> PotionStatus.ENABLED;
@@ -69,32 +73,42 @@ class PotionOverlayTest {
         }));
         assertEquals(PotionOverlayCache.CAPACITY, calls.get());
 
-        // Subsequent lookups with same screen & stateId hit the cache (no extra classifier calls)
-        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 10, 90, i -> {
+        // Subsequent lookups with same screen, stateId, and item hit the cache (no extra classifier calls)
+        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 10, 90, items[10], i -> items[i], i -> {
             calls.incrementAndGet();
             return PotionStatus.NONE;
         }));
-        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 63, 90, i -> PotionStatus.NONE));
-        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 1, 5, 90, i -> PotionStatus.NONE));
-        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 1, 62, 90, i -> PotionStatus.NONE));
-        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, 1, 90, i -> PotionStatus.NONE));
-        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, -1, 90, i -> PotionStatus.ENABLED));
-        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, 64, 90, i -> PotionStatus.ENABLED));
+        assertEquals(PotionStatus.ENABLED, cache.get(screenA, 1, 63, 90, items[63], i -> items[i], i -> PotionStatus.NONE));
+        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 1, 5, 90, items[5], i -> items[i], i -> PotionStatus.NONE));
+        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 1, 62, 90, items[62], i -> items[i], i -> PotionStatus.NONE));
+        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, 1, 90, items[1], i -> items[i], i -> PotionStatus.NONE));
+        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, -1, 90, items[0], i -> items[i], i -> PotionStatus.ENABLED));
+        assertEquals(PotionStatus.NONE, cache.get(screenA, 1, 64, 90, items[0], i -> items[i], i -> PotionStatus.ENABLED));
         assertEquals(PotionOverlayCache.CAPACITY, calls.get());
 
+        // In-place item replacement under a constant stateId reclassifies only that slot
+        items[10] = new Object();
+        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 1, 10, 90, items[10], i -> items[i], i -> {
+            calls.incrementAndGet();
+            return PotionStatus.DISABLED;
+        }));
+        assertEquals(PotionOverlayCache.CAPACITY + 1, calls.get());
+        assertEquals(PotionStatus.ENABLED, cache.getIfCached(screenA, 1, 0, items[0]));
+        assertEquals(PotionStatus.DISABLED, cache.getIfCached(screenA, 1, 10, items[10]));
+
         // stateId change recomputes and replaces old bits
-        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 2, 10, 20, i -> {
+        assertEquals(PotionStatus.DISABLED, cache.get(screenA, 2, 10, 20, items[10], i -> items[i], i -> {
             calls.incrementAndGet();
             return i == 10 ? PotionStatus.DISABLED : PotionStatus.NONE;
         }));
-        assertEquals(PotionStatus.NONE, cache.get(screenA, 2, 0, 20, i -> PotionStatus.ENABLED));
-        assertEquals(PotionOverlayCache.CAPACITY + 20, calls.get());
+        assertEquals(PotionStatus.NONE, cache.get(screenA, 2, 0, 20, items[0], i -> items[i], i -> PotionStatus.ENABLED));
+        assertEquals(PotionOverlayCache.CAPACITY + 1 + 20, calls.get());
 
         // Screen instance change recomputes even with the same stateId
-        assertEquals(PotionStatus.ENABLED, cache.get(screenB, 2, 0, 10, i -> {
+        assertEquals(PotionStatus.ENABLED, cache.get(screenB, 2, 0, 10, items[0], i -> items[i], i -> {
             calls.incrementAndGet();
             return i == 0 ? PotionStatus.ENABLED : PotionStatus.NONE;
         }));
-        assertEquals(PotionOverlayCache.CAPACITY + 30, calls.get());
+        assertEquals(PotionOverlayCache.CAPACITY + 1 + 30, calls.get());
     }
 }

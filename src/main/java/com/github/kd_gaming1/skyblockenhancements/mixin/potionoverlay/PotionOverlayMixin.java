@@ -29,13 +29,17 @@ public abstract class PotionOverlayMixin {
     @Inject(method = "extractSlots", at = @At("TAIL"))
     private void sbe$renderPotionOverlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+        if (!PotionOverlayRenderer.shouldRender(screen)) {
+            return;
+        }
         for (SlotGroup group : this.slotGroups) {
             for (SlotWidget widget : group.children()) {
                 Slot slot = widget.slot();
                 if (!slot.isActive()) {
                     continue;
                 }
-                PotionOverlayRenderer.render(graphics, screen, slot, widget.getX() + 1, widget.getY() + 1);
+                PotionOverlayRenderer.renderVerified(
+                        graphics, screen, slot, widget.getX() + 1, widget.getY() + 1);
             }
         }
     }

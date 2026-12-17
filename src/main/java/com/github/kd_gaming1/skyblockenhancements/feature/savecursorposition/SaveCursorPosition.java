@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorPositionTracker.CursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.jetbrains.annotations.Nullable;
@@ -14,19 +15,33 @@ import org.jetbrains.annotations.Nullable;
 public final class SaveCursorPosition {
 
     private static final CursorPositionTracker TRACKER = new CursorPositionTracker();
+    private static boolean lastRemovedWasContainer;
 
     private SaveCursorPosition() {}
+
+    /** Registers screen removal tracking so only container screens update the saved cursor position. */
+    public static void init() {
+        ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) ->
+                ScreenEvents.remove(screen).register(removed ->
+                        lastRemovedWasContainer = removed instanceof AbstractContainerScreen<?>));
+    }
 
     /** Clears any saved cursor position. */
     public static void clear() {
         TRACKER.clear();
+        lastRemovedWasContainer = false;
     }
 
     /** Called from {@code MouseHandler#grabMouse} before vanilla re-centers {@code xpos}/{@code ypos}. */
     public static void onGrabMouse(
             double cursorX, double cursorY, double middleX, double middleY) {
+        boolean fromContainer = lastRemovedWasContainer;
+        lastRemovedWasContainer = false;
         if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.saveCursorPosition) {
             TRACKER.clear();
+            return;
+        }
+        if (!fromContainer) {
             return;
         }
         TRACKER.save(cursorX, cursorY, middleX, middleY);

@@ -77,6 +77,7 @@ public final class ProfileSession {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> session.onStopping());
 
         HypixelLocationState.onEnterSkyblock(session::onEnterSkyblock);
+        HypixelLocationState.onLeaveSkyblock(session::onLeaveSkyblock);
     }
 
     public void register(ProfileScopedStore... toRegister) {
@@ -131,6 +132,15 @@ public final class ProfileSession {
         }
     }
 
+    /** Called when the player leaves SkyBlock without disconnecting (e.g. {@code /lobby}). */
+    public void onLeaveSkyblock() {
+        if (!skyblockMode) {
+            return;
+        }
+        resetSession();
+        fireProfileChanged();
+    }
+
     /**
      * Ensures the per-account {@code default} store is loaded when playing outside SkyBlock
      * (singleplayer or non-SkyBlock servers). No-op when already in SkyBlock mode.
@@ -148,7 +158,7 @@ public final class ProfileSession {
      * Called when Hypixel reports the active SkyBlock profile UUID in chat.
      */
     public void onProfileSeen(String id) {
-        if (id == null || id.isBlank()) {
+        if (!AtomicFiles.isSafePathSegment(id)) {
             return;
         }
         skyblockMode = true;
@@ -230,12 +240,22 @@ public final class ProfileSession {
     }
 
     private Path profileDir() {
-        String folder = profileId != null ? profileId : DEFAULT_PROFILE;
-        return rootDir.resolve("profiles").resolve(accountId()).resolve(folder);
+        String folder = AtomicFiles.isSafePathSegment(profileId) ? profileId : DEFAULT_PROFILE;
+        Path base = rootDir.resolve("profiles").normalize();
+        Path resolved = base.resolve(accountId()).resolve(folder).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new IllegalStateException("Resolved profile directory escapes profiles root: " + resolved);
+        }
+        return resolved;
     }
 
     private Path pointerFile() {
-        return rootDir.resolve("accounts").resolve(accountId()).resolve("last_profile.txt");
+        Path base = rootDir.resolve("accounts").normalize();
+        Path resolved = base.resolve(accountId()).resolve("last_profile.txt").normalize();
+        if (!resolved.startsWith(base)) {
+            throw new IllegalStateException("Resolved pointer path escapes accounts root: " + resolved);
+        }
+        return resolved;
     }
 
     private Optional<String> readLastProfilePointer() {
@@ -245,7 +265,7 @@ public final class ProfileSession {
         }
         try {
             String text = Files.readString(file).strip();
-            return text.isBlank() ? Optional.empty() : Optional.of(text);
+            return AtomicFiles.isSafePathSegment(text) ? Optional.of(text) : Optional.empty();
         } catch (IOException e) {
             SkyblockEnhancements.LOGGER.error("Failed to read last profile pointer", e);
             return Optional.empty();
@@ -258,7 +278,7 @@ public final class ProfileSession {
 
     private String accountId() {
         String id = accountIdSupplier.get();
-        return (id == null || id.isBlank()) ? "unknown" : id;
+        return AtomicFiles.isSafePathSegment(id) ? id : "unknown";
     }
 
     private static String minecraftAccountId() {

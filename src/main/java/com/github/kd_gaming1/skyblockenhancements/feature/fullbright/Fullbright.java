@@ -11,6 +11,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
+import java.util.function.Supplier;
+
 /**
  * Adjustable fullbright (0–100% strength) with two paths:
  *
@@ -86,12 +88,22 @@ public final class Fullbright {
 
     /**
      * Runs {@code action} with the gamma override temporarily suppressed so vanilla {@code
-     * Options#save()} persists the user's real brightness setting instead of the overridden gamma.
+     * Options#save()} and Video Settings widgets see the user's real brightness setting.
      */
     public static void runWithoutGammaOverride(Runnable action) {
         suppressGammaOverrideDepth++;
         try {
             action.run();
+        } finally {
+            suppressGammaOverrideDepth--;
+        }
+    }
+
+    /** Supplies a value while temporarily suppressing the gamma override. */
+    public static <T> T supplyWithoutGammaOverride(Supplier<T> action) {
+        suppressGammaOverrideDepth++;
+        try {
+            return action.get();
         } finally {
             suppressGammaOverrideDepth--;
         }
@@ -103,12 +115,8 @@ public final class Fullbright {
                 && shouldUseGammaPath(
                         SkyblockEnhancementsConfig.modEnabled && SkyblockEnhancementsConfig.enableFullbright,
                         SkyblockEnhancementsConfig.fullbrightUseGamma,
-                        IrisCompat.isShadersActive());
-    }
-
-    /** Returns the overridden gamma value for the gamma fallback path. */
-    public static double getGammaOverride() {
-        return gammaValue(SkyblockEnhancementsConfig.fullbrightStrength);
+                        IrisCompat.isShadersActive())
+                && clampStrength(SkyblockEnhancementsConfig.fullbrightStrength) > 0.0;
     }
 
     /**

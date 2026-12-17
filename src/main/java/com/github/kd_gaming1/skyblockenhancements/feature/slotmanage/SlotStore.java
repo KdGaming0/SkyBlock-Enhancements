@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Per-profile store for locked inventory slots and 1-to-1 inventory→hotbar slot bindings.
+ * Per-profile store for locked inventory slots and many-to-one inventory→hotbar slot bindings.
  *
  * <p>Indices use {@link net.minecraft.world.inventory.Slot#getContainerSlot()} (0–40), which is
  * stable across every container screen. Hotbar slots are 0–8; main inventory, armor, and offhand
@@ -182,9 +182,13 @@ public final class SlotStore extends ProfileScopedStore {
         }
         if (root.has("binds") && root.get("binds").isJsonObject()) {
             for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("binds").entrySet()) {
+                JsonElement val = entry.getValue();
+                if (val == null || !val.isJsonPrimitive() || !val.getAsJsonPrimitive().isNumber()) {
+                    continue;
+                }
                 try {
                     int source = Integer.parseInt(entry.getKey());
-                    int target = entry.getValue().getAsInt();
+                    int target = val.getAsInt();
                     if (target >= 0 && target <= 8 && source >= 9 && source <= 40) {
                         int prevTarget = bindTargetBySource[source];
                         if (prevTarget >= 0) {
@@ -194,7 +198,7 @@ public final class SlotStore extends ProfileScopedStore {
                         hotbarBindCounts[target]++;
                         binds.put(source, target);
                     }
-                } catch (NumberFormatException | UnsupportedOperationException ignored) {
+                } catch (NumberFormatException ignored) {
                     // Ignore malformed individual entries rather than discarding the whole store.
                 }
             }

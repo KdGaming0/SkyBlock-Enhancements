@@ -17,10 +17,9 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.lwjgl.sdl.SDLMouse;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -73,11 +72,28 @@ public final class SlotManager {
     // ── Key/input state ─────────────────────────────────────────────────────────
 
     public static boolean isEditKeyDown() {
-        return isKeyDown(boundEditKeyCode());
+        if (editKey == null) {
+            return false;
+        }
+        InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(editKey);
+        if (key == null || key.getValue() == InputConstants.UNKNOWN.getValue()) {
+            return false;
+        }
+        if (key.getType() == InputConstants.Type.KEYBOARD) {
+            return InputConstants.isKeyDown(key.getValue());
+        }
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            int button = key.getValue();
+            return button >= 1
+                    && button <= 31
+                    && (SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << (button - 1))) != 0;
+        }
+        return false;
     }
 
     public static boolean isShiftDown() {
-        return isKeyDown(InputConstants.KEY_LSHIFT) || isKeyDown(InputConstants.KEY_RSHIFT);
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     /** {@code true} if a mouse press was swallowed in bind mode and its release is still pending. */
@@ -97,32 +113,41 @@ public final class SlotManager {
 
     // ── Queries ─────────────────────────────────────────────────────────────────
 
+    /** Ensures the profile store is loaded for rendering and returns {@code true} if ready. */
+    public static boolean isReady() {
+        return ensureReady(false);
+    }
+
     public static boolean isLocked(int containerSlot) {
         return ensureReady(false) && STORE.isLocked(containerSlot);
+    }
+
+    static boolean isLockedUnchecked(int containerSlot) {
+        return STORE.isLocked(containerSlot);
     }
 
     public static Integer getBinding(int containerSlot) {
         return ensureReady(false) ? STORE.getBinding(containerSlot) : null;
     }
 
+    static int getBindingPrimitiveUnchecked(int containerSlot) {
+        return STORE.getBindingPrimitive(containerSlot);
+    }
+
     public static Integer getSourceBoundToHotbar(int hotbarSlot) {
         return ensureReady(false) ? STORE.getSourceBoundToHotbar(hotbarSlot) : null;
     }
 
-    public static Map<Integer, Integer> getCurrentBindings() {
-        return ensureReady(false) ? STORE.bindings() : Collections.emptyMap();
+    static boolean hasBindingForSourceUnchecked(int containerSlot) {
+        return STORE.hasBindingForSource(containerSlot);
     }
 
-    public static boolean hasBindingForSource(int containerSlot) {
-        return ensureReady(false) && STORE.hasBindingForSource(containerSlot);
+    static boolean isHotbarBoundUnchecked(int hotbarSlot) {
+        return STORE.isHotbarBound(hotbarSlot);
     }
 
-    public static boolean isHotbarBound(int hotbarSlot) {
-        return ensureReady(false) && STORE.isHotbarBound(hotbarSlot);
-    }
-
-    public static boolean hasAnyBindings() {
-        return ensureReady(false) && STORE.hasAnyBindings();
+    static boolean hasAnyBindingsUnchecked() {
+        return STORE.hasAnyBindings();
     }
 
     /** Returns the slot currently being dragged from, or the pending click-bind slot. */
@@ -142,7 +167,11 @@ public final class SlotManager {
 
     /** Whether the current config permits dropping a locked hotbar item with Q. */
     public static boolean isDropKeyAllowedForLocked() {
-        return switch (SkyblockEnhancementsConfig.dropLockedItemsWithQ) {
+        var mode = SkyblockEnhancementsConfig.dropLockedItemsWithQ;
+        if (mode == null) {
+            return false;
+        }
+        return switch (mode) {
             case ALWAYS -> true;
             case IN_DUNGEONS -> HypixelLocationState.isInDungeon();
             case NEVER -> false;
@@ -197,6 +226,10 @@ public final class SlotManager {
         }
 
         // Plain click on a single slot: two-way click-click state machine.
+        if (!isEditKeyDown()) {
+            pendingBindSlot = null;
+            return;
+        }
         if (pendingBindSlot == null) {
             pendingBindSlot = anchor;
             return;
@@ -330,23 +363,5 @@ public final class SlotManager {
         contextHoveredSlot = null;
         editKeyWasDown = false;
         editModeClickConsumed = false;
-    }
-
-    private static int boundEditKeyCode() {
-        if (editKey == null) {
-            return InputConstants.UNKNOWN.getValue();
-        }
-        InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(editKey);
-        if (key == null || key.getType() != InputConstants.Type.KEYBOARD) {
-            return InputConstants.UNKNOWN.getValue();
-        }
-        return key.getValue();
-    }
-
-    private static boolean isKeyDown(int keyCode) {
-        if (keyCode == InputConstants.UNKNOWN.getValue()) {
-            return false;
-        }
-        return InputConstants.isKeyDown(keyCode);
     }
 }

@@ -25,8 +25,9 @@ public abstract class ProfileScopedStore {
     private final String fileName;
     private final int version;
 
-    private boolean dirty;
+    private volatile boolean dirty;
     private boolean loaded;
+    private volatile int loadGeneration;
 
     protected ProfileScopedStore(String fileName, int version) {
         this.fileName = fileName;
@@ -57,6 +58,7 @@ public abstract class ProfileScopedStore {
     }
 
     public final void unload() {
+        loadGeneration++;
         loaded = false;
         dirty = false;
         clearMemory();
@@ -68,6 +70,7 @@ public abstract class ProfileScopedStore {
      * {@link #readFrom} throws, stays unloaded so a later save cannot overwrite real data.
      */
     public final void load(Path profileDir) {
+        loadGeneration++;
         loaded = false;
         dirty = false;
         clearMemory();
@@ -120,6 +123,7 @@ public abstract class ProfileScopedStore {
             return;
         }
 
+        int generation = loadGeneration;
         dirty = false;
 
         JsonObject root = new JsonObject();
@@ -135,7 +139,9 @@ public abstract class ProfileScopedStore {
         }
 
         AtomicFiles.writeStringAsync(profileDir.resolve(fileName), json, e -> {
-            dirty = true;
+            if (loadGeneration == generation) {
+                dirty = true;
+            }
             SkyblockEnhancements.LOGGER.error("Failed to save {}", fileName, e);
         });
     }

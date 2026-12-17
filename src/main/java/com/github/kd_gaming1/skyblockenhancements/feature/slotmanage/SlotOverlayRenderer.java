@@ -6,8 +6,8 @@ import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -44,6 +44,12 @@ public final class SlotOverlayRenderer {
     private static final int FALLBACK_RGB = 0xFFFF00;
     private static final int LOCK_FALLBACK_RGB = 0xFF5555;
 
+    private static final int INVENTORY_SLOT_COUNT = 41;
+    private static final int HOTBAR_SLOT_COUNT = 9;
+
+    // Reusable per-frame containerSlot -> Slot lookup table (cleared after renderLines).
+    private static final Slot[] INVENTORY_SLOTS = new Slot[INVENTORY_SLOT_COUNT];
+
     // Direct-mapped identity cache from immutable ItemLore -> rarity RGB (-1 = none).
     private static final int RARITY_CACHE_MASK = 63;
     @SuppressWarnings("unchecked")
@@ -60,7 +66,94 @@ public final class SlotOverlayRenderer {
     private static String cachedLineHex;
     private static int cachedLineRgb;
 
+    // Frame-hoisted state for batch slot rendering (prepareSlotFrame -> renderPreparedSlot).
+    private static boolean frameLockEnabled;
+    private static boolean frameShowLockTint;
+    private static int frameLockTintArgb;
+    private static Identifier frameLockSprite;
+    private static boolean frameBindEnabled;
+    private static int frameActiveAnchor = -1;
+    private static int framePulseAlpha;
+    private static boolean frameShowBoundOutlines;
+
     private SlotOverlayRenderer() {}
+
+    /**
+     * Computes frame-invariant state once before iterating slots in {@code extractSlots}.
+     *
+     * @return {@code true} if at least one lock or bind overlay can render this frame
+     */
+    public static boolean prepareSlotFrame(boolean inInventory) {
+        if (!SkyblockEnhancementsConfig.modEnabled || !SlotManager.isReady()) {
+            return false;
+        }
+        frameLockEnabled = SkyblockEnhancementsConfig.enableSlotLocking;
+        frameBindEnabled = inInventory && SkyblockEnhancementsConfig.enableSlotBinding;
+        if (!frameLockEnabled && !frameBindEnabled) {
+            return false;
+        }
+        if (frameLockEnabled) {
+            frameShowLockTint = SkyblockEnhancementsConfig.showLockedSlotTint;
+            if (frameShowLockTint) {
+                frameLockTintArgb = cachedLockTintArgb();
+            }
+            frameLockSprite = lockSprite();
+        }
+        if (frameBindEnabled) {
+            Integer anchor = SlotManager.getActiveBindAnchorSlot();
+            if (anchor != null && (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress())) {
+                frameActiveAnchor = anchor;
+                framePulseAlpha = pulseAlpha();
+            } else {
+                frameActiveAnchor = -1;
+            }
+            frameShowBoundOutlines = SlotManager.hasAnyBindingsUnchecked() && boundOutlinesVisible();
+        } else {
+            frameActiveAnchor = -1;
+            frameShowBoundOutlines = false;
+        }
+        return true;
+    }
+
+    /** Renders lock tint, bind outlines, and padlock sprite using state hoisted by {@link #prepareSlotFrame}. */
+    public static void renderPreparedSlot(
+            GuiGraphicsExtractor graphics, Slot slot, Slot hoveredSlot, int x, int y) {
+        if (!(slot.container instanceof Inventory)) {
+            return;
+        }
+        int containerSlot = slot.getContainerSlot();
+        boolean locked = frameLockEnabled && SlotManager.isLockedUnchecked(containerSlot);
+
+        if (locked && frameShowLockTint) {
+            graphics.fill(x, y, x + 16, y + 16, frameLockTintArgb);
+        }
+
+        if (frameBindEnabled) {
+            boolean drewActiveOutline = false;
+            if (frameActiveAnchor >= 0) {
+                if (frameActiveAnchor == containerSlot) {
+                    graphics.outline(x, y, 16, 16, (framePulseAlpha << 24) | PENDING_RGB);
+                    drewActiveOutline = true;
+                } else if (slot == hoveredSlot && isOppositeSide(frameActiveAnchor, containerSlot)) {
+                    graphics.outline(x, y, 16, 16, (0xEE << 24) | VALID_TARGET_RGB);
+                    drewActiveOutline = true;
+                }
+            }
+            if (!drewActiveOutline && frameShowBoundOutlines) {
+                if (SlotManager.hasBindingForSourceUnchecked(containerSlot)) {
+                    int rgb = resolveSlotRgb(slot, true);
+                    graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+                } else if (SlotManager.isHotbarBoundUnchecked(containerSlot)) {
+                    int rgb = resolveSlotRgb(slot, false);
+                    graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+                }
+            }
+        }
+
+        if (locked) {
+            graphics.blitSprite(GuiPipeline.TEXTURED, frameLockSprite, x, y, 16, 16);
+        }
+    }
 
     /** Renders the padlock sprite on locked player-inventory slots. */
     public static void renderLock(GuiGraphicsExtractor graphics, Slot slot) {
@@ -86,14 +179,16 @@ public final class SlotOverlayRenderer {
     /** Renders optional locked-slot tint and per-slot bind outlines at the given screen/local position. */
     public static void renderSlotDecorations(
             GuiGraphicsExtractor graphics, Slot slot, Slot hoveredSlot, boolean inInventory, int x, int y) {
-        if (!SkyblockEnhancementsConfig.modEnabled || !(slot.container instanceof Inventory)) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !(slot.container instanceof Inventory)
+                || !SlotManager.isReady()) {
             return;
         }
         int containerSlot = slot.getContainerSlot();
 
         if (SkyblockEnhancementsConfig.enableSlotLocking
                 && SkyblockEnhancementsConfig.showLockedSlotTint
-                && SlotManager.isLocked(containerSlot)) {
+                && SlotManager.isLockedUnchecked(containerSlot)) {
             graphics.fill(x, y, x + 16, y + 16, cachedLockTintArgb());
         }
 
@@ -113,13 +208,13 @@ public final class SlotOverlayRenderer {
             }
         }
 
-        if (!SlotManager.hasAnyBindings() || !boundOutlinesVisible()) {
+        if (!SlotManager.hasAnyBindingsUnchecked() || !boundOutlinesVisible()) {
             return;
         }
-        if (SlotManager.hasBindingForSource(containerSlot)) {
+        if (SlotManager.hasBindingForSourceUnchecked(containerSlot)) {
             int rgb = resolveSlotRgb(slot, true);
             graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
-        } else if (SlotManager.isHotbarBound(containerSlot)) {
+        } else if (SlotManager.isHotbarBoundUnchecked(containerSlot)) {
             int rgb = resolveSlotRgb(slot, false);
             graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
         }
@@ -132,11 +227,13 @@ public final class SlotOverlayRenderer {
             int mouseX, int mouseY,
             Slot hoveredSlot,
             List<Slot> slots) {
-        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableSlotBinding) {
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enableSlotBinding
+                || !SlotManager.isReady()) {
             return;
         }
 
-        boolean showSavedLines = shouldRenderSavedLines(hoveredSlot);
+        boolean showSavedLines = SlotManager.hasAnyBindingsUnchecked() && shouldRenderSavedLines(hoveredSlot);
         Integer activeAnchor = (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress())
                 ? SlotManager.getActiveBindAnchorSlot()
                 : null;
@@ -144,40 +241,56 @@ public final class SlotOverlayRenderer {
             return;
         }
 
+        populateInventorySlots(slots);
         graphics.pose().pushMatrix();
-        graphics.pose().translate(leftPos, topPos);
+        try {
+            graphics.pose().translate(leftPos, topPos);
 
-        if (showSavedLines) {
-            renderSavedBindLines(graphics, hoveredSlot, slots);
+            if (showSavedLines) {
+                renderSavedBindLines(graphics, hoveredSlot);
+            }
+            if (activeAnchor != null) {
+                renderLivePreviewLine(graphics, leftPos, topPos, mouseX, mouseY, hoveredSlot, activeAnchor);
+            }
+        } finally {
+            graphics.pose().popMatrix();
+            Arrays.fill(INVENTORY_SLOTS, null);
         }
-        if (activeAnchor != null) {
-            renderLivePreviewLine(graphics, leftPos, topPos, mouseX, mouseY, hoveredSlot, slots, activeAnchor);
-        }
-
-        graphics.pose().popMatrix();
     }
 
-    private static void renderSavedBindLines(GuiGraphicsExtractor graphics, Slot hoveredSlot, List<Slot> slots) {
-        Map<Integer, Integer> binds = SlotManager.getCurrentBindings();
-        if (binds.isEmpty()) {
-            return;
+    private static void populateInventorySlots(List<Slot> slots) {
+        Arrays.fill(INVENTORY_SLOTS, null);
+        for (int i = 0, size = slots.size(); i < size; i++) {
+            Slot slot = slots.get(i);
+            if (slot.container instanceof Inventory) {
+                int idx = slot.getContainerSlot();
+                if (idx >= 0 && idx < INVENTORY_SLOT_COUNT) {
+                    INVENTORY_SLOTS[idx] = slot;
+                }
+            }
         }
+    }
 
+    private static void renderSavedBindLines(GuiGraphicsExtractor graphics, Slot hoveredSlot) {
         int hoveredContainerSlot = (hoveredSlot != null && hoveredSlot.container instanceof Inventory)
                 ? hoveredSlot.getContainerSlot()
                 : -1;
         boolean hoverMatchesAnyBind = hoveredContainerSlot >= 0
-                && (SlotManager.hasBindingForSource(hoveredContainerSlot)
-                        || SlotManager.isHotbarBound(hoveredContainerSlot));
+                && (SlotManager.hasBindingForSourceUnchecked(hoveredContainerSlot)
+                        || SlotManager.isHotbarBoundUnchecked(hoveredContainerSlot));
         boolean hoverOnly = SkyblockEnhancementsConfig.slotBindLineVisibility == SlotBindLineVisibility.HOVER_ONLY;
-        SlotBindLineStyle style = SkyblockEnhancementsConfig.slotBindLineStyle;
+        SlotBindLineStyle style = SkyblockEnhancementsConfig.slotBindLineStyle != null
+                ? SkyblockEnhancementsConfig.slotBindLineStyle
+                : SlotBindLineStyle.STRAIGHT;
 
         // Draw dimmed background lines first, then focused lines on top.
         for (int pass = 0; pass < 2; pass++) {
             boolean focusPass = (pass == 1);
-            for (Map.Entry<Integer, Integer> entry : binds.entrySet()) {
-                int srcIdx = entry.getKey();
-                int dstIdx = entry.getValue();
+            for (int srcIdx = HOTBAR_SLOT_COUNT; srcIdx < INVENTORY_SLOT_COUNT; srcIdx++) {
+                int dstIdx = SlotManager.getBindingPrimitiveUnchecked(srcIdx);
+                if (dstIdx < 0) {
+                    continue;
+                }
                 boolean isHoveredPair = hoveredContainerSlot == srcIdx || hoveredContainerSlot == dstIdx;
 
                 if (hoverOnly && !isHoveredPair) {
@@ -188,8 +301,8 @@ public final class SlotOverlayRenderer {
                     continue;
                 }
 
-                Slot source = SlotManager.findInventorySlot(slots, srcIdx);
-                Slot target = SlotManager.findInventorySlot(slots, dstIdx);
+                Slot source = INVENTORY_SLOTS[srcIdx];
+                Slot target = INVENTORY_SLOTS[dstIdx];
                 if (source == null || target == null) {
                     continue;
                 }
@@ -211,9 +324,10 @@ public final class SlotOverlayRenderer {
             int leftPos, int topPos,
             int mouseX, int mouseY,
             Slot hoveredSlot,
-            List<Slot> slots,
             int anchorSlotIndex) {
-        Slot anchor = SlotManager.findInventorySlot(slots, anchorSlotIndex);
+        Slot anchor = (anchorSlotIndex >= 0 && anchorSlotIndex < INVENTORY_SLOT_COUNT)
+                ? INVENTORY_SLOTS[anchorSlotIndex]
+                : null;
         if (anchor == null) {
             return;
         }
@@ -316,7 +430,11 @@ public final class SlotOverlayRenderer {
     }
 
     private static boolean shouldRenderSavedLines(Slot hoveredSlot) {
-        return switch (SkyblockEnhancementsConfig.slotBindLineVisibility) {
+        SlotBindLineVisibility visibility = SkyblockEnhancementsConfig.slotBindLineVisibility;
+        if (visibility == null) {
+            return false;
+        }
+        return switch (visibility) {
             case ALWAYS -> true;
             case ACTIVE_ONLY -> SlotManager.isEditKeyDown() || SlotManager.isShiftDown();
             case HOVER_ONLY -> hoveredSlot != null && hoveredSlot.container instanceof Inventory;
@@ -325,7 +443,11 @@ public final class SlotOverlayRenderer {
     }
 
     private static Identifier lockSprite() {
-        return switch (SkyblockEnhancementsConfig.lockCornerPosition) {
+        LockCornerPosition corner = SkyblockEnhancementsConfig.lockCornerPosition;
+        if (corner == null) {
+            return LOCK_SPRITE_TOP_LEFT;
+        }
+        return switch (corner) {
             case TOP_LEFT -> LOCK_SPRITE_TOP_LEFT;
             case TOP_RIGHT -> LOCK_SPRITE_TOP_RIGHT;
             case BOTTOM_LEFT -> LOCK_SPRITE_BOTTOM_LEFT;
@@ -334,7 +456,11 @@ public final class SlotOverlayRenderer {
     }
 
     private static boolean boundOutlinesVisible() {
-        return switch (SkyblockEnhancementsConfig.slotBindOutlineVisibility) {
+        SlotBindOutlineVisibility visibility = SkyblockEnhancementsConfig.slotBindOutlineVisibility;
+        if (visibility == null) {
+            return false;
+        }
+        return switch (visibility) {
             case ALWAYS -> true;
             case ACTIVE_ONLY -> SlotManager.isEditKeyDown() || SlotManager.isShiftDown();
             case HIDDEN -> false;

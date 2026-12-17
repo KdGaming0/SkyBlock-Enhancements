@@ -70,9 +70,20 @@ class FullbrightTest {
                                         throw new IllegalStateException("boom");
                                     }));
             assertTrue(Fullbright.isGammaOverrideActive());
+
+            SkyblockEnhancementsConfig.fullbrightStrength = 0.0;
+            assertFalse(Fullbright.isGammaOverrideActive());
+            SkyblockEnhancementsConfig.fullbrightStrength = 100.0;
+
+            assertEquals("ok", Fullbright.supplyWithoutGammaOverride(() -> {
+                assertFalse(Fullbright.isGammaOverrideActive());
+                return "ok";
+            }));
+            assertTrue(Fullbright.isGammaOverrideActive());
         } finally {
             SkyblockEnhancementsConfig.enableFullbright = prevEnabled;
             SkyblockEnhancementsConfig.fullbrightUseGamma = prevGamma;
+            SkyblockEnhancementsConfig.fullbrightStrength = 100.0;
         }
     }
 }

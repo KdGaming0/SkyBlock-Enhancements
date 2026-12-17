@@ -23,7 +23,7 @@ final class TripleDropTracker {
     private long lastPressMs;
 
     TripleDropTracker() {
-        this(DEFAULT_WINDOW_MS, DEFAULT_REQUIRED_PRESSES, System::currentTimeMillis);
+        this(DEFAULT_WINDOW_MS, DEFAULT_REQUIRED_PRESSES, () -> System.nanoTime() / 1_000_000L);
     }
 
     TripleDropTracker(long windowMs, int requiredPresses, LongSupplier clockMs) {
@@ -45,7 +45,8 @@ final class TripleDropTracker {
     int recordAttempt(String key) {
         Objects.requireNonNull(key, "key");
         long now = clockMs.getAsLong();
-        if (key.equals(activeKey) && now - lastPressMs <= windowMs) {
+        long elapsed = now - lastPressMs;
+        if (key.equals(activeKey) && elapsed >= 0L && elapsed <= windowMs) {
             pressCount++;
         } else {
             activeKey = key;

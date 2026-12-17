@@ -19,12 +19,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.Slot;
 import org.joml.Matrix3x2fStack;
 import org.joml.Vector2i;
 import org.joml.Vector2ic;
+import org.lwjgl.sdl.SDLMouse;
 
 /**
  * Smooth, soft-clamped tooltip scrolling with a rebindable priority keybind and configurable
@@ -92,16 +92,12 @@ public final class TooltipScroll {
                 screen, getHoveredSlotIndex(screen), extractFirstLineSequence(components), mouseX, mouseY);
     }
 
-    public static Vector2ic positionAndUpdate(
-            ClientTooltipPositioner positioner,
+    public static Vector2ic adjustPositionAndUpdate(
+            Vector2ic basePos,
             int screenWidth,
             int screenHeight,
-            int mouseX,
-            int mouseY,
             int tooltipWidth,
             int tooltipHeight) {
-        Vector2ic basePos = positioner.positionTooltip(
-                screenWidth, screenHeight, mouseX, mouseY, tooltipWidth, tooltipHeight);
         if (!isEnabled()) {
             return basePos;
         }
@@ -238,8 +234,18 @@ public final class TooltipScroll {
             return false;
         }
         InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(priorityKey);
-        return key.getType() == InputConstants.Type.KEYBOARD
-                && key.getValue() != InputConstants.UNKNOWN.getValue()
-                && InputConstants.isKeyDown(key.getValue());
+        if (key == null || key.getValue() == InputConstants.UNKNOWN.getValue()) {
+            return false;
+        }
+        if (key.getType() == InputConstants.Type.KEYBOARD) {
+            return InputConstants.isKeyDown(key.getValue());
+        }
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            int button = key.getValue();
+            return button >= 1
+                    && button <= 31
+                    && (SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << (button - 1))) != 0;
+        }
+        return false;
     }
 }

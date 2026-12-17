@@ -71,6 +71,34 @@ class EnchantDataLoaderTest {
     }
 
     @Test
+    void unchangedDownloadAndNotModifiedSkipRepublishAndDiskRewrite() throws Exception {
+        Path file = directory.resolve("enchants.json");
+        Files.writeString(file, MissingEnchantsTest.DATA);
+        List<EnchantCatalog> published = new ArrayList<>();
+
+        // Identical body with ETag: publishes once (disk), persists ETag, skips second publish.
+        new EnchantDataLoader(
+                file,
+                etag -> new EnchantHttpClient.FetchResult(MissingEnchantsTest.DATA, "\"v1\"", false),
+                published::add).load();
+        assertEquals(1, published.size());
+        assertEquals("\"v1\"", Files.readString(directory.resolve("enchants.json.etag")));
+
+        // Subsequent launch sends the saved ETag and receives 304 Not Modified.
+        List<String> sentEtags = new ArrayList<>();
+        List<EnchantCatalog> publishedSecond = new ArrayList<>();
+        new EnchantDataLoader(
+                file,
+                etag -> {
+                    sentEtags.add(etag);
+                    return EnchantHttpClient.FetchResult.NOT_MODIFIED;
+                },
+                publishedSecond::add).load();
+        assertEquals(List.of("\"v1\""), sentEtags);
+        assertEquals(1, publishedSecond.size());
+    }
+
+    @Test
     void emptyPoolsAreValidAndSnapshotCollectionsAreImmutable() {
         EnchantCatalog catalog = EnchantCatalog.parse(
                 MissingEnchantsTest.DATA.replace("[[\"sharpness\",\"smite\"]]", "[]"));

@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,12 +23,27 @@ final class EnchantDataLoader {
             "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/enchants.json";
 
     private final Path cachePath;
-    private final Supplier<String> download;
+    private final Path etagPath;
+    private final java.util.function.Function<String, EnchantHttpClient.FetchResult> fetch;
     private final Consumer<EnchantCatalog> publish;
 
     EnchantDataLoader(Path cachePath, Supplier<String> download, Consumer<EnchantCatalog> publish) {
+        this(
+                cachePath,
+                etag -> {
+                    String body = download.get();
+                    return body == null ? null : new EnchantHttpClient.FetchResult(body, null, false);
+                },
+                publish);
+    }
+
+    EnchantDataLoader(
+            Path cachePath,
+            java.util.function.Function<String, EnchantHttpClient.FetchResult> fetch,
+            Consumer<EnchantCatalog> publish) {
         this.cachePath = cachePath;
-        this.download = download;
+        this.etagPath = cachePath.resolveSibling(cachePath.getFileName() + ".etag");
+        this.fetch = fetch;
         this.publish = publish;
     }
 
@@ -38,11 +54,14 @@ final class EnchantDataLoader {
                 .resolve("data/constants/enchants.json");
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> CompletableFuture.runAsync(() -> {
-            try (HttpClient http = HttpClient.newHttpClient()) {
+            try (HttpClient http = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(15))
+                    .build()) {
                 EnchantHttpClient network = new EnchantHttpClient(http);
                 new EnchantDataLoader(
                         path,
-                        () -> network.getString(NEU_ENCHANTS_URL),
+                        etag -> network.getIfChanged(NEU_ENCHANTS_URL, etag),
                         catalog -> client.execute(() -> publish.accept(catalog))
                 ).load();
             }
@@ -50,23 +69,36 @@ final class EnchantDataLoader {
     }
 
     void load() {
+        String cachedJson = null;
         try {
             if (Files.exists(cachePath)) {
-                publish.accept(EnchantCatalog.parse(Files.readString(cachePath)));
+                String diskJson = Files.readString(cachePath);
+                publish.accept(EnchantCatalog.parse(diskJson));
+                cachedJson = diskJson;
             }
         } catch (Exception e) {
             SkyblockEnhancements.LOGGER.warn("Failed to load cached enchant data", e);
         }
 
+        String cachedEtag = cachedJson != null ? readEtag() : null;
         try {
-            String json = download.get();
+            EnchantHttpClient.FetchResult result = fetch.apply(cachedEtag);
+            if (result == null || result.notModified()) {
+                return;
+            }
+            String json = result.body();
             if (json == null) {
+                return;
+            }
+            if (json.equals(cachedJson)) {
+                writeEtag(result.etag());
                 return;
             }
             EnchantCatalog catalog = EnchantCatalog.parse(json);
             // Validate before writing so a corrupt response never overwrites a usable disk cache.
             try {
                 AtomicFiles.writeString(cachePath, json);
+                writeEtag(result.etag());
             } catch (Exception e) {
                 SkyblockEnhancements.LOGGER.warn(
                         "Failed to save enchant data; using downloaded snapshot for this session", e);
@@ -75,6 +107,29 @@ final class EnchantDataLoader {
         } catch (Exception e) {
             SkyblockEnhancements.LOGGER.warn(
                     "Failed to refresh enchant data; retaining previous snapshot", e);
+        }
+    }
+
+    private String readEtag() {
+        try {
+            if (Files.exists(etagPath)) {
+                String etag = Files.readString(etagPath).strip();
+                return etag.isEmpty() ? null : etag;
+            }
+        } catch (Exception ignored) {
+            // Fall back to unconditional GET if ETag file is unreadable.
+        }
+        return null;
+    }
+
+    private void writeEtag(String etag) {
+        if (etag == null || etag.isBlank()) {
+            return;
+        }
+        try {
+            AtomicFiles.writeString(etagPath, etag);
+        } catch (Exception ignored) {
+            // Non-critical optimization metadata.
         }
     }
 }

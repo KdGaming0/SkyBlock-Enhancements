@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -77,17 +78,17 @@ public abstract class SlotManageMixin {
         boolean inInventory = (Object) this instanceof InventoryScreen;
 
         if (SlotManager.isEditKeyDown()) {
-            SlotManager.notifyEditModeClick();
             if (inInventory && bindEnabled) {
+                SlotManager.notifyEditModeClick();
                 Slot slot = sbe$hoveredSlot(event.x(), event.y());
                 if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     SlotManager.beginBindPress(slot);
                 } else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && slot != null) {
                     SlotManager.unbindSlot(slot);
                 }
+                cir.setReturnValue(true);
+                return;
             }
-            cir.setReturnValue(true);
-            return;
         }
 
         if (!inInventory || !bindEnabled || !event.hasShiftDown()) {
@@ -143,33 +144,40 @@ public abstract class SlotManageMixin {
             return;
         }
         boolean swallowedPress = SlotManager.hasSwallowedEditPress();
-        if (!SlotManager.isEditKeyDown() && !swallowedPress) {
+        if (!swallowedPress) {
             return;
         }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && swallowedPress) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (bindEnabled && (Object) this instanceof InventoryScreen) {
                 SlotManager.finishBindRelease(sbe$hoveredSlot(event.x(), event.y()));
             } else {
                 SlotManager.finishBindRelease(null);
             }
+            cir.setReturnValue(true);
         }
-        cir.setReturnValue(true);
     }
 
+    //? if >=26.4 {
     @Inject(
             method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
             at = @At("HEAD"),
             cancellable = true)
-    //? if >=26.4 {
     private void sbe$blockLockedSlot(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
         Slot slot = slotWidget != null ? slotWidget.slot() : null;
     //?} else {
-    /*private void sbe$blockLockedSlot(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    /*@Inject(
+            method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+            at = @At("HEAD"),
+            cancellable = true)
+    private void sbe$blockLockedSlot(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
     *///?}
         if (!SkyblockEnhancementsConfig.modEnabled
                 || !SkyblockEnhancementsConfig.enableSlotLocking
                 || sbe$performingBoundSwap) {
             return;
+        }
+        if (slot == null && slotId >= 0 && slotId < menu.slots.size()) {
+            slot = menu.slots.get(slotId);
         }
         if (slot != null && slot.container instanceof Inventory && SlotManager.isLocked(slot.getContainerSlot())) {
             ci.cancel();
@@ -177,6 +185,27 @@ public abstract class SlotManageMixin {
         }
         if (containerInput == ContainerInput.SWAP && SlotManager.isLocked(buttonNum)) {
             ci.cancel();
+            return;
         }
+        if (containerInput == ContainerInput.PICKUP_ALL && sbe$pickupAllTouchesLockedSlot()) {
+            ci.cancel();
+        }
+    }
+
+    @Unique
+    private boolean sbe$pickupAllTouchesLockedSlot() {
+        var carried = menu.getCarried();
+        if (carried.isEmpty()) {
+            return false;
+        }
+        for (Slot s : menu.slots) {
+            if (s.container instanceof Inventory
+                    && SlotManager.isLocked(s.getContainerSlot())
+                    && !s.getItem().isEmpty()
+                    && ItemStack.isSameItemSameComponents(carried, s.getItem())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -21,7 +21,7 @@ public final class Commands {
                     .then(literal("config").executes(Commands::openConfig));
 
             var rootNode = dispatcher.register(root);
-            dispatcher.register(literal("sbe").redirect(rootNode));
+            dispatcher.register(literal("sbe").executes(Commands::openConfig).redirect(rootNode));
         });
     }
 

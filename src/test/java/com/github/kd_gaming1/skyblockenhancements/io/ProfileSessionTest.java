@@ -65,4 +65,36 @@ class ProfileSessionTest {
         session.ensureOffSkyblockLoaded();
         assertTrue(store.isLocked(1));
     }
+
+    @Test
+    void leavingSkyblockUnloadsSkyblockProfileAndRejectsUnsafeIds(@TempDir Path root) {
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1");
+        session.register(store);
+
+        session.onEnterSkyblock();
+        session.onProfileSeen("../escape");
+        assertFalse(session.isLoaded());
+
+        session.onProfileSeen("profile-a");
+        store.toggleLock(2);
+        session.saveAll();
+        AtomicFiles.awaitWrites();
+        assertTrue(store.isLocked(2));
+
+        session.onLeaveSkyblock();
+        assertEquals(ProfileSession.State.UNKNOWN, session.state());
+        assertFalse(session.isLoaded());
+        assertFalse(store.isLocked(2));
+
+        assertEquals(
+                "12345678-1234-1234-1234-123456789abc",
+                ProfileIdRequester.extractProfileId("profile id: 12345678-1234-1234-1234-123456789abc"));
+        assertEquals(
+                null,
+                ProfileIdRequester.extractProfileId("[mvp+] player: profile id: 12345678-1234-1234-1234-123456789abc"));
+        assertEquals(
+                null,
+                ProfileIdRequester.extractProfileId("profile id: ------------------------------------"));
+    }
 }

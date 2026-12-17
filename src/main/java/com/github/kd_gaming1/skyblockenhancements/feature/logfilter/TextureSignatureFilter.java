@@ -2,9 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.logfilter;
 
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.core.LogEvent;
-import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.filter.AbstractFilter;
 import org.apache.logging.log4j.message.Message;
 
@@ -34,49 +32,10 @@ public final class TextureSignatureFilter extends AbstractFilter {
                 || event == null) {
             return Result.NEUTRAL;
         }
-        Level level = event.getLevel();
-        if (level != Level.ERROR && level != Level.WARN) {
-            return Result.NEUTRAL;
-        }
-        String loggerName = event.getLoggerName();
-        if (loggerName == null || !isTextureLogger(loggerName)) {
-            return Result.NEUTRAL;
-        }
         Message msg = event.getMessage();
-        return msg != null && containsTextureMessage(msg.getFormattedMessage())
+        return msg != null && shouldDeny(event.getLoggerName(), event.getLevel(), msg.getFormattedMessage())
                 ? Result.DENY
                 : Result.NEUTRAL;
-    }
-
-    @Override
-    public Result filter(
-            Logger logger, Level level, Marker marker, Message msg, Throwable t) {
-        if (!SkyblockEnhancementsConfig.modEnabled
-                || !SkyblockEnhancementsConfig.hideTextureErrors
-                || logger == null) {
-            return Result.NEUTRAL;
-        }
-        if (level != Level.ERROR && level != Level.WARN) {
-            return Result.NEUTRAL;
-        }
-        String loggerName = logger.getName();
-        if (loggerName == null || !isTextureLogger(loggerName)) {
-            return Result.NEUTRAL;
-        }
-        return msg != null && containsTextureMessage(msg.getFormattedMessage())
-                ? Result.DENY
-                : Result.NEUTRAL;
-    }
-
-    @Override
-    public Result filter(
-            Logger logger, Level level, Marker marker, String msg, Object... params) {
-        if (!SkyblockEnhancementsConfig.modEnabled
-                || !SkyblockEnhancementsConfig.hideTextureErrors
-                || logger == null) {
-            return Result.NEUTRAL;
-        }
-        return shouldDeny(logger.getName(), level, msg) ? Result.DENY : Result.NEUTRAL;
     }
 
     static boolean shouldDeny(String loggerName, Level level, String message) {
@@ -92,8 +51,7 @@ public final class TextureSignatureFilter extends AbstractFilter {
     private static boolean isTextureLogger(String loggerName) {
         return loggerName.equals(YGGDRASIL_KEY_INFO)
                 || loggerName.equals(YGGDRASIL_SESSION)
-                || loggerName.contains("SkinManager")
-                || loggerName.contains("class_1071");
+                || loggerName.contains("SkinManager");
     }
 
     private static boolean containsTextureMessage(String msg) {

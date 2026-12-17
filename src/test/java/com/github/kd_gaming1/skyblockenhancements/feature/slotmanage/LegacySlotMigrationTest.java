@@ -72,4 +72,28 @@ class LegacySlotMigrationTest {
         assertTrue(store.isLocked(5));
         assertFalse(store.isLocked(9));
     }
+
+    @Test
+    void skipsUnsafePathsAndInvalidBinds(@TempDir Path root) throws IOException {
+        Files.writeString(root.resolve("slot_locks.json"), """
+                {
+                  "buckets": {
+                    "../escape|prof-a": { "locked": [1], "binds": {} },
+                    "acct-1|prof-a": {
+                      "locked": [3],
+                      "binds": { "2": 1, "18": [], "20": 4 }
+                    }
+                  }
+                }
+                """);
+
+        LegacySlotMigration.migrateIfNeeded(root);
+
+        assertFalse(Files.exists(root.resolve("escape")));
+        SlotStore store = new SlotStore();
+        store.load(root.resolve("profiles/acct-1/prof-a"));
+        assertTrue(store.isLocked(3));
+        assertEquals(4, store.getBinding(20));
+        assertEquals(1, store.bindings().size());
+    }
 }

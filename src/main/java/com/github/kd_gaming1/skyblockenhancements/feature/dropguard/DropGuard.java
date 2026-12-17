@@ -6,6 +6,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
@@ -71,13 +72,17 @@ public final class DropGuard {
      * present, otherwise the origin context paired with the SkyBlock item ID or vanilla registry ID.
      */
     private static String itemKey(ItemStack stack, String slotContext) {
-        Optional<String> uuid = SkyblockItemUtil.getSkyblockUuid(stack);
-        if (uuid.isPresent()) {
-            return "uuid:" + uuid.get();
-        }
-        Optional<String> skyblockId = SkyblockItemUtil.getSkyblockId(stack);
-        if (skyblockId.isPresent()) {
-            return slotContext + ":sb:" + skyblockId.get();
+        Optional<CompoundTag> extraOpt = SkyblockItemUtil.getExtraAttributes(stack);
+        if (extraOpt.isPresent()) {
+            CompoundTag extra = extraOpt.get();
+            Optional<String> uuid = extra.getString("uuid").filter(s -> !s.isBlank());
+            if (uuid.isPresent()) {
+                return "uuid:" + uuid.get();
+            }
+            Optional<String> skyblockId = extra.getString("id").filter(s -> !s.isBlank());
+            if (skyblockId.isPresent()) {
+                return slotContext + ":sb:" + skyblockId.get();
+            }
         }
         return slotContext + ":" + BuiltInRegistries.ITEM.getKey(stack.getItem());
     }

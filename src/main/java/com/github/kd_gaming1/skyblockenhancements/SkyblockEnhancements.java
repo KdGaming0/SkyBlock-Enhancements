@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsCon
 import com.github.kd_gaming1.skyblockenhancements.feature.fullbright.Fullbright;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
+import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
@@ -42,6 +43,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
         MissingEnchants.init();
         TooltipScroll.init();
         Fullbright.init();
+        SaveCursorPosition.init();
         if (devEnv) {
             LogFilterRegistry.register();
         }

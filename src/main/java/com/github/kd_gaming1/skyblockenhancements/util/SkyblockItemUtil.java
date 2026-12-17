@@ -24,7 +24,22 @@ public final class SkyblockItemUtil {
 
     /** Resolves an item's SkyBlock rarity by scanning its lore bottom-up. */
     public static Optional<ItemRarity> getRarity(ItemStack stack) {
-        return getRarityLine(stack).map(ItemRarity.RarityLine::rarity);
+        if (stack == null || stack.isEmpty()) {
+            return Optional.empty();
+        }
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore == null) {
+            return Optional.empty();
+        }
+        List<Component> lines = lore.lines();
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            String stripped = TextUtil.stripColorCodes(lines.get(i).getString()).trim();
+            Optional<ItemRarity> rarity = ItemRarity.fromStrippedLine(stripped);
+            if (rarity.isPresent()) {
+                return rarity;
+            }
+        }
+        return Optional.empty();
     }
 
     /** Resolves both the rarity and trailing item-type suffix (e.g. {@code "SWORD"}) from lore. */

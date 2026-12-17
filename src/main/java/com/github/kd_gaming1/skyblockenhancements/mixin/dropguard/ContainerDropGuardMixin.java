@@ -34,16 +34,23 @@ public abstract class ContainerDropGuardMixin {
 
     @Shadow @Final protected AbstractContainerMenu menu;
 
+    //? if >=26.4 {
     @Inject(
             method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
             at = @At("HEAD"),
             cancellable = true)
-    //? if >=26.4 {
     private void sbe$guardRareDrop(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
         Slot slot = slotWidget != null ? slotWidget.slot() : null;
     //?} else {
-    /*private void sbe$guardRareDrop(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
+    /*@Inject(
+            method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+            at = @At("HEAD"),
+            cancellable = true)
+    private void sbe$guardRareDrop(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
     *///?}
+        if (slot == null && slotId >= 0 && slotId < menu.slots.size()) {
+            slot = menu.slots.get(slotId);
+        }
         ItemStack stack;
         String context;
         if (slotId == -999) {

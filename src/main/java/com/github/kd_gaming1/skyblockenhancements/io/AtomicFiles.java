@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
@@ -32,6 +33,7 @@ public final class AtomicFiles {
 
     public static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    private static final Pattern SAFE_PATH_SEGMENT = Pattern.compile("^[a-zA-Z0-9_-]+$");
     private static final long AWAIT_TIMEOUT_SECONDS = 10;
 
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
@@ -113,17 +115,29 @@ public final class AtomicFiles {
         }
     }
 
+    /** Returns {@code true} if {@code segment} is a safe single directory/file name component. */
+    public static boolean isSafePathSegment(String segment) {
+        return segment != null && SAFE_PATH_SEGMENT.matcher(segment).matches();
+    }
+
     private static void writeAtomically(Path target, TmpWriter writer) throws IOException {
         Path parent = target.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        Path tmp = Files.createTempFile(
+                parent != null ? parent : Path.of("."),
+                target.getFileName() + ".",
+                ".tmp");
         try {
             writer.write(tmp);
             moveIntoPlace(tmp, target);
         } finally {
-            Files.deleteIfExists(tmp);
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException e) {
+                SkyblockEnhancements.LOGGER.debug("Could not delete temp file {}", tmp, e);
+            }
         }
     }
 

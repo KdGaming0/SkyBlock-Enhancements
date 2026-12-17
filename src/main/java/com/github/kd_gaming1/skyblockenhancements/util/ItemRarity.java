@@ -88,7 +88,8 @@ public enum ItemRarity {
     }
 
     /**
-     * Single-pass, zero-allocation case-insensitive whole-word scanner for all 11 rarity keywords.
+     * Single-pass, zero-allocation case-sensitive (ALL-CAPS) whole-word scanner for all 11 rarity
+     * keywords.
      *
      * <p>Returns {@code ((long) rarity.ordinal() << 32) | (matchEnd & 0xFFFFFFFFL)}, or {@code -1L}
      * if no keyword matches. Preserves longest-keyword priority (e.g. {@code VERY SPECIAL} before
@@ -112,8 +113,7 @@ public enum ItemRarity {
             }
             inWord = true;
 
-            char upper = (c >= 'a' && c <= 'z') ? (char) (c - 32) : c;
-            ItemRarity candidate = matchCandidateAt(s, i, len, upper);
+            ItemRarity candidate = matchCandidateAt(s, i, len, c);
             if (candidate != null
                     && (best == null || candidate.keyword.length() > best.keyword.length())) {
                 best = candidate;
@@ -161,11 +161,7 @@ public enum ItemRarity {
             }
         }
         for (int j = 1; j < kLen; j++) {
-            char c = s.charAt(pos + j);
-            if (c >= 'a' && c <= 'z') {
-                c = (char) (c - 32);
-            }
-            if (c != upperKeyword.charAt(j)) {
+            if (s.charAt(pos + j) != upperKeyword.charAt(j)) {
                 return false;
             }
         }
@@ -177,7 +173,11 @@ public enum ItemRarity {
     }
 
     private static String stripRecombMarker(String text) {
-        // Recombobulated rarity lines wrap the line in a single obfuscated char ("a LEGENDARY SWORD a").
+        // Recombobulated rarity lines wrap the line in a single obfuscated char ("a LEGENDARY SWORD a"
+        // or "a MYTHIC a" when there is no item-type suffix).
+        if (text.length() == 1) {
+            return "";
+        }
         if (text.length() >= 2 && text.charAt(text.length() - 2) == ' ') {
             return text.substring(0, text.length() - 2).trim();
         }

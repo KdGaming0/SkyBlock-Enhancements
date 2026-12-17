@@ -147,6 +147,31 @@ class MissingEnchantsTest {
     }
 
     @Test
+    void freshComponentCopiesStillReuseCachedPlacement() {
+        MissingEnchants feature = loadedFeature();
+        ItemStack item = sword(1);
+        DisplaySettings settings = defaultSettings(true, true, EnchantTooltipMode.COMPACT_UNTIL_SHIFT);
+
+        List<Component> first = new ArrayList<>(List.of(
+                Component.literal("Sword"),
+                Component.literal("Sharpness I"),
+                Component.literal(""),
+                Component.literal("LEGENDARY SWORD")));
+        feature.appendTooltip(item, first, settings, false);
+        assertEquals("◆ Not maxed: 1 (hold Shift)", first.get(3).getString());
+
+        // Fresh Component instances with identical text (matching MC's ItemStack#getTooltipLines).
+        List<Component> second = new ArrayList<>(List.of(
+                Component.literal("Sword"),
+                Component.literal("Sharpness I"),
+                Component.literal(""),
+                Component.literal("LEGENDARY SWORD")));
+        feature.appendTooltip(item, second, settings, false);
+        assertEquals("◆ Not maxed: 1 (hold Shift)", second.get(3).getString());
+        assertSame(first.get(3), second.get(3));
+    }
+
+    @Test
     void oneForAllItemIsSkipped() {
         MissingEnchants feature = loadedFeature();
         ItemStack ofa = new ItemStack(Items.DIAMOND_SWORD);

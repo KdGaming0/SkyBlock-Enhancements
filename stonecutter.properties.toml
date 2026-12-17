@@ -2,7 +2,7 @@
 mod.id = "skyblock_enhancements"
 mod.name = "SkyBlock Enhancements"
 mod.group = "com.github.kd_gaming1"
-mod.version = "2.0.0-beta.1"
+mod.version = "2.0.0"
 
 deps.fabric_loader = "0.20.1"
 deps.devauth_version = "1.2.2"
