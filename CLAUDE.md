@@ -6,15 +6,15 @@ This file provides guidance for AI coding agents working in this repository (`AG
 
 SkyBlock Enhancements is a Fabric client mod for Minecraft (Hypixel SkyBlock) providing focused, polished quality-of-life features. Written in Java, built with Gradle + Loom + Stonecutter.
 
-**Branch `2.0` is a from-scratch rebuild for Minecraft `26.3`** with a curated 12-feature set and unified shared infrastructure. See [REBUILD_SPEC.md](REBUILD_SPEC.md) for the exact feature scope, shared infrastructure plan, and removed legacy systems. The 1.x implementation remains on `main` for reference only — do not blindly copy legacy patterns into `2.0`.
+`main` is the 2.0 rebuild, targeting Minecraft `26.3` and `26.4` (`26.4` is the active Stonecutter version). Do not blindly copy legacy 1.x patterns from older history.
 
 ## Build system
 
-This repo uses **Stonecutter** (`dev.kikugie.stonecutter` 0.10.1) + **loom-back-compat** (0.4.3) targeting Minecraft `26.3` (Fabric-only).
+This repo uses **Stonecutter** (`dev.kikugie.stonecutter` 0.10.1) + **loom-back-compat** (0.4.3) targeting Minecraft `26.3` and `26.4` (Fabric-only).
 
 - Edit source **only** in `src/main/java` and `src/main/resources` — **never edit anything under `versions/`** (generated per-version working copies managed by Stonecutter).
 - Centralized properties (mod metadata, Fabric Loader, Fabric API, MidnightLib, HM API, ModMenu, RPC versions) live in `stonecutter.properties.toml`.
-- `loomx.loom_version=1.19-SNAPSHOT` lives in `gradle.properties` (`loom-back-compat` 0.4.3 reads it as a Gradle property, not from TOML).
+- `loomx.loom_version` lives in `gradle.properties` (`loom-back-compat` 0.4.3 reads it as a Gradle property, not from TOML).
 - `deps.rpc_version` is pinned by Modrinth version **ID** (`IM1rEA8n`) to avoid resolving the wrong MC version's `1.3.0-fabric` artifact.
 - `fabric.mod.json` and `skyblock_enhancements.mixins.json` are templated via `processResources` (`${id}`, `${version}`, `${minecraft}`, `${java}`, etc.) — do not hand-edit resolved values.
 - Java 25 (Adoptium) is required for both the mod toolchain and the Gradle daemon (`gradle/gradle-daemon-jvm.properties`).
@@ -24,29 +24,15 @@ This repo uses **Stonecutter** (`dev.kikugie.stonecutter` 0.10.1) + **loom-back-
 Run all Gradle commands through the wrapper (`./gradlew`):
 
 ```bash
-./gradlew build                 # compile, processResources, tests, and package jar
 ./gradlew :26.3:build           # build the 26.3 node explicitly
 ./gradlew :26.3:buildAndCollect # build and copy jars into build/libs/<mod.version>/
 ./gradlew :26.3:runClient       # launch the dev client (shared run/ directory)
-./gradlew test                  # run JUnit 5 tests
 ./gradlew publishToAllPlatforms # publish to Modrinth/CurseForge (dry-run without tokens)
 ```
 
-## Architecture
-
-Package root: `com.github.kd_gaming1.skyblockenhancements`.
-
-- **`SkyblockEnhancements`** — `ClientModInitializer` entry point. Initializes `MidnightConfig`, registers shared infrastructure, and wires up feature modules.
-- **`config/`** — `SkyblockEnhancementsConfig` (MidnightLib), exposed via `/sbe` / `/skyblockenhancements` and ModMenu.
-- **`command/`** — Fabric client commands (`Commands`).
-- **`feature/`** — One subpackage per feature (see [REBUILD_SPEC.md](REBUILD_SPEC.md)).
-- **`mixin/`** — Mixins registered in `src/main/resources/skyblock_enhancements.mixins.json`.
-- **`util/` & `io/`** — Shared infrastructure (Hypixel location state, unified SkyBlock item/lore inspector, atomic JSON I/O, `GuiContext`, color/text & HUD feedback helpers).
-
-### Conventions
+## Conventions
 
 - All user-facing text goes in `src/main/resources/assets/skyblock_enhancements/lang/en_us.json` (literal `%` written as `%%`), not hardcoded English `Component.literal(...)`.
-- Embedded dependencies: `MidnightLib` and `hm-api` (`net.azureaaron:hm-api`) are bundled via `include(...)`.
 - When asked to create a git commit, always include a `Co-Authored-By` trailer (e.g. `Co-Authored-By: Antigravity <noreply@google.com>`).
 
 ## graphify
@@ -64,7 +50,6 @@ Rules:
 ## Documentation
 
 - `CLAUDE.md` / `AGENTS.md`: Project architecture, build setup, and workflow guidance.
-- `REBUILD_SPEC.md`: Feature list, **live rebuild progress**, already-built shared infrastructure table, and verified MC `26.3` API notes. Always read this at the start of a feature chat and mark the feature (and any new shared infrastructure) `Done` when finished.
 - `IMPLEMENTATION_LOG.md`: Record of implementation decisions and reasoning. Keep entries concise (maximum 500 lines total).
 
 ## Workflow
