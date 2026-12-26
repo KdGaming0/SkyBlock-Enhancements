@@ -187,6 +187,12 @@ abstract class PickerScreen extends UiScreen {
         minecraft.gui.setScreen(parent);
     }
 
+    @Override
+    protected void goBack() {
+        onClose();
+        ButtonEditorScreen.canGoForwardTo(this, parent);
+    }
+
     static Component text(String key, Object... args) {
         return Component.translatable("skyblock_enhancements.invbuttons.picker." + key, args);
     }

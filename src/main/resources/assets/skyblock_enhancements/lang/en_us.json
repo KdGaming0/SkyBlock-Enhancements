@@ -378,6 +378,8 @@
   "skyblock_enhancements.invbuttons.editor.save": "Save",
   "skyblock_enhancements.invbuttons.editor.undo": "Undo",
   "skyblock_enhancements.invbuttons.editor.redo": "Redo",
+  "skyblock_enhancements.invbuttons.editor.delete_preset_title": "Delete the preset \"%s\"?",
+  "skyblock_enhancements.invbuttons.editor.delete_preset_message": "All its buttons are deleted too. Ctrl+Z brings it back until you close the editor.",
   "skyblock_enhancements.invbuttons.editor.discard_title": "Discard unsaved changes?",
   "skyblock_enhancements.invbuttons.editor.discard_message": "Your button changes have not been saved.",
   "skyblock_enhancements.invbuttons.editor.discard_confirm": "Discard",

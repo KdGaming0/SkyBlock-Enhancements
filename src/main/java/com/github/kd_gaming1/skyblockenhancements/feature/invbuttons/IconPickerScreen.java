@@ -642,6 +642,9 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (navigate(event)) {
+            return true;
+        }
         if (colorPicker.isOpen()) {
             colorPicker.mouseClicked(event, doubleClick);
             return true;
@@ -854,6 +857,18 @@ public final class IconPickerScreen extends UiScreen {
             case UP_TO_DATE -> text("up_to_date_count", count);
             case READY -> count;
         };
+    }
+
+    @Override
+    protected void goBack() {
+        if (colorPicker.isOpen()) {
+            colorPicker.close();
+        } else if (popup.isOpen()) {
+            popup.close();
+        } else {
+            onClose();
+            ButtonEditorScreen.canGoForwardTo(this, parent);
+        }
     }
 
     private ItemStack heldStack() {

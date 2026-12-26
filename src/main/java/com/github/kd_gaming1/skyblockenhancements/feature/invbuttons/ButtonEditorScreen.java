@@ -19,7 +19,9 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.mojang.blaze3d.platform.InputConstants;
 import eu.midnightdust.lib.config.MidnightConfigScreen;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -33,6 +35,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
@@ -62,6 +65,10 @@ public final class ButtonEditorScreen extends UiScreen {
     private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("color"));
 
     private boolean checklistOpen;
+    /** Opens the current popup again. */
+    private Runnable reopenPopup;
+    /** What {@link #goBack} left, the last one first. Doing anything else clears it. */
+    private final Deque<Runnable> forward = new ArrayDeque<>();
 
     private int canvasW;
     private int canvasBottom;
@@ -197,13 +204,29 @@ public final class ButtonEditorScreen extends UiScreen {
     }
 
     void openPopup(AbstractWidget anchor, List<Item> items) {
-        popup.open(font, anchor, items, width, height);
+        showPopup(() -> popup.open(font, anchor, items, width, height));
+    }
+
+    /** For a menu of actions, see {@link UiPopupMenu#openActions}. */
+    void openActions(AbstractWidget anchor, List<Item> items) {
+        showPopup(() -> popup.openActions(font, anchor, items, width, height));
+    }
+
+    private void openMenuAt(MouseButtonEvent event, List<Item> items) {
+        showPopup(() -> popup.openAt(font, (int) event.x(), (int) event.y(), items, width, height));
+    }
+
+    private void showPopup(Runnable open) {
+        reopenPopup = () -> showPopup(open);
+        open.run();
     }
 
     /** For choosing several things, see {@link UiPopupMenu#openChecklist}. The result shows once it closes. */
     void openChecklist(AbstractWidget anchor, Supplier<List<Item>> items) {
-        popup.openChecklist(font, anchor, items, width, height);
-        checklistOpen = true;
+        showPopup(() -> {
+            popup.openChecklist(font, anchor, items, width, height);
+            checklistOpen = true;
+        });
     }
 
     private void refreshIfChecklistClosed() {
@@ -313,6 +336,10 @@ public final class ButtonEditorScreen extends UiScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (navigate(event)) {
+            return true;
+        }
+        forward.clear();
         if (colorPicker.isOpen()) {
             colorPicker.mouseClicked(event, doubleClick);
             refreshIfColorPicked();
@@ -349,7 +376,7 @@ public final class ButtonEditorScreen extends UiScreen {
             }
             refresh();
             if (rightClick) {
-                popup.openAt(font, (int) event.x(), (int) event.y(), buttonMenuItems(hit.button()), width, height);
+                openMenuAt(event, buttonMenuItems(hit.button()));
             }
             return true;
         }
@@ -357,8 +384,7 @@ public final class ButtonEditorScreen extends UiScreen {
         if (rightClick) {
             session.clearSelection();
             refresh();
-            List<Item> items = emptySpaceMenuItems(slot, event.x(), event.y());
-            popup.openAt(font, (int) event.x(), (int) event.y(), items, width, height);
+            openMenuAt(event, emptySpaceMenuItems(slot, event.x(), event.y()));
             return true;
         }
         if (slot != null) {
@@ -371,6 +397,54 @@ public final class ButtonEditorScreen extends UiScreen {
             return true;
         }
         return false;
+    }
+
+    /** Popups first, then what the sidebar shows, and then the config screen, if the editor was opened there. */
+    @Override
+    protected void goBack() {
+        if (canvas.isHoldingButton()) {
+            return;
+        }
+        ShortcutButton selected = session.selected();
+        if (colorPicker.isOpen()) {
+            colorPicker.close();
+            refresh();
+        } else if (popup.isOpen()) {
+            Runnable reopenSubmenu = popup.closeSubmenu();
+            if (reopenSubmenu != null) {
+                forward.push(reopenSubmenu);
+            } else {
+                forward.push(reopenPopup);
+                popup.close();
+                refreshIfChecklistClosed();
+            }
+        } else if (isMakingPreset()) {
+            forward.push(this::openNewPreset);
+            closeNewPreset();
+        } else if (selected != null) {
+            forward.push(() -> selectFromList(selected.id()));
+            openPresetPanel();
+        } else if (compact && presetPanelOpen) {
+            forward.push(this::openPresetPanel);
+            presetPanelOpen = false;
+            refresh();
+        } else if (parent != null) {
+            onClose();
+        }
+    }
+
+    @Override
+    protected void goForward() {
+        if (!canvas.isHoldingButton() && !forward.isEmpty()) {
+            forward.pop().run();
+        }
+    }
+
+    /** For a screen that was left with the back button of the mouse. */
+    static void canGoForwardTo(Screen left, Screen parent) {
+        if (parent instanceof ButtonEditorScreen editor) {
+            editor.forward.push(() -> editor.minecraft.gui.setScreen(left));
+        }
     }
 
     private List<Item> emptySpaceMenuItems(DockSlot slot, double mouseX, double mouseY) {
@@ -472,6 +546,7 @@ public final class ButtonEditorScreen extends UiScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        forward.clear();
         if (colorPicker.isOpen()) {
             colorPicker.keyPressed(event);
             refreshIfColorPicked();
@@ -663,6 +738,21 @@ public final class ButtonEditorScreen extends UiScreen {
         newPresetPanel.create();
         presetPanelOpen = true;
         refresh();
+    }
+
+    /** Asks first, since a preset can be a lot of work and Undo is gone once the editor closes. */
+    void deletePreset() {
+        minecraft.gui.setScreen(new ConfirmScreen(
+                delete -> {
+                    if (delete) {
+                        session.deleteActivePreset();
+                    }
+                    minecraft.gui.setScreen(this);
+                },
+                text("delete_preset_title", session.activePreset().name()),
+                text("delete_preset_message"),
+                text("delete"),
+                CommonComponents.GUI_CANCEL));
     }
 
     void switchTheme() {

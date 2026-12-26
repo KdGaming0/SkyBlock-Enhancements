@@ -93,7 +93,7 @@ final class PresetPanel {
                 () -> session.duplicateActivePreset(
                         text("preset_copy", session.activePreset().name()).getString())));
         builder.button(Variant.DANGER, text("delete"), builder.x + w + 2, w, "preset_action.delete",
-                        () -> screen.edit(session::deleteActivePreset))
+                        screen::deletePreset)
                 .active = session.data().presets().size() > 1;
         builder.nextRow();
     }

@@ -142,7 +142,7 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     public static boolean enableInventoryButtons = true;
 
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
-    public static UiThemeMode menuTheme = UiThemeMode.DARK;
+    public static UiThemeMode menuTheme = UiThemeMode.TRANSPARENT;
 
     // ── Tooltip Features ───────────────────────────────────────────────────────
 
