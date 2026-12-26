@@ -1,0 +1,227 @@
+package com.github.kd_gaming1.skyblockenhancements.ui;
+
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+
+/**
+ * Suggestions below a text field while typing in it, or after clicking in it. Unlike {@link UiPopupMenu}, the
+ * field keeps the input: the screen offers it to this list first. Tab or a click takes a suggestion. Enter
+ * does not, since what was typed can already be complete.
+ */
+public final class UiSuggestionList {
+
+    private static final int ROW_H = 12;
+    private static final int MAX_ROWS = 8;
+    private static final int TEXT_X = 4;
+    private static final int SCROLLBAR_SPACE = 4;
+    private static final int FRAME = 3;
+    private static final int SCREEN_MARGIN = FRAME + 1;
+
+    private final UiTheme theme;
+    private final SuggestionState state = new SuggestionState(Minecraft.getInstance(), Util::getMillis);
+    private UiTextField field;
+    /** Gets the text and the position of the cursor in it. */
+    private BiFunction<String, Integer, CompletableFuture<Suggestions>> source;
+
+    private String lastText = "";
+    private int lastCursor;
+    private boolean wasFocused;
+
+    private int scroll;
+    private int lastMouseX;
+    private int lastMouseY;
+
+    private int x;
+    private int y;
+    private int w;
+    private int visibleRows;
+
+    public UiSuggestionList(UiTheme theme) {
+        this.theme = theme;
+    }
+
+    /** Waits for typing in {@code newField}. */
+    public void attach(UiTextField newField, BiFunction<String, Integer, CompletableFuture<Suggestions>> newSource) {
+        detach();
+        field = newField;
+        source = newSource;
+        wasFocused = false;
+        remember();
+    }
+
+    /** Call this when the field is gone. */
+    public void detach() {
+        close();
+        field = null;
+        source = null;
+    }
+
+    public boolean isOpen() {
+        return !shown().isEmpty();
+    }
+
+    public void close() {
+        state.clear();
+    }
+
+    private List<Suggestion> shown() {
+        return state.shown();
+    }
+
+    private void remember() {
+        lastText = field.getValue();
+        lastCursor = field.getCursorPosition();
+    }
+
+    /** Call this every frame and before {@link #keyPressed}, with the field that is being typed in, or null. */
+    public void update(Object focused) {
+        if (field == null) {
+            return;
+        }
+        boolean changed = !field.getValue().equals(lastText) || field.getCursorPosition() != lastCursor;
+        boolean isFocused = focused == field;
+        // Not when reached with Tab, which would then take a suggestion instead of going on.
+        boolean clicked = isFocused && !wasFocused && Minecraft.getInstance().getLastInputType().isMouse();
+        wasFocused = isFocused;
+        remember();
+        if (!isFocused) {
+            close();
+        } else if (changed || clicked) {
+            if (field.getHighlighted().isEmpty()) {
+                state.ask(source, lastText, lastCursor);
+            } else {
+                close();
+            }
+        }
+        if (!isOpen()) {
+            lastMouseX = Integer.MIN_VALUE;
+        }
+    }
+
+    private void take(int index) {
+        Suggestion suggestion = shown().get(index);
+        int cursor = suggestion.getRange().getStart() + suggestion.getText().length();
+        field.setValue(suggestion.apply(lastText));
+        field.setCursorPosition(cursor);
+        field.setHighlightPos(cursor);
+        remember();
+        close();
+        UiWidget.playClickSound();
+    }
+
+    // ── Drawing ────────────────────────────────────────────────────────────────
+
+    public void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, int screenW, int screenH) {
+        layout(font, screenW, screenH);
+        // Only a moving mouse takes the highlight, so it does not fight the arrow keys.
+        if (mouseX != lastMouseX || mouseY != lastMouseY) {
+            boolean first = lastMouseX == Integer.MIN_VALUE;
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            int hovered = first ? -1 : rowAt(mouseX, mouseY);
+            if (hovered >= 0) {
+                state.highlight(hovered);
+            }
+        }
+        graphics.nextStratum();
+        int h = visibleRows * ROW_H;
+        UiDraw.sprite(graphics, theme.popupCard(), x - FRAME, y - FRAME, w + 2 * FRAME, h + 2 * FRAME);
+        boolean scrolls = visibleRows < shown().size();
+        for (int row = 0; row < visibleRows; row++) {
+            int index = scroll + row;
+            int rowY = y + row * ROW_H;
+            boolean active = index == state.highlighted();
+            if (active) {
+                graphics.fill(x, rowY, x + w, rowY + ROW_H, theme.colors().hoverFill());
+            }
+            Component text = UiDraw.fitText(
+                    font,
+                    Component.literal(shown().get(index).getText()),
+                    w - 2 * TEXT_X - (scrolls ? SCROLLBAR_SPACE : 0));
+            theme.drawText(graphics, font, text, x + TEXT_X, UiDraw.textY(rowY, ROW_H),
+                    active ? theme.colors().textStrong() : theme.colors().text());
+        }
+        if (scrolls) {
+            int thumbH = Math.max(8, h * visibleRows / shown().size());
+            int thumbY = y + (h - thumbH) * scroll / (shown().size() - visibleRows);
+            graphics.fill(x + w - 3, thumbY, x + w - 1, thumbY + thumbH, theme.colors().text());
+        }
+    }
+
+    /** Below the field, or above it if there is more room. */
+    private void layout(Font font, int screenW, int screenH) {
+        w = field.getWidth() - 2 * FRAME;
+        x = Math.max(SCREEN_MARGIN, Math.min(field.getX() + FRAME, screenW - w - SCREEN_MARGIN));
+        int wanted = Math.min(MAX_ROWS, shown().size());
+        int bottom = field.getY() + field.getHeight();
+        int roomBelow = screenH - bottom - SCREEN_MARGIN - FRAME;
+        int roomAbove = field.getY() - SCREEN_MARGIN - FRAME;
+        boolean below = roomBelow >= wanted * ROW_H || roomBelow >= roomAbove;
+        visibleRows = Math.clamp((below ? roomBelow : roomAbove) / ROW_H, 1, wanted);
+        y = below ? bottom + FRAME : field.getY() - FRAME - visibleRows * ROW_H;
+        scrollToHighlighted();
+        scroll = Math.clamp(scroll, 0, shown().size() - visibleRows);
+    }
+
+    private void scrollToHighlighted() {
+        int highlighted = state.highlighted();
+        scroll = Math.clamp(scroll, Math.max(0, highlighted - visibleRows + 1), highlighted);
+    }
+
+    private int rowAt(double mouseX, double mouseY) {
+        if (mouseX < x || mouseX >= x + w || mouseY < y || mouseY >= y + visibleRows * ROW_H) {
+            return -1;
+        }
+        return scroll + (int) ((mouseY - y) / ROW_H);
+    }
+
+    // ── Input ──────────────────────────────────────────────────────────────────
+
+    /** Returns whether the click was on the list. Any other click closes it. */
+    public boolean mouseClicked(MouseButtonEvent event) {
+        int index = rowAt(event.x(), event.y());
+        if (index < 0) {
+            close();
+            return false;
+        }
+        take(index);
+        return true;
+    }
+
+    /** The highlight goes along, so that Tab never takes something that cannot be seen. */
+    public void mouseScrolled(double amount) {
+        scroll = Math.clamp(scroll - (int) Math.signum(amount), 0, Math.max(0, shown().size() - visibleRows));
+        int hovered = rowAt(lastMouseX, lastMouseY);
+        state.highlight(hovered >= 0
+                ? hovered
+                : Math.clamp(state.highlighted(), scroll, scroll + Math.max(1, visibleRows) - 1));
+    }
+
+    /** Returns whether the key was for the list. All others are for the field. */
+    public boolean keyPressed(KeyEvent event) {
+        if (!isOpen()) {
+            // It was meant for the suggestions that are about to come, not for leaving the field.
+            return event.isCycleFocus() && state.isWaiting();
+        }
+        if (event.isEscape()) {
+            close();
+        } else if (event.isUp() || event.isDown()) {
+            state.highlight(Math.floorMod(state.highlighted() + (event.isUp() ? -1 : 1), shown().size()));
+        } else if (event.isCycleFocus()) {
+            take(state.highlighted());
+        } else {
+            return false;
+        }
+        return true;
+    }
+}

@@ -15,6 +15,8 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSuggestionList;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -64,6 +66,8 @@ public final class ButtonEditorScreen extends UiScreen {
     private final UiPopupMenu popup = new UiPopupMenu(THEME);
     private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("color"));
 
+    private final UiSuggestionList suggestions = new UiSuggestionList(THEME);
+
     private boolean checklistOpen;
     /** Opens the current popup again. */
     private Runnable reopenPopup;
@@ -102,6 +106,7 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     protected void init() {
         popup.close();
+        suggestions.detach();
         checklistOpen = false;
         colorPicker.close();
         sidebarX = width - SIDEBAR_W;
@@ -229,6 +234,11 @@ public final class ButtonEditorScreen extends UiScreen {
         });
     }
 
+    /** Suggests commands while typing in this field of the sidebar. */
+    void completeCommands(UiTextField field) {
+        suggestions.attach(field, CommandCompleter::suggest);
+    }
+
     private void refreshIfChecklistClosed() {
         if (checklistOpen && !popup.isOpen()) {
             refresh();
@@ -264,7 +274,7 @@ public final class ButtonEditorScreen extends UiScreen {
 
     @Override
     protected boolean isPopupOpen() {
-        return popup.isOpen() || colorPicker.isOpen();
+        return popup.isOpen() || colorPicker.isOpen() || suggestions.isOpen();
     }
 
     static void setTip(AbstractWidget widget, String key) {
@@ -280,6 +290,7 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         toolbar.updateButtons();
+        suggestions.update(focusedField());
         graphics.fill(0, 0, width, height, UiTheme.SCRIM);
         canvas.setHighlighted(presetPanel.hoveredButtonId());
         canvas.render(graphics, font, mouseX, mouseY, canHoverCanvas(mouseX, mouseY));
@@ -309,6 +320,8 @@ public final class ButtonEditorScreen extends UiScreen {
             colorPicker.render(graphics, mouseX, mouseY);
         } else if (popup.isOpen()) {
             popup.render(graphics, font, mouseX, mouseY);
+        } else if (suggestions.isOpen()) {
+            suggestions.render(graphics, font, mouseX, mouseY, width, height);
         } else if (canHoverCanvas(mouseX, mouseY)) {
             canvas.renderTooltip(graphics, font, mouseX, mouseY);
         }
@@ -340,6 +353,9 @@ public final class ButtonEditorScreen extends UiScreen {
             return true;
         }
         forward.clear();
+        if (suggestions.isOpen() && suggestions.mouseClicked(event)) {
+            return true;
+        }
         if (colorPicker.isOpen()) {
             colorPicker.mouseClicked(event, doubleClick);
             refreshIfColorPicked();
@@ -406,7 +422,9 @@ public final class ButtonEditorScreen extends UiScreen {
             return;
         }
         ShortcutButton selected = session.selected();
-        if (colorPicker.isOpen()) {
+        if (suggestions.isOpen()) {
+            suggestions.close();
+        } else if (colorPicker.isOpen()) {
             colorPicker.close();
             refresh();
         } else if (popup.isOpen()) {
@@ -518,6 +536,10 @@ public final class ButtonEditorScreen extends UiScreen {
             popup.mouseScrolled(scrollY);
             return true;
         }
+        if (suggestions.isOpen()) {
+            suggestions.mouseScrolled(scrollY);
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -547,6 +569,10 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         forward.clear();
+        suggestions.update(focusedField()); // Something may have been typed since the last frame.
+        if (suggestions.keyPressed(event)) {
+            return true;
+        }
         if (colorPicker.isOpen()) {
             colorPicker.keyPressed(event);
             refreshIfColorPicked();

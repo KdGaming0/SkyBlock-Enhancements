@@ -241,6 +241,9 @@ final class ButtonInspector {
                     field[0].setInvalid(isUnusable(kind, updated));
                 });
         field[0].setInvalid(isUnusable(kind, value));
+        if (kind == ActionKind.RUN_COMMAND) {
+            screen.completeCommands(field[0]);
+        }
     }
 
     private static boolean isUnusable(ActionKind kind, String value) {
