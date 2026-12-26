@@ -23,7 +23,7 @@ public final class UiPopupMenu {
     private static final int LIST_TEXT_X = 6;
     private static final int CHECKLIST_TEXT_X = 19;
     private static final int CHECK_BOX = 12;
-    /** A list below a button at least this wide is as wide as the button, and cuts longer names. */
+    /** A list below a button at least this wide is as wide as the button, and cuts longer names. Not a checklist. */
     private static final int MIN_LIST_W = 60;
     private static final int SCROLLBAR_SPACE = 4;
     private static final int HINT_GAP = 12;
@@ -39,12 +39,13 @@ public final class UiPopupMenu {
             boolean enabled,
             boolean separated,
             boolean danger,
+            boolean muted,
             boolean checkBox,
             Runnable onSelect) {
 
         /** A choice between values, with a check mark if it is the current one. */
         public static Item option(Component text, boolean selected, Runnable onSelect) {
-            return new Item(text, null, selected, true, false, false, false, onSelect);
+            return new Item(text, null, selected, true, false, false, false, false, onSelect);
         }
 
         public static Item action(Component text, Runnable onSelect) {
@@ -53,24 +54,29 @@ public final class UiPopupMenu {
 
         /** One of several that can be on at once, for {@link #openChecklist}. */
         public static Item check(Component text, boolean checked, Runnable onToggle) {
-            return new Item(text, null, checked, true, false, false, true, onToggle);
+            return new Item(text, null, checked, true, false, false, false, true, onToggle);
         }
 
         public Item withHint(Component hint) {
-            return new Item(text, hint, selected, enabled, separated, danger, checkBox, onSelect);
+            return new Item(text, hint, selected, enabled, separated, danger, muted, checkBox, onSelect);
         }
 
         public Item enabledIf(boolean enabled) {
-            return new Item(text, hint, selected, enabled, separated, danger, checkBox, onSelect);
+            return new Item(text, hint, selected, enabled, separated, danger, muted, checkBox, onSelect);
         }
 
         /** Draws a divider above this item. */
         public Item withDivider() {
-            return new Item(text, hint, selected, enabled, true, danger, checkBox, onSelect);
+            return new Item(text, hint, selected, enabled, true, danger, muted, checkBox, onSelect);
         }
 
         public Item asDanger() {
-            return new Item(text, hint, selected, enabled, separated, true, checkBox, onSelect);
+            return new Item(text, hint, selected, enabled, separated, true, muted, checkBox, onSelect);
+        }
+
+        /** Looks disabled, but can still be clicked. */
+        public Item asMuted() {
+            return new Item(text, hint, selected, enabled, separated, danger, true, checkBox, onSelect);
         }
     }
 
@@ -138,13 +144,14 @@ public final class UiPopupMenu {
         rowH = list && checklist == null ? LIST_ROW_H : MENU_ROW_H;
         textX = checklist != null ? CHECKLIST_TEXT_X : list ? LIST_TEXT_X : MENU_TEXT_X;
         w = minWidth;
-        boolean fixedWidth = list && minWidth >= MIN_LIST_W;
+        boolean fixedWidth = list && checklist == null && minWidth >= MIN_LIST_W;
+        int endSpace = 6 + (checklist != null ? SCROLLBAR_SPACE : 0);
         highlighted = 0;
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
             int hintW = item.hint() != null ? HINT_GAP + font.width(item.hint()) : 0;
             if (!fixedWidth) {
-                w = Math.max(w, textX + font.width(item.text()) + hintW + 6);
+                w = Math.max(w, textX + font.width(item.text()) + hintW + endSpace);
             }
             if (item.selected()) {
                 highlighted = i;
@@ -209,7 +216,7 @@ public final class UiPopupMenu {
                 theme.drawIcon(graphics, theme.checkIcon, x + 1, boxY - 2, theme.colors().accent());
             }
         }
-        int color = !item.enabled()
+        int color = !item.enabled() || item.muted()
                 ? theme.colors().textFaint()
                 : item.danger()
                         ? theme.colors().danger()

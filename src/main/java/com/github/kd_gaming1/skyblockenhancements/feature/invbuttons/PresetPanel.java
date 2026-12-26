@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
@@ -81,6 +82,7 @@ final class PresetPanel {
         builder.nextRow();
         ShowInControls.add(
                 builder, screen, text("scope"), "preset_scope", active.showIn(), session::setPresetShowIn, null);
+        IslandControls.addForPreset(builder, screen, session);
         addPresetActions(builder);
         builder.endCard();
     }
@@ -147,10 +149,18 @@ final class PresetPanel {
         builder.y += UiTheme.GAP - 1;
     }
 
-    /** The edge of a docked button, and whether it is hidden in some menus. */
-    private static Component info(ShortcutButton button) {
-        boolean everywhere = button.showIn().scope() == ScreenScope.ALL_CONTAINERS;
-        String key = "scope_info." + (button.showIn().scope().usesMenus() ? "some_menus" : "inventory");
+    /** The edge of a docked button, and whether it is hidden in some menus or on some islands, or everywhere. */
+    private Component info(ShortcutButton button) {
+        ScreenScope menus = button.showIn().scope();
+        boolean everywhere = menus == ScreenScope.ALL_CONTAINERS && button.islands().scope() == IslandScope.ALL;
+        String key = "scope_info.";
+        if (!session.isShownOnAnyIsland(button)) {
+            key += "hidden";
+        } else if (menus == ScreenScope.ALL_CONTAINERS) {
+            key += "some_islands";
+        } else {
+            key += menus.usesMenus() ? "some_menus" : "inventory";
+        }
         if (!(button.placement() instanceof Docked docked)) {
             return everywhere ? Component.empty() : text(key);
         }

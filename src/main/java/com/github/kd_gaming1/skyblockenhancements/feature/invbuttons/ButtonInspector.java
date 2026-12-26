@@ -288,6 +288,7 @@ final class ButtonInspector {
                     session.resetSelectedShowIn();
                     screen.canvas().switchToShow(session.selected());
                 } : null);
+        IslandControls.addForButton(builder, screen, session, selected.islands());
         if (session.isSelectedHiddenByPreset()) {
             builder.paragraph(text("hidden_by_preset"));
         }

@@ -164,8 +164,8 @@ final class SidebarBuilder {
         return font.width(text) + 10;
     }
 
-    void dropdown(Component current, String tip, Supplier<List<Item>> items) {
-        dropdown(current, tip, controlW(), items);
+    UiButton dropdown(Component current, String tip, Supplier<List<Item>> items) {
+        return dropdown(current, tip, controlW(), items);
     }
 
     /** Looks like a dropdown, but opens a screen to choose from. */
@@ -173,7 +173,7 @@ final class SidebarBuilder {
         button(Variant.NEUTRAL, current, controlX(), controlW(), tip, open).asDropdown();
     }
 
-    void dropdown(Component current, String tip, int width, Supplier<List<Item>> items) {
+    UiButton dropdown(Component current, String tip, int width, Supplier<List<Item>> items) {
         UiButton[] button = new UiButton[1];
         button[0] = button(
                         Variant.NEUTRAL,
@@ -183,6 +183,7 @@ final class SidebarBuilder {
                         tip,
                         () -> screen.openPopup(button[0], items.get()))
                 .asDropdown();
+        return button[0];
     }
 
     void segments(

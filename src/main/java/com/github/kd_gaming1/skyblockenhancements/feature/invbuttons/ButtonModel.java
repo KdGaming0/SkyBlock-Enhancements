@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -298,6 +299,43 @@ public final class ButtonModel {
         }
     }
 
+    // ── Islands ────────────────────────────────────────────────────────────────
+
+    public enum IslandScope {
+        ALL,
+        ONLY_ON,
+        NOT_ON
+    }
+
+    /** Which SkyBlock islands a button is shown on. {@code islands} is empty for {@link IslandScope#ALL}. */
+    public record ShowOn(IslandScope scope, List<String> islands) {
+
+        public static final ShowOn EVERYWHERE = new ShowOn(IslandScope.ALL, List.of());
+
+        public ShowOn {
+            scope = scope != null ? scope : IslandScope.ALL;
+            islands = islands == null || scope == IslandScope.ALL ? List.of() : List.copyOf(islands);
+        }
+
+        /** {@code island} is null when not on SkyBlock, which is none of the islands. */
+        public boolean includes(String island) {
+            return switch (scope) {
+                case ALL -> true;
+                case ONLY_ON -> island != null && islands.contains(island);
+                case NOT_ON -> island == null || !islands.contains(island);
+            };
+        }
+
+        /** Adds an island, or removes it if it is there. */
+        public ShowOn toggle(String island) {
+            List<String> updated = new ArrayList<>(islands);
+            if (!updated.remove(island)) {
+                updated.add(island);
+            }
+            return new ShowOn(scope, updated);
+        }
+    }
+
     // ── Placement ──────────────────────────────────────────────────────────────
 
     public sealed interface Placement permits Anchored, Docked {}
@@ -467,9 +505,11 @@ public final class ButtonModel {
             ButtonStyle style,
             ShowIn showIn,
             Map<ClickTrigger, ButtonAction> actions,
-            int color) {
+            int color,
+            ShowOn islands) {
 
         public ShortcutButton {
+            islands = islands != null ? islands : ShowOn.EVERYWHERE;
             id = (id == null || id.isBlank()) ? "button" : id;
             label = label != null ? label : "";
             placement = placement != null ? placement : Anchored.DEFAULT;
@@ -503,6 +543,19 @@ public final class ButtonModel {
             this(id, label, placement, size, icon, style, showIn, actions, DEFAULT_BUTTON_COLOR);
         }
 
+        public ShortcutButton(
+                String id,
+                String label,
+                Placement placement,
+                int size,
+                IconSpec icon,
+                ButtonStyle style,
+                ShowIn showIn,
+                Map<ClickTrigger, ButtonAction> actions,
+                int color) {
+            this(id, label, placement, size, icon, style, showIn, actions, color, ShowOn.EVERYWHERE);
+        }
+
         public static int clampSize(int size) {
             return size <= 0 ? DEFAULT_BUTTON_SIZE : Math.clamp(size, MIN_BUTTON_SIZE, MAX_BUTTON_SIZE);
         }
@@ -524,36 +577,40 @@ public final class ButtonModel {
         }
 
         public ShortcutButton withId(String id) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withLabel(String label) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withPlacement(Placement placement) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withSize(int size) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withIcon(IconSpec icon) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withStyle(ButtonStyle style) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         /** The background color for {@link ButtonStyle#COLOR}, as {@code 0xRRGGBB}. */
         public ShortcutButton withColor(int color) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         public ShortcutButton withShowIn(ShowIn showIn) {
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
+        }
+
+        public ShortcutButton withIslands(ShowOn islands) {
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color, islands);
         }
 
         /** Binds {@code action} to {@code trigger}, or clears the binding when {@code action} is null. */
@@ -565,13 +622,14 @@ public final class ButtonModel {
             } else {
                 updated.put(trigger, action);
             }
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, updated, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, updated, color, islands);
         }
     }
 
     /**
      * New buttons use the defaults, and so do all others that have no look or menus of their own.
      * {@code showIn} limits the whole preset: no button is shown outside of it, whatever its own menus are.
+     * With {@code areas}, the preset is only shown on those SkyBlock islands, see {@link StoreData#normalPreset}.
      */
     public record Preset(
             String id,
@@ -659,6 +717,10 @@ public final class ButtonModel {
             return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
         }
 
+        Preset withAreas(List<String> areas) {
+            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
+        }
+
         public Preset withShowIn(ShowIn showIn) {
             return new Preset(
                     id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
@@ -721,7 +783,6 @@ public final class ButtonModel {
     public record StoreData(
             int schemaVersion,
             String activePresetId,
-            boolean autoSwitchPresets,
             List<Preset> presets) {
 
         public StoreData {
@@ -732,17 +793,76 @@ public final class ButtonModel {
             }
         }
 
+        public Preset findById(String presetId) {
+            for (Preset preset : presets) {
+                if (Objects.equals(preset.id(), presetId)) {
+                    return preset;
+                }
+            }
+            return null;
+        }
+
+        /** The preset to show on this SkyBlock island, or null if none was chosen for it or {@code island} is null. */
+        public Preset presetFor(String island) {
+            if (island == null) {
+                return null; // List.contains does not accept it.
+            }
+            for (Preset preset : presets) {
+                if (preset.areas().contains(island)) {
+                    return preset;
+                }
+            }
+            return null;
+        }
+
+        /** Whether a preset is shown on an island: one of its own, or if it has none, one that is not taken. */
+        public boolean isShownOn(Preset preset, String island) {
+            Preset owner = presetFor(island);
+            return owner != null ? owner == preset : preset.areas().isEmpty();
+        }
+
+        /** Whether there is any place where both the preset and a button in it with these islands are shown. */
+        public boolean isShownAnywhere(Preset preset, ShowOn islands) {
+            return switch (islands.scope()) {
+                case ALL -> true;
+                case ONLY_ON -> islands.islands().stream().anyMatch(island -> isShownOn(preset, island));
+                case NOT_ON -> preset.areas().isEmpty() || !islands.islands().containsAll(preset.areas());
+            };
+        }
+
+        /** Gives an island to a preset, and takes it from any other one, or gives it to none if that is null. */
+        public StoreData withIsland(String island, String presetId) {
+            return withPresets(activePresetId, presets.stream()
+                    .map(preset -> {
+                        List<String> areas = new ArrayList<>(preset.areas());
+                        areas.removeIf(island::equals);
+                        if (preset.id().equals(presetId)) {
+                            areas.add(island);
+                        }
+                        return areas.equals(preset.areas()) ? preset : preset.withAreas(areas);
+                    })
+                    .toList());
+        }
+
+        /**
+         * The preset for everywhere without one of its own: the active one, or the first other one if that
+         * has islands, since those are only shown there. Null if all of them do.
+         */
+        public Preset normalPreset() {
+            Preset active = activePreset();
+            if (active == null || active.areas().isEmpty()) {
+                return active;
+            }
+            return presets.stream().filter(preset -> preset.areas().isEmpty()).findFirst().orElse(null);
+        }
+
         /** Null only without presets, which {@link ButtonStore} never loads and the editor never leaves behind. */
         public Preset activePreset() {
             if (presets.isEmpty()) {
                 return null;
             }
-            for (Preset preset : presets) {
-                if (Objects.equals(preset.id(), activePresetId)) {
-                    return preset;
-                }
-            }
-            return presets.getFirst();
+            Preset active = findById(activePresetId);
+            return active != null ? active : presets.getFirst();
         }
 
         public StoreData withActivePreset(String presetId) {
@@ -750,7 +870,7 @@ public final class ButtonModel {
         }
 
         public StoreData withPresets(String activePresetId, List<Preset> presets) {
-            return new StoreData(schemaVersion, activePresetId, autoSwitchPresets, presets);
+            return new StoreData(schemaVersion, activePresetId, presets);
         }
 
         /** Returns a copy with {@code transform} applied to the active preset only. */

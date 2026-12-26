@@ -33,6 +33,7 @@ final class ButtonEditorSession {
     private static final int MAX_UNDO_DEPTH = 100;
 
     private final History<StoreData> history;
+    private final String openedPresetId;
 
     /** Set-based selection (single item in v2.1; ready for v2.2 box multi-select). */
     private final Set<String> selectedIds = new LinkedHashSet<>();
@@ -47,6 +48,7 @@ final class ButtonEditorSession {
 
     ButtonEditorSession(StoreData initial) {
         this.history = new History<>(initial, MAX_UNDO_DEPTH);
+        this.openedPresetId = initial.activePreset().id();
     }
 
     StoreData data() {
@@ -448,6 +450,11 @@ final class ButtonEditorSession {
         return data().activePreset();
     }
 
+    /** The preset that was active when the editor opened. It may have been deleted since. */
+    String openedPresetId() {
+        return openedPresetId;
+    }
+
     void selectPreset(String presetId) {
         if (activePreset().id().equals(presetId)) {
             return;
@@ -469,6 +476,20 @@ final class ButtonEditorSession {
         }
     }
 
+    /** Gives a SkyBlock island to the active preset, or takes it away. Another preset's stays there. */
+    void toggleIsland(String island) {
+        Preset active = activePreset();
+        Preset owner = data().presetFor(island);
+        if (owner == null || owner == active) {
+            push(data().withIsland(island, owner == null ? active.id() : null));
+        }
+    }
+
+    /** False if the button's islands are all ones that the preset is not shown on. */
+    boolean isShownOnAnyIsland(ShortcutButton button) {
+        return data().isShownAnywhere(activePreset(), button.islands());
+    }
+
     /** The copy is not bound to any SkyBlock area, since two presets cannot share one. */
     void duplicateActivePreset(String name) {
         Preset active = activePreset();
@@ -484,6 +505,7 @@ final class ButtonEditorSession {
                 active.showIn()));
     }
 
+    /** Goes back to the preset that the editor opened with, if there still is one. */
     void deleteActivePreset() {
         if (data().presets().size() <= 1) {
             return;
@@ -491,7 +513,8 @@ final class ButtonEditorSession {
         Preset active = activePreset();
         List<Preset> remaining =
                 data().presets().stream().filter(preset -> !preset.id().equals(active.id())).toList();
-        push(data().withPresets(remaining.getFirst().id(), remaining));
+        StoreData updated = data().withPresets(openedPresetId, remaining);
+        push(updated.withActivePreset(ButtonStore.startingPreset(updated, openedPresetId).id()));
         clearSelection();
     }
 

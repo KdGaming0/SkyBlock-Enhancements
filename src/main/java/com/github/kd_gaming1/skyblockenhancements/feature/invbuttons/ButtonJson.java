@@ -10,6 +10,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
@@ -19,6 +20,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowOn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
@@ -261,6 +263,10 @@ public final class ButtonJson {
             obj.addProperty("style", src.style().name());
             obj.addProperty("color", src.color());
             writeShowIn(obj, src.showIn());
+            if (src.islands().scope() != IslandScope.ALL) {
+                obj.addProperty("islandScope", src.islands().scope().name());
+                obj.add("islands", writeStrings(src.islands().islands()));
+            }
             JsonObject actionsObj = new JsonObject();
             for (ClickTrigger trigger : ClickTrigger.values()) {
                 ButtonAction action = src.actions().get(trigger);
@@ -298,7 +304,10 @@ public final class ButtonJson {
             }
 
             int color = getInt(obj, "color", ButtonModel.DEFAULT_BUTTON_COLOR);
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color,
+                    new ShowOn(
+                            parseEnum(IslandScope.class, getString(obj, "islandScope", null), IslandScope.ALL),
+                            readStrings(obj, "islands")));
         }
     }
 
@@ -309,11 +318,7 @@ public final class ButtonJson {
             obj.addProperty("id", src.id());
             obj.addProperty("name", src.name());
             if (!src.areas().isEmpty()) {
-                JsonArray areasArr = new JsonArray();
-                for (String area : src.areas()) {
-                    areasArr.add(area);
-                }
-                obj.add("areas", areasArr);
+                obj.add("areas", writeStrings(src.areas()));
             }
             obj.addProperty("defaultStyle", src.defaultStyle().name());
             obj.addProperty("defaultSize", src.defaultSize());
@@ -342,17 +347,7 @@ public final class ButtonJson {
             String id = getString(obj, "id", "default");
             String name = getString(obj, "name", id);
 
-            List<String> areas = new ArrayList<>();
-            if (obj.has("areas") && obj.get("areas").isJsonArray()) {
-                for (JsonElement el : obj.getAsJsonArray("areas")) {
-                    if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
-                        String area = el.getAsString();
-                        if (!area.isBlank()) {
-                            areas.add(area);
-                        }
-                    }
-                }
-            }
+            List<String> areas = readStrings(obj, "areas");
 
             // Copying a button by hand easily leaves two with the same id, and edits go by id.
             Set<String> buttonIds = new HashSet<>();
@@ -392,7 +387,6 @@ public final class ButtonJson {
             JsonObject obj = new JsonObject();
             obj.addProperty("schemaVersion", src.schemaVersion());
             obj.addProperty("activePresetId", src.activePresetId());
-            obj.addProperty("autoSwitchPresets", src.autoSwitchPresets());
             JsonArray presetsArr = new JsonArray();
             for (Preset preset : src.presets()) {
                 presetsArr.add(ctx.serialize(preset, Preset.class));
@@ -410,14 +404,15 @@ public final class ButtonJson {
             JsonObject obj = json.getAsJsonObject();
             int schemaVersion = getInt(obj, "schemaVersion", ButtonModel.CURRENT_SCHEMA_VERSION);
             String activePresetId = getString(obj, "activePresetId", "");
-            boolean autoSwitch = getBoolean(obj, "autoSwitchPresets", false);
 
             Set<String> presetIds = new HashSet<>();
+            Set<String> takenIslands = new HashSet<>(); // Each belongs to the first preset that has it.
             List<Preset> presets = new ArrayList<>();
             if (obj.has("presets") && obj.get("presets").isJsonArray()) {
                 for (JsonElement el : obj.getAsJsonArray("presets")) {
                     if (el.isJsonObject()) {
-                        Preset preset = ctx.deserialize(el, Preset.class);
+                        Preset read = ctx.deserialize(el, Preset.class);
+                        Preset preset = read.withAreas(read.areas().stream().filter(takenIslands::add).toList());
                         presets.add(presetIds.add(preset.id())
                                 ? preset
                                 : preset.withId(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX)));
@@ -425,7 +420,7 @@ public final class ButtonJson {
                 }
             }
 
-            return new StoreData(schemaVersion, activePresetId, autoSwitch, presets);
+            return new StoreData(schemaVersion, activePresetId, presets);
         }
     }
 
@@ -459,6 +454,25 @@ public final class ButtonJson {
     }
 
     // ── Safe JSON helpers ──────────────────────────────────────────────────────
+
+    private static JsonArray writeStrings(List<String> values) {
+        JsonArray array = new JsonArray();
+        values.forEach(array::add);
+        return array;
+    }
+
+    /** Leaves out everything that is blank or not text. */
+    private static List<String> readStrings(JsonObject obj, String key) {
+        List<String> values = new ArrayList<>();
+        if (obj.get(key) instanceof JsonArray array) {
+            for (JsonElement el : array) {
+                if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString() && !el.getAsString().isBlank()) {
+                    values.add(el.getAsString());
+                }
+            }
+        }
+        return values;
+    }
 
     private static String getString(JsonObject obj, String key, String fallback) {
         JsonElement el = obj.get(key);

@@ -130,7 +130,7 @@ class ButtonStoreTest {
 
         Preset main = new Preset("main", "Main", List.of("Hub", "Private Island"), List.of(b1, b2));
         Preset dungeons = new Preset("dungeons", "Dungeons", List.of("Dungeon"), List.of(b3, b4));
-        StoreData original = new StoreData(ButtonModel.CURRENT_SCHEMA_VERSION, "dungeons", true, List.of(main, dungeons));
+        StoreData original = new StoreData(ButtonModel.CURRENT_SCHEMA_VERSION, "dungeons", List.of(main, dungeons));
 
         ButtonStore writer = new ButtonStore(file);
         writer.setData(original);
@@ -140,7 +140,7 @@ class ButtonStoreTest {
         reader.load();
 
         assertEquals(original, reader.getData());
-        assertEquals("dungeons", reader.getActivePreset().id());
+        assertEquals("dungeons", reader.getData().activePresetId());
     }
 
     @Test
@@ -344,9 +344,9 @@ class ButtonStoreTest {
     void switchPresetMatchesByIdOrCaseInsensitiveNameAndPersists() throws IOException {
         Path file = tempDir.resolve("presets.json");
         Preset starter = ButtonStore.createStarterPreset();
-        Preset dungeons = new Preset("dungeons", "Dungeon Runs", List.of("Dungeon"), List.of());
+        Preset dungeons = new Preset("dungeons", "Dungeon Runs", List.of(), List.of());
         StoreData initial = new StoreData(
-                ButtonModel.CURRENT_SCHEMA_VERSION, starter.id(), false, List.of(starter, dungeons));
+                ButtonModel.CURRENT_SCHEMA_VERSION, starter.id(), List.of(starter, dungeons));
 
         ButtonStore store = new ButtonStore(file);
         store.setData(initial);

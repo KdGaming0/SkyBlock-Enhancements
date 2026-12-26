@@ -10,6 +10,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
+import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
@@ -77,6 +78,7 @@ public final class InventoryButtons {
                 .resolve(ButtonStore.FILE_NAME);
         store = new ButtonStore(file);
         store.load();
+        HypixelLocationState.onIslandChange(store::setIsland);
         RecentMenus.init(file.resolveSibling(RecentMenus.FILE_NAME));
         ButtonIcons.init();
 
@@ -125,9 +127,9 @@ public final class InventoryButtons {
         }
     }
 
-    /** Replaces the whole layout with one from the editor. */
-    static void saveLayout(StoreData layout) {
-        store.setData(layout);
+    /** Replaces the whole layout with one from the editor, which was opened with {@code openedPresetId}. */
+    static void saveLayout(StoreData layout, String openedPresetId) {
+        store.saveEdited(layout, openedPresetId);
         ButtonIcons.clearCache();
         feedback = null;
     }
@@ -234,8 +236,8 @@ public final class InventoryButtons {
         if (!isEnabled()) {
             return List.of();
         }
-        Preset preset = store.getActivePreset();
-        if (preset.buttons().isEmpty()) {
+        Preset preset = store.visiblePreset();
+        if (preset == null || preset.buttons().isEmpty()) {
             return List.of();
         }
         int recipeBookWidth = detectRecipeBookWidth(screen, leftPos, imageWidth);

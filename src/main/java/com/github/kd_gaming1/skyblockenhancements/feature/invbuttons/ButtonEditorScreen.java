@@ -22,6 +22,7 @@ import eu.midnightdust.lib.config.MidnightConfigScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -60,6 +61,8 @@ public final class ButtonEditorScreen extends UiScreen {
     private final UiPopupMenu popup = new UiPopupMenu(THEME);
     private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("color"));
 
+    private boolean checklistOpen;
+
     private int canvasW;
     private int canvasBottom;
     private int sidebarX;
@@ -78,7 +81,7 @@ public final class ButtonEditorScreen extends UiScreen {
     public ButtonEditorScreen(Screen parent) {
         super(text("title"));
         this.parent = parent;
-        this.session = new ButtonEditorSession(InventoryButtons.getStore().getData());
+        this.session = new ButtonEditorSession(InventoryButtons.getStore().dataToEdit());
         this.canvas = new EditorCanvas(session);
         this.toolbar = new EditorToolbar(this, session, canvas);
         this.inspector = new ButtonInspector(this, session);
@@ -92,6 +95,7 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     protected void init() {
         popup.close();
+        checklistOpen = false;
         colorPicker.close();
         sidebarX = width - SIDEBAR_W;
         compact = sidebarX < EditorCanvas.PREVIEW_W + 2 * EditorCanvas.PREVIEW_MARGIN;
@@ -194,6 +198,18 @@ public final class ButtonEditorScreen extends UiScreen {
 
     void openPopup(AbstractWidget anchor, List<Item> items) {
         popup.open(font, anchor, items, width, height);
+    }
+
+    /** For choosing several things, see {@link UiPopupMenu#openChecklist}. The result shows once it closes. */
+    void openChecklist(AbstractWidget anchor, Supplier<List<Item>> items) {
+        popup.openChecklist(font, anchor, items, width, height);
+        checklistOpen = true;
+    }
+
+    private void refreshIfChecklistClosed() {
+        if (checklistOpen && !popup.isOpen()) {
+            refresh();
+        }
     }
 
     /** The change is one undo step, however long the picker is open. {@code preview} gets every color. */
@@ -304,6 +320,7 @@ public final class ButtonEditorScreen extends UiScreen {
         }
         if (popup.isOpen()) {
             popup.mouseClicked(event);
+            refreshIfChecklistClosed();
             return true;
         }
         if (canvas.isHoldingButton()) {
@@ -462,6 +479,7 @@ public final class ButtonEditorScreen extends UiScreen {
         }
         if (popup.isOpen()) {
             popup.keyPressed(event);
+            refreshIfChecklistClosed();
             return true;
         }
         if (canvas.isHoldingButton()) {
@@ -720,7 +738,7 @@ public final class ButtonEditorScreen extends UiScreen {
     }
 
     void saveAndClose() {
-        InventoryButtons.saveLayout(session.data());
+        InventoryButtons.saveLayout(session.data(), session.openedPresetId());
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
         minecraft.gui.setScreen(parent);
     }

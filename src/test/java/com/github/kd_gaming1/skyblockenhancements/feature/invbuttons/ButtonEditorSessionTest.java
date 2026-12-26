@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockTarget;
@@ -12,10 +13,12 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowOn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +67,76 @@ class ButtonEditorSessionTest {
 
         session.resetSelectedShowIn();
         assertEquals(inventory, session.selected().showIn());
+    }
+
+    @Test
+    void anIslandBelongsToOnePreset() {
+        ButtonEditorSession session = new ButtonEditorSession(ButtonStore.createDefaultStoreData());
+        String starter = session.activePreset().id();
+        session.toggleIsland("garden");
+        session.toggleIsland("hub");
+        assertEquals(List.of("garden", "hub"), session.activePreset().areas());
+
+        session.createPreset("Farming", List.of());
+        StoreData before = session.data();
+        session.toggleIsland("garden"); // Taken, so it has to be removed from the other preset first.
+        assertSame(before, session.data());
+
+        session.selectPreset(starter);
+        session.toggleIsland("garden");
+        assertNull(session.data().presetFor("garden"));
+        session.undo();
+        assertEquals(starter, session.data().presetFor("garden").id());
+
+        session.duplicateActivePreset("Copy");
+        assertEquals(List.of(), session.activePreset().areas());
+        session.selectPreset(starter);
+        session.deleteActivePreset();
+        assertNull(session.data().presetFor("garden"));
+    }
+
+    @Test
+    void buttonsKeepIslandsThatThePresetLoses() {
+        ButtonEditorSession session = newSession();
+        session.toggleIsland("garden");
+        session.toggleIsland("hub");
+        ShowOn onlyGarden = new ShowOn(IslandScope.ONLY_ON, List.of("garden"));
+        session.editSelected(button -> button.withIslands(onlyGarden));
+        assertTrue(session.isShownOnAnyIsland(session.selected()));
+
+        session.toggleIsland("garden");
+        assertEquals(onlyGarden, session.selected().islands());
+        assertFalse(session.isShownOnAnyIsland(session.selected()));
+        session.toggleIsland("garden");
+        assertTrue(session.isShownOnAnyIsland(session.selected()));
+
+        session.toggleIsland("garden");
+        session.toggleIsland("hub"); // Without any islands, the preset is shown on all that are free.
+        assertTrue(session.isShownOnAnyIsland(session.selected()));
+    }
+
+    @Test
+    void notOnEveryIslandOfThePresetHidesAButton() {
+        ButtonEditorSession session = newSession();
+        session.editSelected(button -> button.withIslands(new ShowOn(IslandScope.NOT_ON, List.of("garden", "hub"))));
+        assertTrue(session.isShownOnAnyIsland(session.selected()));
+        session.toggleIsland("garden");
+        assertFalse(session.isShownOnAnyIsland(session.selected()));
+        session.toggleIsland("rift");
+        assertTrue(session.isShownOnAnyIsland(session.selected()));
+    }
+
+    @Test
+    void aPresetWithoutIslandsIsNotShownOnThoseOfOthers() {
+        ButtonEditorSession session = newSession();
+        String starter = session.activePreset().id();
+        session.createPreset("Farming", List.of());
+        session.toggleIsland("garden");
+        StoreData data = session.data();
+        assertFalse(data.isShownOn(data.findById(starter), "garden"));
+        assertTrue(data.isShownOn(data.findById(starter), "hub"));
+        assertTrue(data.isShownOn(session.activePreset(), "garden"));
+        assertFalse(data.isShownOn(session.activePreset(), "hub"));
     }
 
     @Test
@@ -468,7 +541,7 @@ class ButtonEditorSessionTest {
     private static ButtonEditorSession stripSession() {
         Preset preset = new Preset("p", "P", List.of(), List.of(
                 docked("a", 0), docked("b", 4), docked("c", 4)));
-        return new ButtonEditorSession(new StoreData(1, "p", false, List.of(preset)));
+        return new ButtonEditorSession(new StoreData(1, "p", List.of(preset)));
     }
 
     private static ShortcutButton docked(String id, int order) {
