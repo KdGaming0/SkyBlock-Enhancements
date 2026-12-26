@@ -1,0 +1,192 @@
+package com.github.kd_gaming1.skyblockenhancements.ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractContainerWidget;
+import net.minecraft.client.gui.components.AbstractScrollArea;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Clipped area that scrolls its widgets and text vertically. Add everything at the position it has
+ * when scrolled to the top. Override {@link #renderContent} for anything else.
+ */
+public class UiScrollArea extends AbstractContainerWidget {
+
+    public static final int SCROLLBAR_W = 4;
+
+    private static final int SCROLL_RATE = 18;
+
+    private record Text(FormattedCharSequence text, int x, int y, int color) {}
+
+    private record Box(Identifier sprite, int x, int y, int w, int h) {}
+
+    private record Line(int x, int y, int w) {}
+
+    private record Child(AbstractWidget widget, int baseY) {}
+
+    private final UiTheme theme;
+    private final List<Child> placed = new ArrayList<>();
+    private final List<AbstractWidget> widgets = new ArrayList<>();
+    private final List<Text> texts = new ArrayList<>();
+    private final List<Box> boxes = new ArrayList<>();
+    private final List<Line> lines = new ArrayList<>();
+    private int contentHeight;
+
+    public UiScrollArea(UiTheme theme, int x, int y, int w, int h, Component name) {
+        super(x, y, w, h, name, AbstractScrollArea.defaultSettings(SCROLL_RATE));
+        this.theme = theme;
+    }
+
+    public <T extends AbstractWidget> T add(T widget) {
+        placed.add(new Child(widget, widget.getY()));
+        widgets.add(widget);
+        contentHeight = Math.max(contentHeight, widget.getY() + widget.getHeight() - getY());
+        return widget;
+    }
+
+    public void addText(FormattedCharSequence text, int x, int y, int color) {
+        texts.add(new Text(text, x, y, color));
+    }
+
+    /** Adds a surface behind everything else. */
+    public void addBox(Identifier sprite, int x, int y, int w, int h) {
+        boxes.add(new Box(sprite, x, y, w, h));
+    }
+
+    public void addLine(int x, int y, int w) {
+        lines.add(new Line(x, y, w));
+    }
+
+    /** Set this after adding everything, for content below the last widget. */
+    public void setContentHeight(int height) {
+        contentHeight = height;
+    }
+
+    /** Draws behind the widgets. {@code scroll} is how far the content has moved up. */
+    protected void renderContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int scroll) {}
+
+    //? if >=26.4 {
+    @Override
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        beginContent(graphics, graphics.mouseX(), graphics.mouseY());
+        for (AbstractWidget widget : widgets) {
+            widget.extractRenderState(graphics);
+        }
+        endContent(graphics, graphics.mouseX(), graphics.mouseY());
+    }
+    //?} else {
+    /*@Override
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        beginContent(graphics, mouseX, mouseY);
+        for (AbstractWidget widget : widgets) {
+            widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        }
+        endContent(graphics, mouseX, mouseY);
+    }
+    *///?}
+
+    private void beginContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        graphics.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
+        int scroll = (int) scrollAmount();
+        for (Box box : boxes) {
+            UiDraw.sprite(graphics, box.sprite(), box.x(), box.y() - scroll, box.w(), box.h());
+        }
+        for (Line line : lines) {
+            int y = line.y() - scroll;
+            graphics.fill(line.x(), y, line.x() + line.w(), y + 1, theme.colors().line());
+        }
+        renderContent(graphics, mouseX, mouseY, scroll);
+        Font font = Minecraft.getInstance().font;
+        for (Text text : texts) {
+            graphics.text(font, text.text(), text.x(), text.y() - scroll, text.color(), theme.colors().textShadow());
+        }
+    }
+
+    private void endContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        graphics.disableScissor();
+        if (!scrollable()) {
+            return;
+        }
+        int x = scrollBarX();
+        int thumbY = scrollBarY();
+        boolean hovered = isOverScrollbar(mouseX, mouseY);
+        graphics.fill(x, getY(), x + SCROLLBAR_W, getY() + getHeight(), 0xFF000000);
+        graphics.fill(
+                x, thumbY, x + SCROLLBAR_W, thumbY + scrollerHeight(), hovered ? UiTheme.ON_DARK.textStrong() : UiTheme.ON_DARK.text());
+    }
+
+    @Override
+    public int scrollbarWidth() {
+        return SCROLLBAR_W;
+    }
+
+    @Override
+    protected int contentHeight() {
+        return contentHeight;
+    }
+
+    @Override
+    public void setScrollAmount(double amount) {
+        super.setScrollAmount(amount);
+        int scroll = (int) scrollAmount();
+        for (Child child : placed) {
+            child.widget().setY(child.baseY() - scroll);
+        }
+    }
+
+    @Override
+    public List<? extends GuiEventListener> children() {
+        return widgets;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        GuiEventListener focusedBefore = getFocused();
+        if (isOverScrollbar(event.x(), event.y()) && scrollable()) {
+            jumpToMouse(event.y());
+        }
+        boolean handled = super.mouseClicked(event, doubleClick);
+        // Clicking anything else ends typing.
+        if (focusedBefore != null && getFocused() == focusedBefore && !focusedBefore.isMouseOver(event.x(), event.y())) {
+            setFocused(null);
+        }
+        return handled;
+    }
+
+    /** Centers the thumb on the mouse, unless it is already on the thumb. */
+    private void jumpToMouse(double mouseY) {
+        int thumbY = scrollBarY();
+        int thumbH = scrollerHeight();
+        if (mouseY < thumbY || mouseY >= thumbY + thumbH) {
+            double progress = (mouseY - getY() - thumbH / 2.0) / (getHeight() - thumbH);
+            setScrollAmount(progress * maxScrollAmount());
+        }
+    }
+
+    /** Scrolls a widget reached with Tab into view. */
+    @Override
+    public void setFocused(GuiEventListener listener) {
+        super.setFocused(listener);
+        if (listener instanceof AbstractWidget widget) {
+            int above = getY() - widget.getY();
+            int below = widget.getY() + widget.getHeight() - getY() - getHeight();
+            if (above > 0) {
+                setScrollAmount(scrollAmount() - above);
+            } else if (below > 0) {
+                setScrollAmount(scrollAmount() + below);
+            }
+        }
+    }
+
+    @Override
+    protected void updateWidgetNarration(NarrationElementOutput output) {}
+}

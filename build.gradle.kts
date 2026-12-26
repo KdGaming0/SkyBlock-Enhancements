@@ -131,6 +131,7 @@ tasks {
         }
 
         inputs.property("java", "JAVA_${requiredJava.majorVersion}")
+        exclude("**/*~") // Image editor backups
         filesMatching(listOf("fabric.mod.json", "*.mixins.json")) { expand(props) }
 
         doLast {
