@@ -1,7 +1,5 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
-import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
-import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
@@ -12,15 +10,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
-import eu.midnightdust.lib.config.MidnightConfig;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -33,42 +25,9 @@ import net.minecraft.util.StringUtil;
 /** Runs the action bound to a clicked button. Each click performs exactly one action. */
 public final class ButtonActions {
 
-    private record Toggle(BooleanSupplier getter, Consumer<Boolean> setter) {}
-
-    /** Client-only settings a button may toggle, keyed by config field name. */
-    private static final Map<String, Toggle> SAFE_TOGGLES = createSafeToggles();
-    static final List<String> SAFE_TOGGLE_SETTINGS = List.copyOf(SAFE_TOGGLES.keySet());
+    private static final Pattern HOST_WITH_PORT = Pattern.compile("[^/?#:@]+:\\d{1,5}([/?#].*)?");
 
     private ButtonActions() {}
-
-    private static Map<String, Toggle> createSafeToggles() {
-        Map<String, Toggle> toggles = new LinkedHashMap<>();
-        toggles.put("enableFullbright", new Toggle(
-                () -> SkyblockEnhancementsConfig.enableFullbright,
-                value -> SkyblockEnhancementsConfig.enableFullbright = value));
-        toggles.put("hideItemFrames", new Toggle(
-                () -> SkyblockEnhancementsConfig.hideItemFrames,
-                value -> SkyblockEnhancementsConfig.hideItemFrames = value));
-        toggles.put("enablePotionOverlay", new Toggle(
-                () -> SkyblockEnhancementsConfig.enablePotionOverlay,
-                value -> SkyblockEnhancementsConfig.enablePotionOverlay = value));
-        toggles.put("showMissingEnchantments", new Toggle(
-                () -> SkyblockEnhancementsConfig.showMissingEnchantments,
-                value -> SkyblockEnhancementsConfig.showMissingEnchantments = value));
-        toggles.put("showNotMaxedEnchantments", new Toggle(
-                () -> SkyblockEnhancementsConfig.showNotMaxedEnchantments,
-                value -> SkyblockEnhancementsConfig.showNotMaxedEnchantments = value));
-        toggles.put("enableTooltipScroll", new Toggle(
-                () -> SkyblockEnhancementsConfig.enableTooltipScroll,
-                value -> SkyblockEnhancementsConfig.enableTooltipScroll = value));
-        toggles.put("showLockedSlotTint", new Toggle(
-                () -> SkyblockEnhancementsConfig.showLockedSlotTint,
-                value -> SkyblockEnhancementsConfig.showLockedSlotTint = value));
-        toggles.put("disableResourcePackCompatibilityWarning", new Toggle(
-                () -> SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning,
-                value -> SkyblockEnhancementsConfig.disableResourcePackCompatibilityWarning = value));
-        return toggles;
-    }
 
     static void execute(Screen screen, ShortcutButton button, ButtonAction action) {
         String playerName = Minecraft.getInstance().getUser().getName();
@@ -105,8 +64,14 @@ public final class ButtonActions {
                     showProblem(button.id(), "choose_preset");
                 }
             }
-            case OpenScreen(var target) -> openSbeScreen(target);
-            case ToggleSetting(var setting) -> toggleSafeSetting(button.id(), setting);
+            case OpenScreen(var target) -> {
+                if (ButtonScreens.open(target)) {
+                    HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
+                } else {
+                    showProblem(button.id(), "screen_unavailable");
+                }
+            }
+            case ToggleSetting(var setting) -> toggleSetting(button.id(), setting);
             case UnknownAction _ -> {}
         }
     }
@@ -137,7 +102,7 @@ public final class ButtonActions {
 
     /**
      * Parses {@code raw} as an {@code http} or {@code https} URI, returning {@code null} otherwise. A link
-     * without a scheme, such as {@code wiki.hypixel.net}, gets {@code https}.
+     * without a scheme, such as {@code wiki.hypixel.net} or {@code localhost:8100}, gets {@code https}.
      */
     public static URI parseSafeHttpUri(String raw) {
         if (raw == null) {
@@ -148,7 +113,9 @@ public final class ButtonActions {
             return null;
         }
         try {
-            URI uri = new URI(trimmed);
+            // Java would read the host in front of a port as the scheme.
+            boolean hasPort = HOST_WITH_PORT.matcher(trimmed).matches();
+            URI uri = new URI(hasPort ? "https://" + trimmed : trimmed);
             if (uri.getScheme() == null) {
                 uri = new URI("https://" + trimmed);
             }
@@ -164,50 +131,21 @@ public final class ButtonActions {
         }
     }
 
-    static boolean isEditorTarget(String target) {
-        String normalized = target != null ? target.trim().toLowerCase(Locale.ROOT) : "";
-        return normalized.equals("editor") || normalized.equals("buttons");
-    }
-
-    static Component screenTargetLabel(String target) {
-        return Component.translatable(isEditorTarget(target)
-                ? "skyblock_enhancements.invbuttons.screen.editor"
-                : "skyblock_enhancements.invbuttons.screen.config");
-    }
-
-    static Component settingLabel(String setting) {
-        String key = setting != null ? setting.trim() : "";
-        return SAFE_TOGGLES.containsKey(key)
-                ? Component.translatable("skyblock_enhancements.midnightconfig." + key)
-                : Component.literal(key);
-    }
-
-    private static void openSbeScreen(String target) {
-        Minecraft client = Minecraft.getInstance();
-        HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
-        InventoryButtons.closeOpenContainer();
-        if (isEditorTarget(target)) {
-            InventoryButtons.openEditor(null);
-        } else {
-            client.gui.setScreen(MidnightConfig.getScreen(null, SkyblockEnhancements.MOD_ID));
-        }
-    }
-
-    private static void toggleSafeSetting(String buttonId, String setting) {
-        Toggle toggle = SAFE_TOGGLES.get(setting.trim());
-        if (toggle == null) {
+    private static void toggleSetting(String buttonId, String id) {
+        ButtonSettings.Setting setting = ButtonSettings.find(id);
+        if (setting == null) {
+            showProblem(buttonId, "setting_unavailable");
             return;
         }
-        boolean enabled = !toggle.getter().getAsBoolean();
-        toggle.setter().accept(enabled);
-        SkyblockEnhancementsConfig.write(SkyblockEnhancements.MOD_ID);
+        setting.set(!setting.isOn());
+        boolean enabled = setting.isOn();
         HudFeedback.playClick(enabled);
         String key = enabled
                 ? "skyblock_enhancements.invbuttons.tooltip.toggled_on"
                 : "skyblock_enhancements.invbuttons.tooltip.toggled_off";
         InventoryButtons.showButtonFeedback(
                 buttonId,
-                Component.translatable(key, settingLabel(setting))
+                Component.translatable(key, setting.name())
                         .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 

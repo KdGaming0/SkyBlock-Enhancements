@@ -60,6 +60,11 @@ class InventoryButtonsTest {
     void linksWithoutASchemeUseHttps() {
         assertEquals("https://wiki.hypixel.net/Main_Page",
                 ButtonActions.parseSafeHttpUri("wiki.hypixel.net/Main_Page").toString());
+        assertEquals("https://example.com:8080/map",
+                ButtonActions.parseSafeHttpUri("example.com:8080/map").toString());
+        assertEquals("https://localhost:8100", ButtonActions.parseSafeHttpUri("localhost:8100").toString());
+        assertEquals("https://127.0.0.1:8100?a=1", ButtonActions.parseSafeHttpUri("127.0.0.1:8100?a=1").toString());
+        assertEquals("http://localhost:8100", ButtonActions.parseSafeHttpUri("http://localhost:8100").toString());
         assertTrue(ButtonActions.isUsableLink("sky.shiiyu.moe/stats/{player}"));
         assertFalse(ButtonActions.isUsableLink("mailto:someone@example.com"));
         assertFalse(ButtonActions.isUsableLink("/Main_Page"));

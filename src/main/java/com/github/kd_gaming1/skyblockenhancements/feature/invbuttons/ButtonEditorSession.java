@@ -9,8 +9,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import java.util.ArrayDeque;
@@ -142,8 +142,8 @@ final class ButtonEditorSession {
                 active.defaultSize(),
                 new VanillaIcon("minecraft:compass"),
                 active.defaultStyle(),
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                active.defaultShowIn().scope(),
+                active.defaultShowIn().menus(),
                 Map.of(ClickTrigger.LEFT, new RunCommand("/warp hub")),
                 active.defaultColor());
         appendAndSelect(button);
@@ -214,16 +214,46 @@ final class ButtonEditorSession {
     /** Whether the selected button has its own style, size or color. */
     boolean isSelectedCustom() {
         ShortcutButton selected = selected();
-        return selected != null && activePreset().isCustom(selected);
+        return selected != null && activePreset().isCustomLook(selected);
+    }
+
+    boolean hasSelectedCustomShowIn() {
+        ShortcutButton selected = selected();
+        return selected != null && activePreset().isCustomShowIn(selected);
+    }
+
+    void resetSelectedShowIn() {
+        ShowIn standard = activePreset().defaultShowIn();
+        editSelected(button -> button.withShowIn(standard));
+    }
+
+    /** Limits the whole preset, without changing the menus of its buttons. */
+    void setPresetShowIn(ShowIn showIn) {
+        push(data().mapActivePreset(preset -> preset.withShowIn(showIn)));
+    }
+
+    /** Whether the preset leaves out every kind of menu the selected button is meant for. */
+    boolean isSelectedHiddenByPreset() {
+        ShortcutButton selected = selected();
+        return selected != null
+                && !activePreset().shows(selected, true, null)
+                && !activePreset().shows(selected, false, null);
+    }
+
+    /** Buttons with menus of their own keep them. */
+    void setDefaultShowIn(ShowIn showIn) {
+        push(data().mapActivePreset(preset -> preset.withDefaultShowIn(showIn)));
     }
 
     void resetSelectedLook() {
         editSelected(withDefaultLook(activePreset()));
     }
 
-    void resetAllLooks() {
-        push(data().mapActivePreset(preset -> preset.withButtons(
-                preset.buttons().stream().map(withDefaultLook(preset)).toList())));
+    /** Gives every button the default look and menus. */
+    void resetAllCustom() {
+        push(data().mapActivePreset(preset -> preset.withButtons(preset.buttons().stream()
+                .map(button -> withDefaultLook(preset).apply(button).withShowIn(preset.defaultShowIn()))
+                .toList())));
     }
 
     private static UnaryOperator<ShortcutButton> withDefaultLook(Preset preset) {
@@ -462,7 +492,9 @@ final class ButtonEditorSession {
                     active.buttons(),
                     active.defaultStyle(),
                     active.defaultSize(),
-                    active.defaultColor()));
+                    active.defaultColor(),
+                    active.defaultShowIn(),
+                    active.showIn()));
         }
     }
 

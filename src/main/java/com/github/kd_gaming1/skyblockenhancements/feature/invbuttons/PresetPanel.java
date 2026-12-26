@@ -10,7 +10,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.Arrays;
@@ -62,7 +61,7 @@ final class PresetPanel {
         SidebarBuilder builder = new SidebarBuilder(screen, area);
         addPreset(builder, active);
         addButtonList(builder, active);
-        addDefaultLook(builder, active);
+        addDefaults(builder, active);
         builder.finish();
     }
 
@@ -81,6 +80,8 @@ final class PresetPanel {
                     nameField.setInvalid(value.isBlank());
                 });
         builder.nextRow();
+        ShowInControls.add(
+                builder, screen, text("scope"), "preset_scope", active.showIn(), session::setPresetShowIn, null);
         addPresetActions(builder);
         builder.endCard();
     }
@@ -140,28 +141,29 @@ final class PresetPanel {
                     ButtonIcons.getItemStack(button.icon()),
                     name,
                     info(button),
-                    () -> screen.edit(() -> session.select(button.id()))));
+                    () -> screen.selectFromList(button.id())));
             rows.put(row, button.id());
             builder.y += UiTheme.SLOT_SIZE + 1;
         }
         builder.y += UiTheme.GAP - 1;
     }
 
-    /** The edge of a docked button, and whether it is hidden in chests. */
+    /** The edge of a docked button, and whether it is hidden in some menus. */
     private static Component info(ShortcutButton button) {
-        boolean inventoryOnly = button.scope() == ScreenScope.PLAYER_INVENTORY_ONLY;
+        boolean everywhere = button.scope() == ScreenScope.ALL_CONTAINERS;
+        String key = "scope_info." + (button.scope().usesMenus() ? "some_menus" : "inventory");
         if (!(button.placement() instanceof Docked docked)) {
-            return inventoryOnly ? ButtonInspector.enumLabel("scope", button.scope()) : Component.empty();
+            return everywhere ? Component.empty() : text(key);
         }
         Component edge = ButtonInspector.enumLabel("edge", docked.edge());
-        return inventoryOnly ? text("inventory_only_info", edge) : edge;
+        return everywhere ? edge : text(key + "_edge", edge);
     }
 
-    /** The style and size of new buttons, and of all others without their own. */
-    private void addDefaultLook(SidebarBuilder builder, Preset active) {
+    /** The look and menus of new buttons, and of all others without their own. */
+    private void addDefaults(SidebarBuilder builder, Preset active) {
         long custom = active.buttons().stream().filter(active::isCustom).count();
         builder.beginCard(
-                text("section.default_look"), custom > 0 ? text("custom_count", custom) : Component.empty());
+                text("section.defaults"), custom > 0 ? text("custom_count", custom) : Component.empty());
         builder.label(text("style"), StyleSwatchPicker.HEIGHT);
         builder.add(new StyleSwatchPicker(
                 ButtonEditorScreen.THEME,
@@ -180,7 +182,7 @@ final class PresetPanel {
         }
 
         builder.label(text("size"));
-        UiStepper size = builder.stepper(
+        builder.stepper(
                 text("size"),
                 builder.controlX(),
                 active.defaultSize(),
@@ -189,12 +191,14 @@ final class PresetPanel {
                 2,
                 "default_size",
                 value -> screen.edit(() -> session.setDefaultSize(value)));
-        if (custom > 0) {
-            Component reset = text("reset_custom");
-            builder.button(Variant.NEUTRAL, reset, size.getX() + size.getWidth() + 4, builder.widthFor(reset),
-                    "reset_custom", () -> screen.edit(session::resetAllLooks));
-        }
         builder.nextRow();
+        ShowInControls.add(
+                builder, screen, text("scope"), "default_scope", active.defaultShowIn(), session::setDefaultShowIn, null);
+        if (custom > 0) {
+            builder.button(Variant.NEUTRAL, text("reset_custom"), builder.controlX(), builder.controlW(),
+                    "reset_custom", () -> screen.edit(session::resetAllCustom));
+            builder.nextRow();
+        }
         builder.endCard();
     }
 

@@ -351,7 +351,10 @@ public final class IconPickerScreen extends Screen {
             return true;
         }
         if (event.isConfirmation() && getFocused() == searchField && selectedItemId != null) {
-            confirm();
+            // On 26.4 a field reached with the arrow keys needs Enter to start typing.
+            if (!super.keyPressed(event)) {
+                confirm();
+            }
             return true;
         }
         return super.keyPressed(event);

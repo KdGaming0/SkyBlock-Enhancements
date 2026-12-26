@@ -150,9 +150,9 @@ final class EditorToolbar {
 
     private void addPreviewOptions(int startX, boolean sidePanels) {
         int x = startX;
-        addToggle("preview.inventory", Items.ARMOR_STAND, x, true, !canvas.isChest(), () -> canvas.setChest(false));
+        addToggle("preview.inventory", Items.ARMOR_STAND, x, canvas.canPreview(true), !canvas.isChest(), () -> canvas.setChest(false));
         x += SIZE + GAP;
-        addToggle("preview.chest", Items.CHEST, x, true, canvas.isChest(), () -> canvas.setChest(true));
+        addToggle("preview.chest", Items.CHEST, x, canvas.canPreview(false), canvas.isChest(), () -> canvas.setChest(true));
         x += SIZE + GROUP_GAP;
 
         if (sidePanels) {

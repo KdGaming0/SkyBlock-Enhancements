@@ -1,0 +1,153 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiOptionRow;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+
+/** Picks menus by title: recently opened ones, any part of a title, or a regular expression. */
+final class MenuPickerScreen extends PickerScreen {
+
+    private static final int REGEX_W = 22;
+
+    private final Consumer<List<MenuTitle>> onPick;
+    private final Set<MenuTitle> chosen;
+    /** Listed first. Unticking one leaves it there, so it does not jump away from under the mouse. */
+    private final List<MenuTitle> listedFirst;
+    private boolean regex;
+
+    MenuPickerScreen(Screen parent, List<MenuTitle> current, Consumer<List<MenuTitle>> onPick) {
+        super(parent, text("menus.title"), text("menus.search"), CommonComponents.GUI_DONE);
+        this.chosen = new LinkedHashSet<>(current);
+        this.listedFirst = new ArrayList<>(chosen);
+        this.onPick = onPick;
+    }
+
+    static Component label(MenuTitle menu) {
+        return menu.regex() ? text("menus.regex_entry", menu.text()) : Component.literal(menu.text());
+    }
+
+    @Override
+    int searchControlsWidth() {
+        return REGEX_W;
+    }
+
+    @Override
+    void addSearchControls(int x, int y) {
+        UiButton[] button = new UiButton[1];
+        button[0] = addRenderableWidget(new UiButton(
+                THEME, Variant.NEUTRAL, x, y, REGEX_W, UiTheme.CONTROL_H, Component.literal(".*"), () -> {
+                    regex = !regex;
+                    button[0].setSelected(regex);
+                    rebuildList(false);
+                }));
+        button[0].setSelected(regex);
+        button[0].setTooltip(Tooltip.create(text("menus.regex_tip")));
+    }
+
+    private MenuTitle typed() {
+        return new MenuTitle(query, regex);
+    }
+
+    @Override
+    void addRows() {
+        MenuTitle typed = typed();
+        boolean searching = !typed.text().isEmpty();
+        searchField.setInvalid(searching && !typed.isValid());
+
+        List<MenuTitle> first = listedFirst.stream()
+                .filter(menu -> !searching || typed.matches(menu.text()))
+                .toList();
+        List<MenuTitle> recent = new ArrayList<>();
+        MenuTitle inventory = MenuTitle.containing(ShowIn.INVENTORY_TITLE);
+        if (!searching || typed.matches(inventory.text())) {
+            recent.add(inventory);
+        }
+        for (String title : RecentMenus.recent()) {
+            // The full title is what a regular expression sees in-game.
+            if (!searching || typed.matches(title)) {
+                recent.add(MenuTitle.containing(MenuTitle.withoutPage(title)));
+            }
+        }
+        recent.removeAll(listedFirst);
+
+        if (typed.isValid() && !listedFirst.contains(typed) && !recent.contains(typed)) {
+            addRow(newRow(UiOptionRow.HEIGHT, text(regex ? "menus.add_regex" : "menus.add_text", typed.text()),
+                    Component.empty(), false, _ -> addTyped()).asAdd());
+            addGap();
+        }
+        addMenus(text("menus.chosen"), first);
+        addMenus(text("menus.recent"), recent);
+        if (searching && !typed.isValid()) {
+            addHint(text("menus.invalid_regex"));
+        } else if (!searching && RecentMenus.recent().isEmpty()) {
+            addHint(text("menus.none_opened"));
+        }
+    }
+
+    private void addMenus(Component group, List<MenuTitle> menus) {
+        if (menus.isEmpty()) {
+            return;
+        }
+        addGroup(group);
+        for (MenuTitle menu : menus) {
+            UiOptionRow[] row = new UiOptionRow[1];
+            row[0] = newRow(UiOptionRow.HEIGHT, label(menu), Component.empty(), false, _ -> {
+                boolean added = chosen.add(menu);
+                if (!added) {
+                    chosen.remove(menu);
+                }
+                row[0].setSelected(added);
+                updateConfirm();
+            }).withCheckBox();
+            row[0].setSelected(chosen.contains(menu));
+            addRow(row[0]);
+        }
+        addGap();
+    }
+
+    private void addTyped() {
+        MenuTitle typed = typed();
+        chosen.add(typed);
+        if (!listedFirst.contains(typed)) {
+            listedFirst.add(typed);
+        }
+        searchField.setValue(""); // Also rebuilds the list.
+    }
+
+    /** Adds what was typed, or finishes if there is nothing to add. */
+    @Override
+    void onEnter() {
+        if (typed().text().isEmpty()) {
+            super.onEnter();
+        } else if (typed().isValid()) {
+            addTyped();
+        }
+    }
+
+    @Override
+    Component info() {
+        return text("menus.count", chosen.size());
+    }
+
+    @Override
+    boolean canConfirm() {
+        return !chosen.isEmpty();
+    }
+
+    @Override
+    void confirm() {
+        onPick.accept(List.copyOf(chosen));
+    }
+}

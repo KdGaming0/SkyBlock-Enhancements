@@ -40,7 +40,7 @@ class AtomicFilesTest {
         Path broken = tempDir.resolve("broken.json");
         Files.writeString(broken, "{not valid json");
 
-        AtomicFiles.quarantine(broken);
+        assertTrue(AtomicFiles.quarantine(broken));
 
         assertFalse(Files.exists(broken));
         Path quarantined = tempDir.resolve("broken.json.corrupt");

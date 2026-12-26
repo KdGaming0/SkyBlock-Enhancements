@@ -5,11 +5,14 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /** Immutable data model for Inventory Buttons. See {@link ButtonJson} for the saved format. */
 public final class ButtonModel {
@@ -50,7 +53,13 @@ public final class ButtonModel {
 
     public enum ScreenScope {
         ALL_CONTAINERS,
-        PLAYER_INVENTORY_ONLY
+        PLAYER_INVENTORY_ONLY,
+        ONLY_IN,
+        NOT_IN;
+
+        public boolean usesMenus() {
+            return this == ONLY_IN || this == NOT_IN;
+        }
     }
 
     public enum ClickTrigger {
@@ -59,6 +68,87 @@ public final class ButtonModel {
         SHIFT_LEFT,
         SHIFT_RIGHT,
         MIDDLE
+    }
+
+    // ── Menus ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Matches menus with {@code text} anywhere in their title, with or without its page number and ignoring
+     * case, or as a regular expression.
+     */
+    public record MenuTitle(String text, boolean regex) {
+
+        private static final Pattern PAGE = Pattern.compile("\\s*\\(\\d+/\\d+\\)\\s*");
+
+        public MenuTitle {
+            text = text != null ? text.trim() : "";
+        }
+
+        public static MenuTitle containing(String text) {
+            return new MenuTitle(text, false);
+        }
+
+        /** A title without its page number, so that it matches every page. */
+        public static String withoutPage(String title) {
+            return PAGE.matcher(title).replaceAll(" ").trim();
+        }
+
+        /** False for a regular expression with a mistake in it, which matches nothing. */
+        public boolean isValid() {
+            return !text.isEmpty() && (!regex || compile() != null);
+        }
+
+        public boolean matches(String title) {
+            if (text.isEmpty()) {
+                return false;
+            }
+            if (!regex) {
+                return containsText(title) || containsText(withoutPage(title));
+            }
+            Pattern pattern = compile();
+            return pattern != null && pattern.matcher(title).find();
+        }
+
+        private boolean containsText(String title) {
+            return title.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT));
+        }
+
+        private Pattern compile() {
+            try {
+                return Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            } catch (PatternSyntaxException e) {
+                return null;
+            }
+        }
+    }
+
+    /** Which menus a button is shown in. {@code menus} is only used by some scopes, and empty for the others. */
+    public record ShowIn(ScreenScope scope, List<MenuTitle> menus) {
+
+        public static final ShowIn EVERYWHERE = new ShowIn(ScreenScope.ALL_CONTAINERS, List.of());
+
+        /** What the player's own inventory is called in {@link #menus}, whatever the language. */
+        public static final String INVENTORY_TITLE = "Inventory";
+
+        public ShowIn {
+            scope = scope != null ? scope : ScreenScope.ALL_CONTAINERS;
+            menus = menus != null && scope.usesMenus() ? List.copyOf(menus) : List.of();
+        }
+
+        /** {@code title} is null for a menu that stands for any other one, as in the editor's chest preview. */
+        public boolean includes(boolean playerInventory, String title) {
+            String name = playerInventory ? INVENTORY_TITLE : title;
+            return switch (scope) {
+                case ALL_CONTAINERS -> true;
+                case PLAYER_INVENTORY_ONLY -> playerInventory;
+                case ONLY_IN -> name == null || menus.stream().anyMatch(menu -> menu.matches(name));
+                case NOT_IN -> name == null || menus.stream().noneMatch(menu -> menu.matches(name));
+            };
+        }
+
+        public ShowIn without(MenuTitle menu) {
+            return new ShowIn(scope, menus.stream().filter(other -> !other.equals(menu)).toList());
+        }
     }
 
     // ── Placement ──────────────────────────────────────────────────────────────
@@ -222,7 +312,7 @@ public final class ButtonModel {
             IconSpec icon,
             ButtonStyle style,
             ScreenScope scope,
-            String titleFilter,
+            List<MenuTitle> menus,
             Map<ClickTrigger, ButtonAction> actions,
             int color) {
 
@@ -234,7 +324,9 @@ public final class ButtonModel {
             icon = icon != null ? icon : new VanillaIcon("minecraft:stone");
             style = style != null ? style : ButtonStyle.VANILLA;
             color &= 0xFFFFFF;
-            scope = scope != null ? scope : ScreenScope.ALL_CONTAINERS;
+            ShowIn showIn = new ShowIn(scope, menus);
+            scope = showIn.scope();
+            menus = showIn.menus();
             if (actions == null || actions.isEmpty()) {
                 actions = Map.of();
             } else {
@@ -256,9 +348,9 @@ public final class ButtonModel {
                 IconSpec icon,
                 ButtonStyle style,
                 ScreenScope scope,
-                String titleFilter,
+                List<MenuTitle> menus,
                 Map<ClickTrigger, ButtonAction> actions) {
-            this(id, label, placement, size, icon, style, scope, titleFilter, actions, DEFAULT_BUTTON_COLOR);
+            this(id, label, placement, size, icon, style, scope, menus, actions, DEFAULT_BUTTON_COLOR);
         }
 
         public static int clampSize(int size) {
@@ -282,36 +374,45 @@ public final class ButtonModel {
         }
 
         public ShortcutButton withId(String id) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withLabel(String label) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withPlacement(Placement placement) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withSize(int size) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withIcon(IconSpec icon) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withStyle(ButtonStyle style) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         /** The background color for {@link ButtonStyle#COLOR}, as {@code 0xRRGGBB}. */
         public ShortcutButton withColor(int color) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
         }
 
         public ShortcutButton withScope(ScreenScope scope) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+        }
+
+        public ShowIn showIn() {
+            return new ShowIn(scope, menus);
+        }
+
+        public ShortcutButton withShowIn(ShowIn showIn) {
+            return new ShortcutButton(
+                    id, label, placement, size, icon, style, showIn.scope(), showIn.menus(), actions, color);
         }
 
         /** Binds {@code action} to {@code trigger}, or clears the binding when {@code action} is null. */
@@ -323,11 +424,14 @@ public final class ButtonModel {
             } else {
                 updated.put(trigger, action);
             }
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, updated, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, updated, color);
         }
     }
 
-    /** New buttons use the default style and size, and so do all others that have no look of their own. */
+    /**
+     * New buttons use the defaults, and so do all others that have no look or menus of their own.
+     * {@code showIn} limits the whole preset: no button is shown outside of it, whatever its own menus are.
+     */
     public record Preset(
             String id,
             String name,
@@ -335,7 +439,9 @@ public final class ButtonModel {
             List<ShortcutButton> buttons,
             ButtonStyle defaultStyle,
             int defaultSize,
-            int defaultColor) {
+            int defaultColor,
+            ShowIn defaultShowIn,
+            ShowIn showIn) {
 
         public Preset {
             id = (id == null || id.isBlank()) ? "default" : id;
@@ -345,9 +451,11 @@ public final class ButtonModel {
             defaultStyle = defaultStyle != null ? defaultStyle : ButtonStyle.VANILLA;
             defaultSize = ShortcutButton.clampSize(defaultSize);
             defaultColor &= 0xFFFFFF;
+            defaultShowIn = defaultShowIn != null ? defaultShowIn : ShowIn.EVERYWHERE;
+            showIn = showIn != null ? showIn : ShowIn.EVERYWHERE;
         }
 
-        /** Takes the most common style and size of {@code buttons} as the defaults. */
+        /** Takes the most common style, size and menus of {@code buttons} as the defaults. */
         public Preset(String id, String name, List<String> areas, List<ShortcutButton> buttons) {
             this(
                     id,
@@ -356,7 +464,9 @@ public final class ButtonModel {
                     buttons,
                     mostCommon(buttons, ShortcutButton::style, ButtonStyle.VANILLA),
                     mostCommon(buttons, ShortcutButton::size, DEFAULT_BUTTON_SIZE),
-                    DEFAULT_BUTTON_COLOR);
+                    DEFAULT_BUTTON_COLOR,
+                    mostCommon(buttons, ShortcutButton::showIn, ShowIn.EVERYWHERE),
+                    ShowIn.EVERYWHERE);
         }
 
         private static <T> T mostCommon(
@@ -377,10 +487,18 @@ public final class ButtonModel {
         }
 
         /** Whether a button has its own style, size or color instead of the default one. */
-        public boolean isCustom(ShortcutButton button) {
+        public boolean isCustomLook(ShortcutButton button) {
             return button.style() != defaultStyle
                     || button.size() != defaultSize
                     || (button.style() == ButtonStyle.COLOR && button.color() != defaultColor);
+        }
+
+        public boolean isCustomShowIn(ShortcutButton button) {
+            return !button.showIn().equals(defaultShowIn);
+        }
+
+        public boolean isCustom(ShortcutButton button) {
+            return isCustomLook(button) || isCustomShowIn(button);
         }
 
         public ShortcutButton findButton(String buttonId) {
@@ -393,23 +511,45 @@ public final class ButtonModel {
         }
 
         Preset withId(String id) {
-            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor);
+            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
         }
 
         public Preset withName(String name) {
-            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor);
+            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
+        }
+
+        public Preset withShowIn(ShowIn showIn) {
+            return new Preset(
+                    id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
+        }
+
+        /** Whether the preset and the button together allow this menu. See {@link ShowIn#includes}. */
+        public boolean shows(ShortcutButton button, boolean playerInventory, String title) {
+            return showIn.includes(playerInventory, title) && button.showIn().includes(playerInventory, title);
         }
 
         public Preset withButtons(List<ShortcutButton> buttons) {
-            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor);
+            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor, defaultShowIn, showIn);
         }
 
-        /** Also changes the buttons that had the old default. */
+        /**
+         * Also changes the buttons that had the old default. If that shows their color, they get the default
+         * one, since a color from before did not count as custom while it was hidden.
+         */
         public Preset withDefaultStyle(ButtonStyle style) {
+            if (style == defaultStyle) {
+                return this;
+            }
             List<ShortcutButton> updated = buttons.stream()
-                    .map(button -> button.style() == defaultStyle ? button.withStyle(style) : button)
+                    .map(button -> {
+                        if (button.style() != defaultStyle) {
+                            return button;
+                        }
+                        ShortcutButton styled = button.withStyle(style);
+                        return style == ButtonStyle.COLOR ? styled.withColor(defaultColor) : styled;
+                    })
                     .toList();
-            return new Preset(id, name, areas, updated, style, defaultSize, defaultColor);
+            return new Preset(id, name, areas, updated, style, defaultSize, defaultColor, defaultShowIn, showIn);
         }
 
         /** Also changes the buttons that had the old default. */
@@ -417,7 +557,15 @@ public final class ButtonModel {
             List<ShortcutButton> updated = buttons.stream()
                     .map(button -> button.color() == defaultColor ? button.withColor(color) : button)
                     .toList();
-            return new Preset(id, name, areas, updated, defaultStyle, defaultSize, color);
+            return new Preset(id, name, areas, updated, defaultStyle, defaultSize, color, defaultShowIn, showIn);
+        }
+
+        /** Also changes the buttons that had the old default. */
+        public Preset withDefaultShowIn(ShowIn menus) {
+            List<ShortcutButton> updated = buttons.stream()
+                    .map(button -> isCustomShowIn(button) ? button : button.withShowIn(menus))
+                    .toList();
+            return new Preset(id, name, areas, updated, defaultStyle, defaultSize, defaultColor, menus, showIn);
         }
 
         /** Also changes the buttons that had the old default. */
@@ -425,7 +573,7 @@ public final class ButtonModel {
             List<ShortcutButton> updated = buttons.stream()
                     .map(button -> button.size() == defaultSize ? button.withSize(size) : button)
                     .toList();
-            return new Preset(id, name, areas, updated, defaultStyle, size, defaultColor);
+            return new Preset(id, name, areas, updated, defaultStyle, size, defaultColor, defaultShowIn, showIn);
         }
     }
 

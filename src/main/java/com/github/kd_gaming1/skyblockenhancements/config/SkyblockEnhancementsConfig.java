@@ -243,6 +243,21 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
         }
     }
 
+    /** The on/off settings of every mod that uses MidnightLib, in the order of their config screens. */
+    public static List<EntryInfo> booleanEntries() {
+        return entries.values().stream().filter(SkyblockEnhancementsConfig::isBoolean).toList();
+    }
+
+    /** {@code key} is {@code <mod id>:<field name>}. Null if there is no such on/off setting. */
+    public static EntryInfo findBooleanEntry(String key) {
+        EntryInfo entry = entries.get(key);
+        return entry != null && isBoolean(entry) ? entry : null;
+    }
+
+    private static boolean isBoolean(EntryInfo entry) {
+        return entry.entry != null && entry.field.getType() == boolean.class;
+    }
+
     @Override
     public void onTabInit(String tabName, MidnightConfigListWidget list, MidnightConfigScreen screen) {
         if (SKYBLOCK_ENHANCEMENTS.equals(tabName)) {

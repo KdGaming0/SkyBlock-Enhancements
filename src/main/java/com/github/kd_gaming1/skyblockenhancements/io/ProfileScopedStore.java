@@ -66,8 +66,8 @@ public abstract class ProfileScopedStore {
 
     /**
      * Loads this store from {@code profileDir}. If the file is missing, starts empty and marks
-     * loaded. If the file is corrupt, quarantines it to {@code .corrupt} and starts empty. If
-     * {@link #readFrom} throws, stays unloaded so a later save cannot overwrite real data.
+     * loaded. If the file is corrupt, quarantines it to {@code .corrupt} and starts empty. If that
+     * fails or {@link #readFrom} throws, stays unloaded so a later save cannot overwrite real data.
      */
     public final void load(Path profileDir) {
         loadGeneration++;
@@ -90,8 +90,11 @@ public abstract class ProfileScopedStore {
             root = parsed.getAsJsonObject();
         } catch (Exception e) {
             SkyblockEnhancements.LOGGER.error("Could not read {}; quarantining and starting fresh", file, e);
-            AtomicFiles.quarantine(file);
-            loaded = true;
+            loaded = AtomicFiles.quarantine(file);
+            if (!loaded) {
+                SkyblockEnhancements.LOGGER.error(
+                        "Saving {} is disabled until the next load, to keep the broken file", fileName);
+            }
             return;
         }
 

@@ -107,6 +107,11 @@ final class SidebarBuilder {
         area.addText(text.getVisualOrderText(), labelX, UiDraw.textY(y, CONTROL_H), ButtonEditorScreen.THEME.colors().text());
     }
 
+    /** Cuts the text if it is wider than {@code maxWidth}. */
+    void labelAt(Component text, int labelX, int maxWidth) {
+        labelAt(UiDraw.fitText(font, text, maxWidth), labelX);
+    }
+
     void paragraph(Component text) {
         for (FormattedCharSequence line : font.split(text, w - 2)) {
             area.addText(line, x + 1, y, ButtonEditorScreen.THEME.colors().textMuted());
@@ -152,12 +157,21 @@ final class SidebarBuilder {
     }
 
     void dropdown(Component current, String tip, Supplier<List<Item>> items) {
+        dropdown(current, tip, controlW(), items);
+    }
+
+    /** Looks like a dropdown, but opens a screen to choose from. */
+    void picker(Component current, String tip, Runnable open) {
+        button(Variant.NEUTRAL, current, controlX(), controlW(), tip, open).asDropdown();
+    }
+
+    void dropdown(Component current, String tip, int width, Supplier<List<Item>> items) {
         UiButton[] button = new UiButton[1];
         button[0] = button(
                         Variant.NEUTRAL,
                         current,
                         controlX(),
-                        controlW(),
+                        width,
                         tip,
                         () -> screen.openPopup(button[0], items.get()))
                 .asDropdown();

@@ -162,6 +162,26 @@ final class EditorCanvas {
                 + InventoryButtons.EFFECTS_COMPACT_WIDTH;
     }
 
+    /** Whether the preset is shown there at all. At least one of the two previews always is. */
+    boolean canPreview(boolean inventory) {
+        Preset active = session.activePreset();
+        return previewOnly != null || active == null || active.showIn().includes(inventory, null);
+    }
+
+    /** Leaves a preview the preset is not shown in. */
+    void updatePreview() {
+        if (!canPreview(!chest)) {
+            chest = !chest;
+        }
+    }
+
+    /** Changes the preview if the button is hidden in this one, so it does not vanish while editing it. */
+    void switchToShow(ShortcutButton button) {
+        if (button != null && !ButtonLayout.isVisibleInScope(button, geometry())) {
+            chest = !chest;
+        }
+    }
+
     int gridStep() {
         return gridStep;
     }
@@ -327,10 +347,12 @@ final class EditorCanvas {
 
     /** A free placement at the button's current position, also if this preview hides the button. */
     Anchored anchorAtCurrentPosition(ShortcutButton button) {
-        ScreenGeometry geometry = geometry(true);
-        for (ResolvedButton item : ButtonLayout.resolve(buttons(), geometry)) {
-            if (item.button().id().equals(button.id())) {
-                return ButtonLayout.toNearestAnchor(item.x(), item.y(), button.size(), geometry);
+        for (boolean playerInventory : new boolean[] {true, false}) {
+            ScreenGeometry geometry = geometry(playerInventory);
+            for (ResolvedButton item : ButtonLayout.resolve(buttons(), geometry)) {
+                if (item.button().id().equals(button.id())) {
+                    return ButtonLayout.toNearestAnchor(item.x(), item.y(), button.size(), geometry);
+                }
             }
         }
         return new Anchored(Anchor.TOP_LEFT, 0, -24);

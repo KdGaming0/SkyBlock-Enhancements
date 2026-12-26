@@ -8,6 +8,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
@@ -73,6 +74,7 @@ public final class InventoryButtons {
                 .resolve(ButtonStore.FILE_NAME);
         store = new ButtonStore(file);
         store.load();
+        RecentMenus.init(file.resolveSibling(RecentMenus.FILE_NAME));
 
         openEditorKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.skyblock_enhancements.open_button_editor",
@@ -178,12 +180,12 @@ public final class InventoryButtons {
         if (!isEnabled()) {
             return;
         }
-        List<ShortcutButton> activeButtons = store.getActiveButtons();
-        if (activeButtons.isEmpty()) {
+        Preset preset = store.getActivePreset();
+        if (preset == null || preset.buttons().isEmpty()) {
             return;
         }
         List<ResolvedButton> resolved = resolveForScreen(
-                screen, activeButtons, leftPos, topPos, imageWidth, imageHeight);
+                screen, preset, leftPos, topPos, imageWidth, imageHeight);
         if (resolved.isEmpty()) {
             return;
         }
@@ -220,12 +222,12 @@ public final class InventoryButtons {
         if (!isEnabled()) {
             return false;
         }
-        List<ShortcutButton> activeButtons = store.getActiveButtons();
-        if (activeButtons.isEmpty()) {
+        Preset preset = store.getActivePreset();
+        if (preset == null || preset.buttons().isEmpty()) {
             return false;
         }
         List<ResolvedButton> resolved = resolveForScreen(
-                screen, activeButtons, leftPos, topPos, imageWidth, imageHeight);
+                screen, preset, leftPos, topPos, imageWidth, imageHeight);
         if (resolved.isEmpty()) {
             return false;
         }
@@ -267,7 +269,7 @@ public final class InventoryButtons {
 
     private static List<ResolvedButton> resolveForScreen(
             AbstractContainerScreen<?> screen,
-            List<ShortcutButton> activeButtons,
+            Preset preset,
             int leftPos,
             int topPos,
             int imageWidth,
@@ -284,8 +286,9 @@ public final class InventoryButtons {
                 recipeBookWidth,
                 effectsWidth,
                 screen instanceof CreativeModeInventoryScreen ? CREATIVE_TAB_HEIGHT : 0,
-                screen instanceof InventoryScreen);
-        return LAYOUT_CACHE.getOrResolve(store.getRevision(), activeButtons, geometry);
+                screen instanceof InventoryScreen)
+                .withMenuTitle(GuiContext.getTitle(screen).orElse(""));
+        return LAYOUT_CACHE.getOrResolve(store.getRevision(), preset, geometry);
     }
 
     /**

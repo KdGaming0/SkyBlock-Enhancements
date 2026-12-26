@@ -15,6 +15,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,42 @@ class ButtonEditorSessionTest {
         assertNull(session.selected());
         session.select(session.activePreset().buttons().getFirst().id());
         return session;
+    }
+
+    @Test
+    void presetMenusStaySeparateFromTheButtons() {
+        ButtonEditorSession session = new ButtonEditorSession(ButtonStore.createDefaultStoreData());
+        List<ShortcutButton> before = session.activePreset().buttons();
+        session.select(before.getFirst().id());
+        ShowIn inventory = new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of());
+        session.setPresetShowIn(new ShowIn(ScreenScope.ONLY_IN, List.of(ButtonModel.MenuTitle.containing("Bazaar"))));
+        assertEquals(before, session.activePreset().buttons());
+        assertFalse(session.isSelectedHiddenByPreset());
+
+        session.editSelected(button -> button.withShowIn(inventory));
+        assertTrue(session.isSelectedHiddenByPreset());
+        session.undo();
+        session.undo();
+        assertEquals(ShowIn.EVERYWHERE, session.activePreset().showIn());
+    }
+
+    @Test
+    void defaultMenusLeaveButtonsWithTheirOwnAlone() {
+        ButtonEditorSession session = new ButtonEditorSession(ButtonStore.createDefaultStoreData());
+        ShowIn bazaar = new ShowIn(ScreenScope.ONLY_IN, List.of(ButtonModel.MenuTitle.containing("Bazaar")));
+        ShowIn inventory = new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of());
+        String own = session.activePreset().buttons().getFirst().id();
+        session.select(own);
+        session.editSelected(button -> button.withShowIn(bazaar));
+        session.setDefaultShowIn(inventory);
+
+        assertTrue(session.hasSelectedCustomShowIn());
+        assertFalse(session.isSelectedCustom()); // Only its menus differ, not its look.
+        assertEquals(bazaar, session.selected().showIn());
+        assertEquals(inventory, session.activePreset().buttons().getLast().showIn());
+
+        session.resetSelectedShowIn();
+        assertEquals(inventory, session.selected().showIn());
     }
 
     @Test
@@ -328,6 +365,24 @@ class ButtonEditorSessionTest {
     }
 
     @Test
+    void aHiddenColorDoesNotComeBackWithANewDefaultStyle() {
+        ButtonEditorSession session = stripSession();
+        session.select("a");
+        session.editSelected(b -> b.withStyle(ButtonStyle.COLOR).withColor(0xFF0000));
+        session.editSelected(b -> b.withStyle(ButtonStyle.VANILLA));
+        assertFalse(session.isSelectedCustom());
+
+        session.setDefaultStyle(ButtonStyle.COLOR);
+        assertFalse(session.isSelectedCustom());
+        assertEquals(session.findButton("b").color(), session.findButton("a").color());
+
+        // Choosing the same style again leaves a custom color alone.
+        session.editSelected(b -> b.withColor(0x112233));
+        session.setDefaultStyle(ButtonStyle.COLOR);
+        assertEquals(0x112233, session.findButton("a").color());
+    }
+
+    @Test
     void resettingAllLooksIsOneUndoStep() {
         ButtonEditorSession session = stripSession();
         session.select("a");
@@ -335,7 +390,7 @@ class ButtonEditorSessionTest {
         session.select("b");
         session.editSelected(b -> b.withStyle(ButtonStyle.TRANSPARENT));
         StoreData before = session.data();
-        session.resetAllLooks();
+        session.resetAllCustom();
         assertTrue(session.activePreset().buttons().stream().noneMatch(session.activePreset()::isCustom));
         session.undo();
         assertEquals(before, session.data());

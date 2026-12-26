@@ -10,6 +10,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
@@ -17,6 +18,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
@@ -267,10 +269,7 @@ public final class ButtonJson {
             obj.add("icon", ctx.serialize(src.icon(), IconSpec.class));
             obj.addProperty("style", src.style().name());
             obj.addProperty("color", src.color());
-            obj.addProperty("scope", src.scope().name());
-            if (src.titleFilter() != null) {
-                obj.addProperty("titleFilter", src.titleFilter());
-            }
+            writeShowIn(obj, src.showIn());
             JsonObject actionsObj = new JsonObject();
             for (ClickTrigger trigger : ClickTrigger.values()) {
                 ButtonAction action = src.actions().get(trigger);
@@ -299,8 +298,7 @@ public final class ButtonJson {
                     ? ctx.deserialize(obj.get("icon"), IconSpec.class)
                     : new VanillaIcon("minecraft:stone");
             ButtonStyle style = parseEnum(ButtonStyle.class, getString(obj, "style", null), ButtonStyle.VANILLA);
-            ScreenScope scope = parseEnum(ScreenScope.class, getString(obj, "scope", null), ScreenScope.ALL_CONTAINERS);
-            String titleFilter = getString(obj, "titleFilter", null);
+            ShowIn showIn = readShowIn(obj);
 
             EnumMap<ClickTrigger, ButtonAction> actions = new EnumMap<>(ClickTrigger.class);
             if (obj.has("actions") && obj.get("actions").isJsonObject()) {
@@ -313,7 +311,7 @@ public final class ButtonJson {
             }
 
             int color = getInt(obj, "color", ButtonModel.DEFAULT_BUTTON_COLOR);
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn.scope(), showIn.menus(), actions, color);
         }
     }
 
@@ -333,6 +331,12 @@ public final class ButtonJson {
             obj.addProperty("defaultStyle", src.defaultStyle().name());
             obj.addProperty("defaultSize", src.defaultSize());
             obj.addProperty("defaultColor", src.defaultColor());
+            JsonObject showIn = new JsonObject();
+            writeShowIn(showIn, src.defaultShowIn());
+            obj.add("defaultShowIn", showIn);
+            JsonObject presetShowIn = new JsonObject();
+            writeShowIn(presetShowIn, src.showIn());
+            obj.add("showIn", presetShowIn);
             JsonArray buttonsArr = new JsonArray();
             for (ShortcutButton button : src.buttons()) {
                 buttonsArr.add(ctx.serialize(button, ShortcutButton.class));
@@ -385,7 +389,13 @@ public final class ButtonJson {
                     buttons,
                     parseEnum(ButtonStyle.class, getString(obj, "defaultStyle", null), preset.defaultStyle()),
                     getInt(obj, "defaultSize", preset.defaultSize()),
-                    getInt(obj, "defaultColor", preset.defaultColor()));
+                    getInt(obj, "defaultColor", preset.defaultColor()),
+                    obj.get("defaultShowIn") instanceof JsonObject showIn
+                            ? readShowIn(showIn)
+                            : preset.defaultShowIn(),
+                    obj.get("showIn") instanceof JsonObject presetShowIn
+                            ? readShowIn(presetShowIn)
+                            : preset.showIn());
         }
     }
 
@@ -430,6 +440,35 @@ public final class ButtonJson {
 
             return new StoreData(schemaVersion, activePresetId, autoSwitch, presets);
         }
+    }
+
+    private static void writeShowIn(JsonObject obj, ShowIn showIn) {
+        obj.addProperty("scope", showIn.scope().name());
+        if (showIn.scope().usesMenus()) {
+            JsonArray menus = new JsonArray();
+            for (MenuTitle menu : showIn.menus()) {
+                JsonObject entry = new JsonObject();
+                entry.addProperty(menu.regex() ? "regex" : "title", menu.text());
+                menus.add(entry);
+            }
+            obj.add("menus", menus);
+        }
+    }
+
+    private static ShowIn readShowIn(JsonObject obj) {
+        List<MenuTitle> menus = new ArrayList<>();
+        if (obj.get("menus") instanceof JsonArray array) {
+            for (JsonElement el : array) {
+                if (el instanceof JsonObject entry) {
+                    String regex = getString(entry, "regex", null);
+                    menus.add(regex != null
+                            ? new MenuTitle(regex, true)
+                            : MenuTitle.containing(getString(entry, "title", "")));
+                }
+            }
+        }
+        ScreenScope scope = parseEnum(ScreenScope.class, getString(obj, "scope", null), ScreenScope.ALL_CONTAINERS);
+        return new ShowIn(scope, menus);
     }
 
     // ── Safe JSON helpers ──────────────────────────────────────────────────────

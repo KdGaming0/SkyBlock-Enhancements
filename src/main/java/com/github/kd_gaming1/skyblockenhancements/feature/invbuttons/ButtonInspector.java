@@ -12,7 +12,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
@@ -30,7 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -82,6 +81,7 @@ final class ButtonInspector {
         addIdentity(builder, selected);
         addClickAction(builder, selected);
         addAppearance(builder, selected);
+        addShowIn(builder, selected);
         addPlacement(builder, selected);
         builder.finish();
     }
@@ -175,40 +175,48 @@ final class ButtonInspector {
                     addTextValue(builder, selected, kind, "https://sky.shiiyu.moe/stats/{player}", value);
             case OpenUrl(var url) -> addTextValue(builder, selected, kind, "https://wiki.hypixel.net", url);
             case SwitchPreset(var presetId) -> builder.dropdown(
-                    presetLabel(presetId), "value.switch_preset",
+                    orMissing(presetName(presetId), "missing_preset"), "value.switch_preset",
                     () -> session.data().presets().stream()
                             .map(preset -> choice(
                                     Component.literal(preset.name()),
                                     preset.id().equals(presetId),
                                     () -> setAction(new SwitchPreset(preset.id()))))
                             .toList());
-            case OpenScreen(var target) -> builder.dropdown(
-                    ButtonActions.screenTargetLabel(target), "value.open_screen",
-                    () -> Stream.of("config", "editor")
-                            .map(option -> choice(
-                                    ButtonActions.screenTargetLabel(option),
-                                    ButtonActions.isEditorTarget(option) == ButtonActions.isEditorTarget(target),
-                                    () -> setAction(new OpenScreen(option))))
-                            .toList());
-            case ToggleSetting(var setting) -> builder.dropdown(
-                    ButtonActions.settingLabel(setting), "value.toggle_setting",
-                    () -> ButtonActions.SAFE_TOGGLE_SETTINGS.stream()
-                            .map(option -> choice(
-                                    ButtonActions.settingLabel(option),
-                                    option.equals(setting),
-                                    () -> setAction(new ToggleSetting(option))))
-                            .toList());
+            case OpenScreen(var target) -> builder.picker(
+                    orMissing(ButtonScreens.label(target), "missing_screen", target), "value.open_screen",
+                    () -> openScreenPicker(target));
+            case ToggleSetting(var id) -> {
+                ButtonSettings.Setting setting = ButtonSettings.find(id);
+                builder.picker(
+                        orMissing(setting != null ? setting.name() : null, "missing_setting", id),
+                        "value.toggle_setting",
+                        () -> openSettingPicker(id));
+            }
             case UnknownAction _ -> {}
         }
         builder.nextRow();
     }
 
-    private Component presetLabel(String presetId) {
+    private Component presetName(String presetId) {
         String name = session.presetDisplayName(presetId);
-        return name != null
-                ? Component.literal(name)
-                : Component.translatable("skyblock_enhancements.invbuttons.tooltip.missing_preset")
-                        .withColor(ButtonEditorScreen.THEME.colors().danger() & 0xFFFFFF);
+        return name != null ? Component.literal(name) : null;
+    }
+
+    private static Component orMissing(Component name, String key, Object... args) {
+        return name != null ? name : ButtonRenderer.missing(key, args);
+    }
+
+    private void openScreenPicker(String target) {
+        ModIcons icons = new ModIcons();
+        Minecraft.getInstance().gui.setScreen(new ChoicePickerScreen(
+                screen, "screens", ButtonScreens.choices(icons), target,
+                picked -> setAction(new OpenScreen(picked)), icons::close));
+    }
+
+    private void openSettingPicker(String id) {
+        Minecraft.getInstance().gui.setScreen(new ChoicePickerScreen(
+                screen, "settings", ButtonSettings.choices(), id,
+                picked -> setAction(new ToggleSetting(picked)), () -> {}));
     }
 
     private void addTextValue(
@@ -267,12 +275,29 @@ final class ButtonInspector {
         }
         builder.nextRow();
 
-        builder.label(text("scope"));
-        ScreenScope[] scopes = ScreenScope.values();
-        builder.segments(text("scope"), builder.controlX(), builder.controlW(), enumSegments("scope", scopes),
-                selected.scope().ordinal(),
-                index -> session.editSelected(button -> button.withScope(scopes[index])));
-        builder.nextRow();
+        builder.endCard();
+    }
+
+    private void addShowIn(SidebarBuilder builder, ShortcutButton selected) {
+        boolean custom = session.hasSelectedCustomShowIn();
+        builder.beginCard(text("scope"), custom ? text("custom") : Component.empty());
+        ShowInControls.add(
+                builder,
+                screen,
+                text("menus"),
+                "scope",
+                selected.showIn(),
+                showIn -> {
+                    session.editSelected(button -> button.withShowIn(showIn));
+                    screen.canvas().switchToShow(session.selected());
+                },
+                custom ? () -> {
+                    session.resetSelectedShowIn();
+                    screen.canvas().switchToShow(session.selected());
+                } : null);
+        if (session.isSelectedHiddenByPreset()) {
+            builder.paragraph(text("hidden_by_preset"));
+        }
         builder.endCard();
     }
 
@@ -478,8 +503,8 @@ final class ButtonInspector {
             case COPY_TEXT -> new CopyText("{player}");
             case OPEN_URL -> new OpenUrl("https://wiki.hypixel.net");
             case SWITCH_PRESET -> new SwitchPreset(session.firstOtherPresetId());
-            case OPEN_SCREEN -> new OpenScreen("config");
-            case TOGGLE_SETTING -> new ToggleSetting(ButtonActions.SAFE_TOGGLE_SETTINGS.getFirst());
+            case OPEN_SCREEN -> new OpenScreen(ButtonScreens.CONFIG);
+            case TOGGLE_SETTING -> new ToggleSetting(ButtonSettings.DEFAULT);
         };
     }
 

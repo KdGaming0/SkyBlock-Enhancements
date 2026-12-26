@@ -101,17 +101,20 @@ public final class AtomicFiles {
 
     /**
      * Moves a corrupt or unreadable file aside to {@code <filename>.corrupt} so the caller can
-     * start fresh without losing the broken data for debugging.
+     * start fresh without losing the broken data for debugging. Returns {@code false} if the file is
+     * still in place, in which case writing to it would destroy the only copy.
      */
-    public static void quarantine(Path file) {
+    public static boolean quarantine(Path file) {
         if (!Files.exists(file)) {
-            return;
+            return true;
         }
         Path backup = file.resolveSibling(file.getFileName() + ".corrupt");
         try {
             Files.move(file, backup, REPLACE_EXISTING);
+            return true;
         } catch (IOException e) {
             SkyblockEnhancements.LOGGER.error("Could not quarantine {}", file, e);
+            return false;
         }
     }
 

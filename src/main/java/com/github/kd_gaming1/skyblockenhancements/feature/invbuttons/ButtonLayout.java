@@ -4,8 +4,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -44,6 +45,7 @@ public final class ButtonLayout {
     /**
      * {@code tabHeight} is how far tabs stick out above and below the container, as in the creative
      * inventory. Buttons stay between {@code screenTop}, which is 0 in the game, and {@code screenHeight}.
+     * {@code menuTitle} is as in {@link ShowIn#includes}.
      */
     public record ScreenGeometry(
             int screenWidth,
@@ -56,7 +58,8 @@ public final class ButtonLayout {
             int effectsColumnWidth,
             int tabHeight,
             boolean playerInventory,
-            int screenTop) {
+            int screenTop,
+            String menuTitle) {
 
         public ScreenGeometry(
                 int screenWidth,
@@ -70,7 +73,7 @@ public final class ButtonLayout {
                 int tabHeight,
                 boolean playerInventory) {
             this(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight, recipeBookWidth,
-                    effectsColumnWidth, tabHeight, playerInventory, 0);
+                    effectsColumnWidth, tabHeight, playerInventory, 0, null);
         }
 
         /** A container without tabs. */
@@ -90,7 +93,12 @@ public final class ButtonLayout {
 
         ScreenGeometry withScreenTop(int screenTop) {
             return new ScreenGeometry(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight,
-                    recipeBookWidth, effectsColumnWidth, tabHeight, playerInventory, screenTop);
+                    recipeBookWidth, effectsColumnWidth, tabHeight, playerInventory, screenTop, menuTitle);
+        }
+
+        ScreenGeometry withMenuTitle(String menuTitle) {
+            return new ScreenGeometry(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight,
+                    recipeBookWidth, effectsColumnWidth, tabHeight, playerInventory, screenTop, menuTitle);
         }
     }
 
@@ -193,8 +201,8 @@ public final class ButtonLayout {
         return List.copyOf(out);
     }
 
-    private static boolean isVisibleInScope(ShortcutButton button, ScreenGeometry geometry) {
-        return button.scope() != ScreenScope.PLAYER_INVENTORY_ONLY || geometry.playerInventory();
+    static boolean isVisibleInScope(ShortcutButton button, ScreenGeometry geometry) {
+        return button.showIn().includes(geometry.playerInventory(), geometry.menuTitle());
     }
 
     private static ResolvedButton resolveAnchored(
@@ -732,11 +740,13 @@ public final class ButtonLayout {
         private List<ResolvedButton> cached = List.of();
 
         public List<ResolvedButton> getOrResolve(
-                long revision, List<ShortcutButton> buttons, ScreenGeometry geometry) {
+                long revision, Preset preset, ScreenGeometry geometry) {
             if (revision != lastRevision || !geometry.equals(lastGeometry)) {
                 lastRevision = revision;
                 lastGeometry = geometry;
-                cached = resolve(buttons, geometry);
+                cached = preset.showIn().includes(geometry.playerInventory(), geometry.menuTitle())
+                        ? resolve(preset.buttons(), geometry)
+                        : List.of();
             }
             return cached;
         }

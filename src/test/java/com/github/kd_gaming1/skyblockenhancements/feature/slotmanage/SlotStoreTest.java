@@ -81,6 +81,27 @@ class SlotStoreTest {
     }
 
     @Test
+    void corruptFileIsNeverOverwrittenWhileItCannotBeMovedAside(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("slot_locks.json");
+        Files.writeString(file, "corrupt{{{");
+        // A folder with something in it cannot be replaced.
+        Path blocker = Files.createDirectories(dir.resolve("slot_locks.json.corrupt/blocker"));
+
+        SlotStore store = new SlotStore();
+        store.load(dir);
+        assertFalse(store.isLoaded());
+        store.toggleLock(0);
+        store.save(dir);
+        AtomicFiles.awaitWrites();
+        assertEquals("corrupt{{{", Files.readString(file));
+
+        Files.delete(blocker);
+        store.load(dir);
+        assertTrue(store.isLoaded());
+        assertEquals("corrupt{{{", Files.readString(dir.resolve("slot_locks.json.corrupt")));
+    }
+
+    @Test
     void ignoresMalformedBindArrayWithoutDisablingStore(@TempDir Path dir) throws IOException {
         Files.writeString(dir.resolve("slot_locks.json"), """
                 {

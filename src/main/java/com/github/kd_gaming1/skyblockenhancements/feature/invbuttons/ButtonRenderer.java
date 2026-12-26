@@ -207,6 +207,12 @@ public final class ButtonRenderer {
         return List.copyOf(lines);
     }
 
+    /** Something the button needs that is no longer there. */
+    static Component missing(String key, Object... args) {
+        return Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key, args)
+                .withStyle(ChatFormatting.RED);
+    }
+
     private static Component describeAction(ButtonAction action, UnaryOperator<String> presetName) {
         return switch (action) {
             case RunCommand(var cmd) -> cmd.isBlank()
@@ -223,19 +229,25 @@ public final class ButtonRenderer {
             case SwitchPreset(var presetId) -> {
                 String name = presetName.apply(presetId);
                 yield name == null
-                        ? Component.translatable("skyblock_enhancements.invbuttons.tooltip.missing_preset")
-                                .withStyle(ChatFormatting.RED)
+                        ? missing("missing_preset")
                         : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.preset", name)
                                 .withStyle(ChatFormatting.GOLD);
             }
-            case OpenScreen(var target) -> Component.translatable(
-                            "skyblock_enhancements.invbuttons.tooltip.action.screen",
-                            ButtonActions.screenTargetLabel(target))
-                    .withStyle(ChatFormatting.YELLOW);
-            case ToggleSetting(var setting) -> Component.translatable(
-                            "skyblock_enhancements.invbuttons.tooltip.action.toggle",
-                            ButtonActions.settingLabel(setting))
-                    .withStyle(ChatFormatting.GREEN);
+            case OpenScreen(var target) -> {
+                Component name = ButtonScreens.label(target);
+                yield name == null
+                        ? missing("missing_screen", target)
+                        : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.screen", name)
+                                .withStyle(ChatFormatting.YELLOW);
+            }
+            case ToggleSetting(var id) -> {
+                ButtonSettings.Setting setting = ButtonSettings.find(id);
+                yield setting == null
+                        ? missing("missing_setting", id)
+                        : Component.translatable(
+                                        "skyblock_enhancements.invbuttons.tooltip.action.toggle", setting.name())
+                                .withStyle(ChatFormatting.GREEN);
+            }
             case UnknownAction _ -> Component.translatable("skyblock_enhancements.invbuttons.tooltip.unsupported")
                     .withStyle(ChatFormatting.RED);
         };

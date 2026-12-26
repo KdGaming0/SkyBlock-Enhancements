@@ -48,6 +48,7 @@ dependencies {
         modRuntimeOnly("maven.modrinth:resourcepackcached:$it")
     }
     modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${property("deps.devauth_version")}")
+    modCompileOnly("maven.modrinth:modmenu:${property("deps.modmenu_version")}")
     modRuntimeOnly("maven.modrinth:modmenu:${property("deps.modmenu_version")}")
 
     testImplementation(platform("org.junit:junit-bom:5.14.5"))

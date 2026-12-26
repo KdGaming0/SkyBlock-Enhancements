@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -17,8 +18,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,24 +107,91 @@ class ButtonLayoutTest {
     }
 
     @Test
+    void menuRulesLookForTheTitleInAnyCaseOrAsARegex() {
+        ShowIn onlyStorage = new ShowIn(ScreenScope.ONLY_IN, List.of(
+                MenuTitle.containing("ender chest"), new MenuTitle("^(large|jumbo) backpack", true)));
+        assertTrue(onlyStorage.includes(false, "Ender Chest (3/9)"));
+        assertTrue(onlyStorage.includes(false, "Jumbo Backpack (Slot #2)"));
+        assertFalse(onlyStorage.includes(false, "Your Jumbo Backpack"));
+        assertFalse(onlyStorage.includes(false, ""));
+        assertFalse(onlyStorage.includes(true, null));
+
+        ShowIn notStorage = new ShowIn(ScreenScope.NOT_IN, onlyStorage.menus());
+        assertFalse(notStorage.includes(false, "Ender Chest (3/9)"));
+        assertTrue(notStorage.includes(false, "Bazaar"));
+
+        ShowIn inventory = new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.containing(ShowIn.INVENTORY_TITLE)));
+        assertTrue(inventory.includes(true, "Crafting"));
+        assertTrue(inventory.includes(false, null)); // The editor's preview of any other menu.
+    }
+
+    @Test
+    void aTitlePickedWithoutItsPageMatchesEveryPage() {
+        for (String title : List.of("Auctions (1/2) Search", "Ender Chest (2/9)", "(1/3) Wardrobe")) {
+            MenuTitle picked = MenuTitle.containing(MenuTitle.withoutPage(title));
+            assertTrue(picked.matches(title), title);
+            assertTrue(picked.matches(title.replaceAll("\\d/", "7/")), title);
+        }
+        assertTrue(MenuTitle.containing("Chest (2/9)").matches("Ender Chest (2/9)"));
+        assertFalse(MenuTitle.containing("Chest (2/9)").matches("Ender Chest (3/9)"));
+    }
+
+    @Test
+    void aBrokenRegexMatchesNothing() {
+        MenuTitle broken = new MenuTitle("(Bazaar", true);
+        assertFalse(broken.isValid());
+        assertFalse(broken.matches("(Bazaar"));
+        assertTrue(MenuTitle.containing("(Bazaar").matches("Old (Bazaar)"));
+        assertEquals("Ender Chest", MenuTitle.withoutPage("Ender Chest (2/9)"));
+        assertEquals("Wardrobe", MenuTitle.withoutPage("(1/3) Wardrobe"));
+    }
+
+    @Test
+    void layoutHidesButtonsByMenuTitle() {
+        ShortcutButton button = docked("a", DockEdge.TOP, 0, 0, 20)
+                .withShowIn(new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.containing("Bazaar"))));
+        ScreenGeometry chest = new ScreenGeometry(640, 360, 232, 69, 176, 222, 0, 0, false);
+        assertEquals(1, ButtonLayout.resolve(List.of(button), chest.withMenuTitle("Bazaar")).size());
+        assertEquals(0, ButtonLayout.resolve(List.of(button), chest.withMenuTitle("Wardrobe")).size());
+    }
+
+    @Test
     void cacheReusesResultUntilGeometryOrRevisionChanges() {
         List<ShortcutButton> buttons = List.of(
                 anchored("b1", Anchor.TOP_LEFT, 0, -24, ScreenScope.ALL_CONTAINERS));
+        Preset preset = new Preset("p", "P", List.of(), buttons);
         ButtonLayout.Cache cache = new ButtonLayout.Cache();
 
-        List<ResolvedButton> first = cache.getOrResolve(1L, buttons, STANDARD_INVENTORY);
-        List<ResolvedButton> second = cache.getOrResolve(1L, buttons, STANDARD_INVENTORY);
+        List<ResolvedButton> first = cache.getOrResolve(1L, preset, STANDARD_INVENTORY);
+        List<ResolvedButton> second = cache.getOrResolve(1L, preset, STANDARD_INVENTORY);
         assertSame(first, second);
 
         // Shift container leftPos (e.g. Recipe Book opened)
         ScreenGeometry recipeBookOpen = new ScreenGeometry(640, 360, 309, 97, 176, 166, 0, 0, true);
-        List<ResolvedButton> shifted = cache.getOrResolve(1L, buttons, recipeBookOpen);
+        List<ResolvedButton> shifted = cache.getOrResolve(1L, preset, recipeBookOpen);
         assertNotSame(first, shifted);
         assertEquals(309, shifted.getFirst().x());
 
         // Bump store revision
-        List<ResolvedButton> bumped = cache.getOrResolve(2L, buttons, recipeBookOpen);
+        List<ResolvedButton> bumped = cache.getOrResolve(2L, preset, recipeBookOpen);
         assertNotSame(shifted, bumped);
+    }
+
+    @Test
+    void presetMenusLimitAllOfItsButtons() {
+        ShortcutButton everywhere = docked("a", DockEdge.TOP, 0, 0, 20);
+        ShortcutButton wardrobe = docked("b", DockEdge.TOP, 0, 1, 20)
+                .withShowIn(new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.containing("Wardrobe"))));
+        ShowIn storage = new ShowIn(
+                ScreenScope.ONLY_IN, List.of(MenuTitle.containing("Bazaar"), MenuTitle.containing("Wardrobe")));
+        Preset preset = new Preset("p", "P", List.of(), List.of(everywhere, wardrobe)).withShowIn(storage);
+        ScreenGeometry chest = new ScreenGeometry(640, 360, 232, 69, 176, 222, 0, 0, false);
+        ButtonLayout.Cache cache = new ButtonLayout.Cache();
+
+        assertEquals(1, cache.getOrResolve(1L, preset, chest.withMenuTitle("Bazaar")).size());
+        assertEquals(2, cache.getOrResolve(1L, preset, chest.withMenuTitle("Wardrobe")).size());
+        assertEquals(0, cache.getOrResolve(1L, preset, chest.withMenuTitle("Auction House")).size());
+        assertEquals(0, cache.getOrResolve(1L, preset, STANDARD_INVENTORY).size());
     }
 
     @Test

@@ -33,6 +33,8 @@ public final class ButtonStore {
     private final Path file;
     private StoreData data;
     private long revision;
+    /** The file could not be read or moved aside, so saving would destroy the only copy of the layout. */
+    private boolean brokenFileInPlace;
 
     public ButtonStore(Path file) {
         this.file = Objects.requireNonNull(file, "file");
@@ -112,22 +114,32 @@ public final class ButtonStore {
             if (parsed == null || parsed.presets().isEmpty()) {
                 SkyblockEnhancements.LOGGER.warn(
                         "Inventory buttons file {} was empty or had no presets; resetting to starter layout", file);
-                AtomicFiles.quarantine(file);
-                this.data = createDefaultStoreData();
-                this.revision++;
-                saveAsync();
+                replaceBrokenFile();
                 return;
             }
             this.data = parsed;
             this.revision++;
+            this.brokenFileInPlace = false;
         } catch (IOException | JsonParseException e) {
             SkyblockEnhancements.LOGGER.error(
                     "Failed to load inventory buttons from {}; quarantining and resetting to starter layout", file, e);
-            AtomicFiles.quarantine(file);
-            this.data = createDefaultStoreData();
-            this.revision++;
-            saveAsync();
+            replaceBrokenFile();
         }
+    }
+
+    private void replaceBrokenFile() {
+        this.brokenFileInPlace = true;
+        this.data = createDefaultStoreData();
+        this.revision++;
+        saveAsync();
+    }
+
+    /** Tries again to move a broken file aside. False while it is still there and must not be overwritten. */
+    private boolean canWrite() {
+        if (brokenFileInPlace) {
+            brokenFileInPlace = !AtomicFiles.quarantine(file);
+        }
+        return !brokenFileInPlace;
     }
 
     public void setData(StoreData newData) {
@@ -143,11 +155,18 @@ public final class ButtonStore {
     }
 
     public void saveAsync() {
+        if (!canWrite()) {
+            SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the broken file {}", file);
+            return;
+        }
         String json = ButtonJson.GSON.toJson(data, StoreData.class);
         AtomicFiles.writeStringAsync(file, json);
     }
 
     public void saveSync() throws IOException {
+        if (!canWrite()) {
+            throw new IOException("Not saving inventory buttons, to keep the broken file " + file);
+        }
         String json = ButtonJson.GSON.toJson(data, StoreData.class);
         AtomicFiles.writeString(file, json);
     }

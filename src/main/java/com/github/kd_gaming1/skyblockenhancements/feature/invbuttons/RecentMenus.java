@@ -1,0 +1,91 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
+import com.google.gson.JsonParseException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+
+/** Titles of the menus opened lately, to choose from in {@link MenuPickerScreen}. Kept in a local file. */
+final class RecentMenus {
+
+    static final String FILE_NAME = "recent_menus.json";
+    static final int MAX = 30;
+
+    private static RecentMenus instance = new RecentMenus();
+
+    /** The last full title for each one without its page number, oldest first. */
+    private final Map<String, String> titles = new LinkedHashMap<>();
+
+    static void init(Path file) {
+        instance = load(file);
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!InventoryButtons.isEnabled()
+                    || screen instanceof InventoryScreen
+                    || screen instanceof CreativeModeInventoryScreen) {
+                return;
+            }
+            String title = GuiContext.getTitleOrNull(screen);
+            // Reordering alone is not worth writing to disk every time a menu opens.
+            if (title != null && instance.add(title)) {
+                AtomicFiles.writeStringAsync(file, instance.toJson());
+            }
+        });
+    }
+
+    static List<String> recent() {
+        return instance.newestFirst();
+    }
+
+    static RecentMenus load(Path file) {
+        RecentMenus menus = new RecentMenus();
+        if (!Files.exists(file)) {
+            return menus;
+        }
+        try {
+            String[] saved = AtomicFiles.PRETTY_GSON.fromJson(
+                    Files.readString(file, StandardCharsets.UTF_8), String[].class);
+            for (String title : saved != null ? saved : new String[0]) {
+                if (title != null) {
+                    menus.add(title);
+                }
+            }
+        } catch (IOException | JsonParseException e) {
+            SkyblockEnhancements.LOGGER.warn("Failed to read recently opened menus from {}", file, e);
+        }
+        return menus;
+    }
+
+    /** Returns whether this menu was not in the list yet. */
+    boolean add(String title) {
+        String name = MenuTitle.withoutPage(title);
+        if (name.isEmpty()) {
+            return false;
+        }
+        boolean added = titles.remove(name) == null;
+        titles.put(name, title);
+        if (titles.size() > MAX) {
+            titles.remove(titles.keySet().iterator().next());
+        }
+        return added;
+    }
+
+    List<String> newestFirst() {
+        return new ArrayList<>(titles.values()).reversed();
+    }
+
+    String toJson() {
+        return AtomicFiles.PRETTY_GSON.toJson(titles.values());
+    }
+}

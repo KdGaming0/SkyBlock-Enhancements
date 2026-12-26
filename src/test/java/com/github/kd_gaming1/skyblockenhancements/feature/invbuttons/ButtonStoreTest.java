@@ -17,12 +17,14 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
@@ -85,8 +87,8 @@ class ButtonStoreTest {
                 22,
                 new VanillaIcon("minecraft:compass", true, 0x33AAFF),
                 ButtonStyle.FLAT_DARK,
-                ScreenScope.PLAYER_INVENTORY_ONLY,
-                "SkyBlock Menu",
+                ScreenScope.ONLY_IN,
+                List.of(MenuTitle.containing("SkyBlock Menu"), new MenuTitle("^Bazaar", true)),
                 Map.of(
                         ClickTrigger.LEFT, new RunCommand("/warp hub"),
                         ClickTrigger.RIGHT, new CopyText("https://sky.shiiyu.moe/stats/{player}"),
@@ -154,7 +156,7 @@ class ButtonStoreTest {
     void defaultLookIsSavedAndTakenFromTheButtonsWhenMissing() {
         ShortcutButton big = new ShortcutButton(
                 "b", "", null, 26, null, ButtonStyle.SLOT, null, null, Map.of(), 0xABCDEF);
-        Preset saved = new Preset("p", "P", List.of(), List.of(big), ButtonStyle.TRANSPARENT, 18, 0x123456);
+        Preset saved = new Preset("p", "P", List.of(), List.of(big), ButtonStyle.TRANSPARENT, 18, 0x123456, null, null);
         String json = ButtonJson.GSON.toJson(saved, Preset.class);
         assertEquals(saved, ButtonJson.GSON.fromJson(json, Preset.class));
 
@@ -279,6 +281,31 @@ class ButtonStoreTest {
     }
 
     @Test
+    void brokenFileIsNeverOverwrittenWhileItCannotBeMovedAside() throws IOException {
+        for (String broken : List.of("{ definitely not valid json", "{\"presets\": []}")) {
+            Path file = tempDir.resolve("inventory_buttons.json");
+            Files.writeString(file, broken, StandardCharsets.UTF_8);
+            Path backup = tempDir.resolve("inventory_buttons.json.corrupt");
+            Path blocker = backup.resolve("blocker"); // A folder with something in it cannot be replaced.
+            Files.deleteIfExists(backup);
+            Files.createDirectories(blocker);
+
+            ButtonStore store = new ButtonStore(file);
+            store.load();
+            store.setData(ButtonStore.createDefaultStoreData());
+            AtomicFiles.awaitWrites();
+            assertEquals(ButtonStore.STARTER_PRESET_ID, store.getActivePreset().id());
+            assertEquals(broken, Files.readString(file));
+
+            Files.delete(blocker);
+            store.setData(ButtonStore.createDefaultStoreData());
+            AtomicFiles.awaitWrites();
+            assertEquals(broken, Files.readString(backup));
+            assertTrue(Files.readString(file).contains(ButtonStore.STARTER_PRESET_ID));
+        }
+    }
+
+    @Test
     void switchPresetMatchesByIdOrCaseInsensitiveNameAndPersists() throws IOException {
         Path file = tempDir.resolve("presets.json");
         Preset starter = ButtonStore.createStarterPreset();
@@ -321,5 +348,52 @@ class ButtonStoreTest {
         assertEquals(4, data.activePreset().buttons().stream().map(ShortcutButton::id).distinct().count());
         assertEquals(2, data.presets().stream().map(Preset::id).distinct().count());
         assertEquals("hub", data.presets().getLast().buttons().getFirst().id()); // Only unique within a preset.
+    }
+
+    @Test
+    void defaultMenusAreSavedAndTakenFromTheButtonsWhenMissing() {
+        ShowIn storage = new ShowIn(ScreenScope.NOT_IN, List.of(MenuTitle.containing("Ender Chest")));
+        ShowIn bazaar = new ShowIn(ScreenScope.ONLY_IN, List.of(new MenuTitle("^Bazaar", true)));
+        Preset preset = new Preset("p", "P", List.of(), List.of()).withDefaultShowIn(storage).withShowIn(bazaar);
+        String json = ButtonJson.GSON.toJson(preset, Preset.class);
+        assertEquals(storage, ButtonJson.GSON.fromJson(json, Preset.class).defaultShowIn());
+        assertEquals(bazaar, ButtonJson.GSON.fromJson(json, Preset.class).showIn());
+
+        String old = """
+                {"id": "p", "buttons": [{"id": "a", "scope": "PLAYER_INVENTORY_ONLY"}]}
+                """;
+        assertEquals(
+                ScreenScope.PLAYER_INVENTORY_ONLY,
+                ButtonJson.GSON.fromJson(old, Preset.class).defaultShowIn().scope());
+        // Taking this from the buttons would hide any that are changed later.
+        assertEquals(ShowIn.EVERYWHERE, ButtonJson.GSON.fromJson(old, Preset.class).showIn());
+    }
+
+    @Test
+    void recentMenusKeepTheNewestAndCountPagesAsOne() {
+        RecentMenus menus = new RecentMenus();
+        assertTrue(menus.add("Ender Chest (1/9)"));
+        assertTrue(menus.add("Bazaar"));
+        assertFalse(menus.add("Ender Chest (2/9)"));
+        assertEquals(List.of("Ender Chest (2/9)", "Bazaar"), menus.newestFirst());
+
+        for (int i = 0; i < 2 * RecentMenus.MAX; i++) {
+            menus.add("Menu " + i);
+        }
+        assertEquals(RecentMenus.MAX, menus.newestFirst().size());
+        assertEquals("Menu " + (2 * RecentMenus.MAX - 1), menus.newestFirst().getFirst());
+    }
+
+    @Test
+    void recentMenusSurviveARestartAndADamagedFile() throws IOException {
+        Path file = tempDir.resolve(RecentMenus.FILE_NAME);
+        RecentMenus menus = new RecentMenus();
+        menus.add("Bazaar");
+        menus.add("Auction House");
+        Files.writeString(file, menus.toJson());
+        assertEquals(List.of("Auction House", "Bazaar"), RecentMenus.load(file).newestFirst());
+
+        Files.writeString(file, "{broken");
+        assertTrue(RecentMenus.load(file).newestFirst().isEmpty());
     }
 }

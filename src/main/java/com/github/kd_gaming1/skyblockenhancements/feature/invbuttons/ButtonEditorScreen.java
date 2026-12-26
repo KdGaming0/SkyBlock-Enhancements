@@ -96,6 +96,7 @@ public final class ButtonEditorScreen extends Screen {
         compact = sidebarX < EditorCanvas.PREVIEW_W + 2 * EditorCanvas.PREVIEW_MARGIN;
         canvasW = compact ? width : sidebarX - 6;
         canvas.setPreviewOnly(isMakingPreset() ? newPresetPanel.startingButtons() : null);
+        canvas.updatePreview();
         // The hints make way for docked rows, unless those do not fit either way.
         int canvasH = height - EditorToolbar.HEIGHT;
         int minCanvasH = canvas.previewHeight() + 2 * EditorCanvas.PREVIEW_MARGIN;
@@ -478,7 +479,9 @@ public final class ButtonEditorScreen extends Screen {
                 return true;
             }
             if (event.isConfirmation() && typing) {
-                createPreset();
+                if (!super.keyPressed(event)) {
+                    createPreset();
+                }
                 return true;
             }
             return super.keyPressed(event);
@@ -504,7 +507,10 @@ public final class ButtonEditorScreen extends Screen {
             }
         }
         if (typing && (event.isEscape() || event.isConfirmation())) {
-            setFocused(null);
+            // On 26.4 a field reached with the arrow keys needs Enter to start typing.
+            if (event.isEscape() || !super.keyPressed(event)) {
+                setFocused(null);
+            }
             return true;
         }
         if (focusedControl() != null && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())) {
@@ -553,6 +559,7 @@ public final class ButtonEditorScreen extends Screen {
     /** Shows the sidebar for a button that was just added, ready to type its name. */
     private void showNewButton() {
         inspector.resetTrigger();
+        canvas.switchToShow(session.selected());
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
         refresh();
         EditBox name = focusField(text("label"));
@@ -588,6 +595,13 @@ public final class ButtonEditorScreen extends Screen {
             Placement free = canvas.anchorAtCurrentPosition(selected);
             session.editSelected(button -> button.withPlacement(free));
         }
+    }
+
+    /** Selects a button that the current preview may not show. */
+    void selectFromList(String buttonId) {
+        session.select(buttonId);
+        canvas.switchToShow(session.selected());
+        refresh();
     }
 
     void openIconPicker() {
