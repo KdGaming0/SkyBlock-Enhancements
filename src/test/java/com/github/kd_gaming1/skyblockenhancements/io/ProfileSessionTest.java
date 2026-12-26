@@ -10,6 +10,7 @@ import java.util.Queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProfileSessionTest {
@@ -49,6 +50,9 @@ class ProfileSessionTest {
         session.onProfileSeen("profile-a");
         assertTrue(store.isLocked(3));
         assertFalse(store.isLocked(4));
+
+        // Switching profiles writes in the background; finish before @TempDir is deleted.
+        AtomicFiles.awaitWrites();
     }
 
     @Test
@@ -92,11 +96,9 @@ class ProfileSessionTest {
         assertEquals(
                 "12345678-1234-1234-1234-123456789abc",
                 ProfileIdRequester.extractProfileId("profile id: 12345678-1234-1234-1234-123456789abc"));
-        assertEquals(
-                null,
+        assertNull(
                 ProfileIdRequester.extractProfileId("[mvp+] player: profile id: 12345678-1234-1234-1234-123456789abc"));
-        assertEquals(
-                null,
+        assertNull(
                 ProfileIdRequester.extractProfileId("profile id: ------------------------------------"));
     }
 

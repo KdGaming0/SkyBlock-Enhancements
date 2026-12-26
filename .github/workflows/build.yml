@@ -67,6 +67,15 @@ jobs:
       - name: Build
         run: ./gradlew ":${{ matrix.project }}:build"
 
+      # The log only shows a shortened error for failed tests; the report has the full one.
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-${{ matrix.project }}
+          path: versions/${{ matrix.project }}/build/reports/tests/test/
+          if-no-files-found: ignore
+
       - name: Find the jar name
         id: jar
         run: |
