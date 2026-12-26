@@ -1,0 +1,476 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonSerializationContext;
+import com.google.gson.JsonSerializer;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * JSON format for {@link ButtonModel}. Unknown icon and action types are preserved as raw JSON so
+ * layouts saved by a newer version survive a round trip.
+ */
+public final class ButtonJson {
+
+    public static final Gson GSON = createGson(true);
+    public static final Gson COMPACT_GSON = createGson(false);
+
+    private ButtonJson() {}
+
+    private static Gson createGson(boolean pretty) {
+        GsonBuilder builder = new GsonBuilder()
+                .registerTypeAdapter(Placement.class, new PlacementAdapter())
+                .registerTypeAdapter(IconSpec.class, new IconSpecAdapter())
+                .registerTypeAdapter(ButtonAction.class, new ButtonActionAdapter())
+                .registerTypeAdapter(ShortcutButton.class, new ShortcutButtonAdapter())
+                .registerTypeAdapter(Preset.class, new PresetAdapter())
+                .registerTypeAdapter(StoreData.class, new StoreDataAdapter());
+        if (pretty) {
+            builder.setPrettyPrinting();
+        }
+        return builder.create();
+    }
+
+    private static final class PlacementAdapter implements JsonSerializer<Placement>, JsonDeserializer<Placement> {
+        @Override
+        public JsonElement serialize(Placement src, Type typeOfSrc, JsonSerializationContext ctx) {
+            JsonObject obj = new JsonObject();
+            switch (src) {
+                case Anchored a -> {
+                    obj.addProperty("type", "anchored");
+                    obj.addProperty("anchor", a.anchor().name());
+                    obj.addProperty("offsetX", a.offsetX());
+                    obj.addProperty("offsetY", a.offsetY());
+                    if (a.cornerPicked()) {
+                        obj.addProperty("cornerPicked", true);
+                    }
+                }
+                case Docked d -> {
+                    obj.addProperty("type", "docked");
+                    obj.addProperty("edge", d.edge().name());
+                    obj.addProperty("group", d.group());
+                    obj.addProperty("order", d.order());
+                    obj.addProperty("offsetX", d.offsetX());
+                    obj.addProperty("offsetY", d.offsetY());
+                }
+            }
+            return obj;
+        }
+
+        @Override
+        public Placement deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx) {
+            if (json == null || !json.isJsonObject()) {
+                return new Anchored(Anchor.TOP_LEFT, 0, -24);
+            }
+            JsonObject obj = json.getAsJsonObject();
+            String type = getString(obj, "type", "anchored").toLowerCase(Locale.ROOT);
+            if ("docked".equals(type)) {
+                DockEdge edge = parseEnum(DockEdge.class, getString(obj, "edge", null), DockEdge.TOP);
+                return new Docked(
+                        edge,
+                        getInt(obj, "group", 0),
+                        getInt(obj, "order", 0),
+                        getInt(obj, "offsetX", 0),
+                        getInt(obj, "offsetY", 0));
+            }
+            Anchor anchor = parseEnum(Anchor.class, getString(obj, "anchor", null), Anchor.TOP_LEFT);
+            return new Anchored(
+                    anchor,
+                    getInt(obj, "offsetX", 0),
+                    getInt(obj, "offsetY", -24),
+                    getBoolean(obj, "cornerPicked", false));
+        }
+    }
+
+    private static final class IconSpecAdapter implements JsonSerializer<IconSpec>, JsonDeserializer<IconSpec> {
+        @Override
+        public JsonElement serialize(IconSpec src, Type typeOfSrc, JsonSerializationContext ctx) {
+            if (src instanceof UnknownIcon unknown) {
+                return unknown.raw();
+            }
+            JsonObject obj = new JsonObject();
+            switch (src) {
+                case VanillaIcon v -> {
+                    obj.addProperty("type", "vanilla");
+                    obj.addProperty("itemId", v.itemId());
+                    if (v.glint()) {
+                        obj.addProperty("glint", true);
+                    }
+                    if (v.dyeColor() != null) {
+                        obj.addProperty("dyeColor", v.dyeColor());
+                    }
+                }
+                case SkyblockIcon s -> {
+                    obj.addProperty("type", "skyblock");
+                    obj.addProperty("skyblockId", s.skyblockId());
+                    obj.addProperty("itemId", s.itemId());
+                    if (s.itemModel() != null) {
+                        obj.addProperty("itemModel", s.itemModel());
+                    }
+                    if (s.customModelData() != null) {
+                        obj.addProperty("customModelData", s.customModelData());
+                    }
+                    if (s.skullTexture() != null) {
+                        obj.addProperty("skullTexture", s.skullTexture());
+                    }
+                    if (s.dyeColor() != null) {
+                        obj.addProperty("dyeColor", s.dyeColor());
+                    }
+                    if (s.glint()) {
+                        obj.addProperty("glint", true);
+                    }
+                }
+                case SkullIcon k -> {
+                    obj.addProperty("type", "skull");
+                    obj.addProperty("textureBase64", k.textureBase64());
+                }
+                case CustomImageIcon c -> {
+                    obj.addProperty("type", "custom_image");
+                    obj.addProperty("fileName", c.fileName());
+                }
+                case UnknownIcon _ -> {}
+            }
+            return obj;
+        }
+
+        @Override
+        public IconSpec deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx) {
+            if (json == null || !json.isJsonObject()) {
+                return new VanillaIcon("minecraft:stone");
+            }
+            JsonObject obj = json.getAsJsonObject();
+            String type = getString(obj, "type", "vanilla");
+            return switch (type.toLowerCase(Locale.ROOT)) {
+                case "vanilla" -> new VanillaIcon(
+                        getString(obj, "itemId", "minecraft:stone"),
+                        getBoolean(obj, "glint", false),
+                        getNullableInt(obj, "dyeColor"));
+                case "skyblock" -> new SkyblockIcon(
+                        getString(obj, "skyblockId", ""),
+                        getString(obj, "itemId", "minecraft:stone"),
+                        getString(obj, "itemModel", null),
+                        getNullableInt(obj, "customModelData"),
+                        getString(obj, "skullTexture", null),
+                        getNullableInt(obj, "dyeColor"),
+                        getBoolean(obj, "glint", false));
+                case "skull" -> new SkullIcon(getString(obj, "textureBase64", ""));
+                case "custom_image" -> new CustomImageIcon(getString(obj, "fileName", ""));
+                default -> new UnknownIcon(type, obj);
+            };
+        }
+    }
+
+    private static final class ButtonActionAdapter
+            implements JsonSerializer<ButtonAction>, JsonDeserializer<ButtonAction> {
+        @Override
+        public JsonElement serialize(ButtonAction src, Type typeOfSrc, JsonSerializationContext ctx) {
+            if (src instanceof UnknownAction unknown) {
+                return unknown.raw();
+            }
+            JsonObject obj = new JsonObject();
+            switch (src) {
+                case RunCommand a -> {
+                    obj.addProperty("type", "run_command");
+                    obj.addProperty("command", a.command());
+                }
+                case CopyText a -> {
+                    obj.addProperty("type", "copy_text");
+                    obj.addProperty("text", a.text());
+                }
+                case OpenUrl a -> {
+                    obj.addProperty("type", "open_url");
+                    obj.addProperty("url", a.url());
+                }
+                case SwitchPreset a -> {
+                    obj.addProperty("type", "switch_preset");
+                    obj.addProperty("presetId", a.presetId());
+                }
+                case OpenScreen a -> {
+                    obj.addProperty("type", "open_screen");
+                    obj.addProperty("target", a.target());
+                }
+                case ToggleSetting a -> {
+                    obj.addProperty("type", "toggle_setting");
+                    obj.addProperty("setting", a.setting());
+                }
+                case UnknownAction _ -> {}
+            }
+            return obj;
+        }
+
+        @Override
+        public ButtonAction deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx) {
+            if (json == null || !json.isJsonObject()) {
+                return new UnknownAction("invalid", new JsonObject());
+            }
+            JsonObject obj = json.getAsJsonObject();
+            String type = getString(obj, "type", "");
+            return switch (type.toLowerCase(Locale.ROOT)) {
+                case "run_command" -> new RunCommand(getString(obj, "command", ""));
+                case "copy_text" -> new CopyText(getString(obj, "text", ""));
+                case "open_url" -> new OpenUrl(getString(obj, "url", ""));
+                case "switch_preset" -> new SwitchPreset(getString(obj, "presetId", ""));
+                case "open_screen" -> new OpenScreen(getString(obj, "target", ""));
+                case "toggle_setting" -> new ToggleSetting(getString(obj, "setting", ""));
+                default -> new UnknownAction(type.isEmpty() ? "unknown" : type, obj);
+            };
+        }
+    }
+
+    private static final class ShortcutButtonAdapter
+            implements JsonSerializer<ShortcutButton>, JsonDeserializer<ShortcutButton> {
+        @Override
+        public JsonElement serialize(ShortcutButton src, Type typeOfSrc, JsonSerializationContext ctx) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("id", src.id());
+            obj.addProperty("label", src.label());
+            obj.add("placement", ctx.serialize(src.placement(), Placement.class));
+            obj.addProperty("size", src.size());
+            obj.add("icon", ctx.serialize(src.icon(), IconSpec.class));
+            obj.addProperty("style", src.style().name());
+            obj.addProperty("color", src.color());
+            obj.addProperty("scope", src.scope().name());
+            if (src.titleFilter() != null) {
+                obj.addProperty("titleFilter", src.titleFilter());
+            }
+            JsonObject actionsObj = new JsonObject();
+            for (ClickTrigger trigger : ClickTrigger.values()) {
+                ButtonAction action = src.actions().get(trigger);
+                if (action != null) {
+                    actionsObj.add(trigger.name(), ctx.serialize(action, ButtonAction.class));
+                }
+            }
+            obj.add("actions", actionsObj);
+            return obj;
+        }
+
+        @Override
+        public ShortcutButton deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx)
+                throws JsonParseException {
+            if (json == null || !json.isJsonObject()) {
+                throw new JsonParseException("Expected ShortcutButton object");
+            }
+            JsonObject obj = json.getAsJsonObject();
+            String id = getString(obj, "id", "button");
+            String label = getString(obj, "label", "");
+            Placement placement = obj.has("placement")
+                    ? ctx.deserialize(obj.get("placement"), Placement.class)
+                    : new Anchored(Anchor.TOP_LEFT, 0, -24);
+            int size = getInt(obj, "size", ButtonModel.DEFAULT_BUTTON_SIZE);
+            IconSpec icon = obj.has("icon")
+                    ? ctx.deserialize(obj.get("icon"), IconSpec.class)
+                    : new VanillaIcon("minecraft:stone");
+            ButtonStyle style = parseEnum(ButtonStyle.class, getString(obj, "style", null), ButtonStyle.VANILLA);
+            ScreenScope scope = parseEnum(ScreenScope.class, getString(obj, "scope", null), ScreenScope.ALL_CONTAINERS);
+            String titleFilter = getString(obj, "titleFilter", null);
+
+            EnumMap<ClickTrigger, ButtonAction> actions = new EnumMap<>(ClickTrigger.class);
+            if (obj.has("actions") && obj.get("actions").isJsonObject()) {
+                for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("actions").entrySet()) {
+                    ClickTrigger trigger = parseEnum(ClickTrigger.class, entry.getKey(), null);
+                    if (trigger != null && entry.getValue() != null && entry.getValue().isJsonObject()) {
+                        actions.put(trigger, ctx.deserialize(entry.getValue(), ButtonAction.class));
+                    }
+                }
+            }
+
+            int color = getInt(obj, "color", ButtonModel.DEFAULT_BUTTON_COLOR);
+            return new ShortcutButton(id, label, placement, size, icon, style, scope, titleFilter, actions, color);
+        }
+    }
+
+    private static final class PresetAdapter implements JsonSerializer<Preset>, JsonDeserializer<Preset> {
+        @Override
+        public JsonElement serialize(Preset src, Type typeOfSrc, JsonSerializationContext ctx) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("id", src.id());
+            obj.addProperty("name", src.name());
+            if (!src.areas().isEmpty()) {
+                JsonArray areasArr = new JsonArray();
+                for (String area : src.areas()) {
+                    areasArr.add(area);
+                }
+                obj.add("areas", areasArr);
+            }
+            obj.addProperty("defaultStyle", src.defaultStyle().name());
+            obj.addProperty("defaultSize", src.defaultSize());
+            obj.addProperty("defaultColor", src.defaultColor());
+            JsonArray buttonsArr = new JsonArray();
+            for (ShortcutButton button : src.buttons()) {
+                buttonsArr.add(ctx.serialize(button, ShortcutButton.class));
+            }
+            obj.add("buttons", buttonsArr);
+            return obj;
+        }
+
+        @Override
+        public Preset deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx)
+                throws JsonParseException {
+            if (json == null || !json.isJsonObject()) {
+                throw new JsonParseException("Expected Preset object");
+            }
+            JsonObject obj = json.getAsJsonObject();
+            String id = getString(obj, "id", "default");
+            String name = getString(obj, "name", id);
+
+            List<String> areas = new ArrayList<>();
+            if (obj.has("areas") && obj.get("areas").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("areas")) {
+                    if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+                        String area = el.getAsString();
+                        if (!area.isBlank()) {
+                            areas.add(area);
+                        }
+                    }
+                }
+            }
+
+            List<ShortcutButton> buttons = new ArrayList<>();
+            if (obj.has("buttons") && obj.get("buttons").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("buttons")) {
+                    if (el.isJsonObject()) {
+                        buttons.add(ctx.deserialize(el, ShortcutButton.class));
+                    }
+                }
+            }
+
+            Preset preset = new Preset(id, name, areas, buttons);
+            return new Preset(
+                    id,
+                    name,
+                    areas,
+                    buttons,
+                    parseEnum(ButtonStyle.class, getString(obj, "defaultStyle", null), preset.defaultStyle()),
+                    getInt(obj, "defaultSize", preset.defaultSize()),
+                    getInt(obj, "defaultColor", preset.defaultColor()));
+        }
+    }
+
+    private static final class StoreDataAdapter implements JsonSerializer<StoreData>, JsonDeserializer<StoreData> {
+        @Override
+        public JsonElement serialize(StoreData src, Type typeOfSrc, JsonSerializationContext ctx) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("schemaVersion", src.schemaVersion());
+            obj.addProperty("activePresetId", src.activePresetId());
+            obj.addProperty("autoSwitchPresets", src.autoSwitchPresets());
+            JsonArray presetsArr = new JsonArray();
+            for (Preset preset : src.presets()) {
+                presetsArr.add(ctx.serialize(preset, Preset.class));
+            }
+            obj.add("presets", presetsArr);
+            return obj;
+        }
+
+        @Override
+        public StoreData deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx)
+                throws JsonParseException {
+            if (json == null || !json.isJsonObject()) {
+                throw new JsonParseException("Expected StoreData root object");
+            }
+            JsonObject obj = json.getAsJsonObject();
+            int schemaVersion = getInt(obj, "schemaVersion", ButtonModel.CURRENT_SCHEMA_VERSION);
+            String activePresetId = getString(obj, "activePresetId", "");
+            boolean autoSwitch = getBoolean(obj, "autoSwitchPresets", false);
+
+            List<Preset> presets = new ArrayList<>();
+            if (obj.has("presets") && obj.get("presets").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("presets")) {
+                    if (el.isJsonObject()) {
+                        presets.add(ctx.deserialize(el, Preset.class));
+                    }
+                }
+            }
+
+            return new StoreData(schemaVersion, activePresetId, autoSwitch, presets);
+        }
+    }
+
+    // ── Safe JSON helpers ──────────────────────────────────────────────────────
+
+    private static String getString(JsonObject obj, String key, String fallback) {
+        JsonElement el = obj.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+            return el.getAsString();
+        }
+        return fallback;
+    }
+
+    private static int getInt(JsonObject obj, String key, int fallback) {
+        JsonElement el = obj.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
+            try {
+                return el.getAsInt();
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static Integer getNullableInt(JsonObject obj, String key) {
+        JsonElement el = obj.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
+            try {
+                return el.getAsInt();
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static boolean getBoolean(JsonObject obj, String key, boolean fallback) {
+        JsonElement el = obj.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean()) {
+            return el.getAsBoolean();
+        }
+        return fallback;
+    }
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> enumType, String raw, E fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Enum.valueOf(enumType, raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
+    }
+}

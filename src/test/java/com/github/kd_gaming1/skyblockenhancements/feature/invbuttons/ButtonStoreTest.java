@@ -1,0 +1,308 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ButtonStoreTest {
+
+    @TempDir
+    Path tempDir;
+
+    /** Saves run in the background, and one still running would make the temp folder cleanup fail. */
+    @AfterEach
+    void finishWrites() {
+        AtomicFiles.awaitWrites();
+    }
+
+    @Test
+    void missingFileCreatesStarterPresetAndPersists() {
+        Path file = tempDir.resolve("inventory_buttons.json");
+        ButtonStore store = new ButtonStore(file);
+        store.load();
+        AtomicFiles.awaitWrites();
+
+        assertTrue(Files.exists(file));
+        Preset active = store.getActivePreset();
+        assertNotNull(active);
+        assertEquals(ButtonStore.STARTER_PRESET_ID, active.id());
+        assertFalse(active.buttons().isEmpty());
+
+        ButtonStore reloaded = new ButtonStore(file);
+        reloaded.load();
+        assertEquals(store.getData(), reloaded.getData());
+    }
+
+    @Test
+    void saveLoadRoundTripPreservesAllFields() throws IOException {
+        Path file = tempDir.resolve("inventory_buttons.json");
+
+        ShortcutButton b1 = new ShortcutButton(
+                "btn_hub",
+                "Hub",
+                new Anchored(Anchor.TOP_RIGHT, -22, -24),
+                22,
+                new VanillaIcon("minecraft:compass", true, 0x33AAFF),
+                ButtonStyle.FLAT_DARK,
+                ScreenScope.PLAYER_INVENTORY_ONLY,
+                "SkyBlock Menu",
+                Map.of(
+                        ClickTrigger.LEFT, new RunCommand("/warp hub"),
+                        ClickTrigger.RIGHT, new CopyText("https://sky.shiiyu.moe/stats/{player}"),
+                        ClickTrigger.SHIFT_LEFT, new OpenUrl("https://wiki.hypixel.net"),
+                        ClickTrigger.SHIFT_RIGHT, new SwitchPreset("dungeons"),
+                        ClickTrigger.MIDDLE, new ToggleSetting("enableFullbright")));
+
+        ShortcutButton b2 = new ShortcutButton(
+                "btn_sb",
+                "Hyperion",
+                new Docked(DockEdge.LEFT, 1, 2, -4, 6),
+                20,
+                new SkyblockIcon("HYPERION", "minecraft:iron_sword", "hypixel_skyblock:hyperion", 7, null, null, true),
+                ButtonStyle.TRANSPARENT,
+                ScreenScope.ALL_CONTAINERS,
+                null,
+                Map.of(ClickTrigger.LEFT, new OpenScreen("editor")));
+
+        ShortcutButton b3 = new ShortcutButton(
+                "btn_skull",
+                "Custom Skull",
+                new Anchored(Anchor.BOTTOM_LEFT, 0, 4),
+                18,
+                new SkullIcon("eyJ0ZXh0dXJlcyI6e319"),
+                ButtonStyle.SLOT,
+                ScreenScope.ALL_CONTAINERS,
+                null,
+                Map.of());
+
+        ShortcutButton b4 = new ShortcutButton(
+                "btn_png",
+                "Custom PNG",
+                new Anchored(Anchor.BOTTOM_RIGHT, 4, 4),
+                24,
+                new CustomImageIcon("warp.png"),
+                ButtonStyle.TRANSPARENT,
+                ScreenScope.ALL_CONTAINERS,
+                null,
+                Map.of());
+
+        Preset main = new Preset("main", "Main", List.of("Hub", "Private Island"), List.of(b1, b2));
+        Preset dungeons = new Preset("dungeons", "Dungeons", List.of("Dungeon"), List.of(b3, b4));
+        StoreData original = new StoreData(ButtonModel.CURRENT_SCHEMA_VERSION, "dungeons", true, List.of(main, dungeons));
+
+        ButtonStore writer = new ButtonStore(file);
+        writer.setDataSync(original);
+
+        ButtonStore reader = new ButtonStore(file);
+        reader.load();
+
+        assertEquals(original, reader.getData());
+        assertEquals("dungeons", reader.getActivePreset().id());
+    }
+
+    @Test
+    void aPickedCornerIsSaved() {
+        for (boolean picked : new boolean[] {true, false}) {
+            Placement placement = new Anchored(Anchor.BOTTOM_LEFT, 3, -4, picked);
+            String json = ButtonJson.GSON.toJson(placement, Placement.class);
+            assertEquals(placement, ButtonJson.GSON.fromJson(json, Placement.class));
+        }
+    }
+
+    @Test
+    void defaultLookIsSavedAndTakenFromTheButtonsWhenMissing() {
+        ShortcutButton big = new ShortcutButton(
+                "b", "", null, 26, null, ButtonStyle.SLOT, null, null, Map.of(), 0xABCDEF);
+        Preset saved = new Preset("p", "P", List.of(), List.of(big), ButtonStyle.TRANSPARENT, 18, 0x123456);
+        String json = ButtonJson.GSON.toJson(saved, Preset.class);
+        assertEquals(saved, ButtonJson.GSON.fromJson(json, Preset.class));
+
+        // Layouts saved before presets had a default look.
+        JsonObject old = ButtonJson.GSON.fromJson(json, JsonObject.class);
+        old.remove("defaultStyle");
+        old.remove("defaultSize");
+        old.remove("defaultColor");
+        Preset loaded = ButtonJson.GSON.fromJson(old, Preset.class);
+        assertEquals(ButtonStyle.SLOT, loaded.defaultStyle());
+        assertEquals(26, loaded.defaultSize());
+        assertEquals(ButtonModel.DEFAULT_BUTTON_COLOR, loaded.defaultColor());
+    }
+
+    @Test
+    void unknownActionAndIconTypesArePreservedVerbatimOnRoundTrip() throws IOException {
+        Path file = tempDir.resolve("future_v22.json");
+        String futureJson = """
+                {
+                  "schemaVersion": 2,
+                  "activePresetId": "default",
+                  "autoSwitchPresets": false,
+                  "presets": [
+                    {
+                      "id": "default",
+                      "name": "Future Layout",
+                      "buttons": [
+                        {
+                          "id": "folder_warps",
+                          "label": "Warps Folder",
+                          "placement": { "type": "anchored", "anchor": "TOP_LEFT", "offsetX": 0, "offsetY": -24 },
+                          "size": 20,
+                          "icon": { "type": "animated_sprite", "sheet": "warps.png", "fps": 12 },
+                          "style": "VANILLA",
+                          "scope": "ALL_CONTAINERS",
+                          "actions": {
+                            "LEFT": {
+                              "type": "open_folder",
+                              "folderId": "warps",
+                              "columns": 3,
+                              "children": ["hub", "garden"]
+                            }
+                          }
+                        },
+                        {
+                          "id": "mixed_btn",
+                          "label": "Mixed",
+                          "placement": { "type": "anchored", "anchor": "TOP_LEFT", "offsetX": 22, "offsetY": -24 },
+                          "size": 20,
+                          "icon": { "type": "vanilla", "itemId": "minecraft:compass" },
+                          "style": "VANILLA",
+                          "scope": "ALL_CONTAINERS",
+                          "actions": {
+                            "LEFT": { "type": "run_command", "command": "/warp hub" },
+                            "RIGHT": { "type": "open_folder", "folderId": "quick" }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """;
+        Files.writeString(file, futureJson, StandardCharsets.UTF_8);
+
+        ButtonStore store = new ButtonStore(file);
+        store.load();
+
+        assertEquals(2, store.getData().schemaVersion());
+        List<ShortcutButton> buttons = store.getActiveButtons();
+        assertEquals(2, buttons.size());
+
+        ShortcutButton folderBtn = buttons.get(0);
+        assertTrue(folderBtn.isDisabledUnknown());
+        UnknownIcon unknownIcon = assertInstanceOf(UnknownIcon.class, folderBtn.icon());
+        assertEquals("animated_sprite", unknownIcon.type());
+
+        ButtonAction leftAction = folderBtn.actionFor(ClickTrigger.LEFT);
+        UnknownAction unknownAction = assertInstanceOf(UnknownAction.class, leftAction);
+        assertEquals("open_folder", unknownAction.type());
+        assertFalse(unknownAction.isSupported());
+
+        ShortcutButton mixedBtn = buttons.get(1);
+        assertFalse(mixedBtn.isDisabledUnknown());
+        assertInstanceOf(RunCommand.class, mixedBtn.actionFor(ClickTrigger.LEFT));
+        assertInstanceOf(UnknownAction.class, mixedBtn.actionFor(ClickTrigger.RIGHT));
+
+        // Re-save and verify every unknown JSON field survived verbatim.
+        store.saveSync();
+        JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject savedFolderBtn = root.getAsJsonArray("presets")
+                .get(0).getAsJsonObject()
+                .getAsJsonArray("buttons")
+                .get(0).getAsJsonObject();
+
+        JsonObject savedIcon = savedFolderBtn.getAsJsonObject("icon");
+        assertEquals("animated_sprite", savedIcon.get("type").getAsString());
+        assertEquals("warps.png", savedIcon.get("sheet").getAsString());
+        assertEquals(12, savedIcon.get("fps").getAsInt());
+
+        JsonObject savedAction = savedFolderBtn.getAsJsonObject("actions").getAsJsonObject("LEFT");
+        assertEquals("open_folder", savedAction.get("type").getAsString());
+        assertEquals("warps", savedAction.get("folderId").getAsString());
+        assertEquals(3, savedAction.get("columns").getAsInt());
+        JsonArray children = savedAction.getAsJsonArray("children");
+        assertEquals(2, children.size());
+        assertEquals("hub", children.get(0).getAsString());
+        assertEquals("garden", children.get(1).getAsString());
+    }
+
+    @Test
+    void corruptFileIsQuarantinedAndResetToStarter() throws IOException {
+        Path file = tempDir.resolve("inventory_buttons.json");
+        Files.writeString(file, "{ definitely not valid json", StandardCharsets.UTF_8);
+
+        ButtonStore store = new ButtonStore(file);
+        store.load();
+        AtomicFiles.awaitWrites();
+
+        assertTrue(Files.exists(tempDir.resolve("inventory_buttons.json.corrupt")));
+        assertTrue(Files.exists(file));
+        assertEquals(ButtonStore.STARTER_PRESET_ID, store.getActivePreset().id());
+    }
+
+    @Test
+    void switchPresetMatchesByIdOrCaseInsensitiveNameAndPersists() throws IOException {
+        Path file = tempDir.resolve("presets.json");
+        Preset starter = ButtonStore.createStarterPreset();
+        Preset dungeons = new Preset("dungeons", "Dungeon Runs", List.of("Dungeon"), List.of());
+        StoreData initial = new StoreData(
+                ButtonModel.CURRENT_SCHEMA_VERSION, starter.id(), false, List.of(starter, dungeons));
+
+        ButtonStore store = new ButtonStore(file);
+        store.setDataSync(initial);
+
+        assertNull(store.switchPreset("nonexistent"));
+        assertEquals("starter", store.getActivePreset().id());
+
+        Preset byName = store.switchPreset("dungeon runs");
+        assertNotNull(byName);
+        assertEquals("dungeons", byName.id());
+        AtomicFiles.awaitWrites();
+
+        ButtonStore reloaded = new ButtonStore(file);
+        reloaded.load();
+        assertEquals("dungeons", reloaded.getActivePreset().id());
+
+        Preset byId = reloaded.switchPreset("starter");
+        assertNotNull(byId);
+        assertEquals("starter", reloaded.getActivePreset().id());
+    }
+}
