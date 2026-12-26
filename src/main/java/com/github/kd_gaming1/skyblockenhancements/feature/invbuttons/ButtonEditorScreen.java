@@ -84,6 +84,7 @@ public final class ButtonEditorScreen extends UiScreen {
         this.inspector = new ButtonInspector(this, session);
         this.presetPanel = new PresetPanel(this, session);
         this.newPresetPanel = new NewPresetPanel(this, session);
+        this.presetPanelOpen = InventoryButtons.getStore().isReadOnly(); // It says so.
     }
 
     // ── Widgets ────────────────────────────────────────────────────────────────

@@ -60,6 +60,11 @@ public final class ButtonStore {
         return data.activePreset();
     }
 
+    /** Whether changes are lost when the game closes, to keep a file that could not be read. */
+    boolean isReadOnly() {
+        return unreadable || brokenFileInPlace;
+    }
+
     public long getRevision() {
         return revision;
     }

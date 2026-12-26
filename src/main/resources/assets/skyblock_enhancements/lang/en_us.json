@@ -271,6 +271,8 @@
   "skyblock_enhancements.invbuttons.editor.scope_info.inventory_edge": "Inventory, %s",
   "skyblock_enhancements.invbuttons.editor.scope_info.some_menus": "Some menus",
   "skyblock_enhancements.invbuttons.editor.scope_info.some_menus_edge": "Some menus, %s",
+  "skyblock_enhancements.invbuttons.editor.section.not_saved": "Changes are not saved",
+  "skyblock_enhancements.invbuttons.editor.not_saved": "Your saved buttons could not be read, so the file is left alone. Changes last until you close the game. Restart to try again.",
   "skyblock_enhancements.invbuttons.editor.menus": "Menus",
   "skyblock_enhancements.invbuttons.editor.choose_menus": "Choose menus…",
   "skyblock_enhancements.invbuttons.editor.no_menus_only_in": "No menus chosen, so it is shown nowhere.",

@@ -53,6 +53,11 @@ final class PresetPanel {
     void build(UiScrollArea area) {
         Preset active = session.activePreset();
         SidebarBuilder builder = new SidebarBuilder(screen, area);
+        if (InventoryButtons.getStore().isReadOnly()) {
+            builder.beginCard(text("section.not_saved"), Component.empty());
+            builder.paragraph(text("not_saved"));
+            builder.endCard();
+        }
         addPreset(builder, active);
         addButtonList(builder, active);
         addDefaults(builder, active);

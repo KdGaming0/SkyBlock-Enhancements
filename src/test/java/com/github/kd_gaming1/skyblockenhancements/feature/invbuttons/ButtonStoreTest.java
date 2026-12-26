@@ -301,6 +301,7 @@ class ButtonStoreTest {
 
         ButtonStore store = new ButtonStore(file);
         store.load();
+        assertTrue(store.isReadOnly());
         store.setData(ButtonStore.createDefaultStoreData());
         AtomicFiles.awaitWrites();
         assertEquals(ButtonStore.STARTER_PRESET_ID, store.getActivePreset().id());
@@ -311,6 +312,7 @@ class ButtonStoreTest {
         store.load();
         AtomicFiles.awaitWrites();
         assertTrue(Files.isRegularFile(file));
+        assertFalse(store.isReadOnly());
     }
 
     @Test
