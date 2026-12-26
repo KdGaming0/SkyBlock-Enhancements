@@ -449,7 +449,7 @@ public final class ButtonEditorScreen extends UiScreen {
             colorPicker.charTyped(event);
             return true;
         }
-        return super.charTyped(event);
+        return popup.isOpen() || super.charTyped(event);
     }
 
     @Override
