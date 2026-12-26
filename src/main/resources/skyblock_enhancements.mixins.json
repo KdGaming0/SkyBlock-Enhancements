@@ -13,6 +13,7 @@
     "fullbright.OptionInstanceSliderButtonMixin",
     "fullbright.OptionsSaveMixin",
     "hideitemframes.HideItemFrameMixin",
+    "invbuttons.InventoryButtonsScreenMixin",
     "nodoublesneak.NoDoubleSneakMixin",
     "potionoverlay.PotionOverlayMixin",
     "resourcepack.PackCompatibilityMixin",

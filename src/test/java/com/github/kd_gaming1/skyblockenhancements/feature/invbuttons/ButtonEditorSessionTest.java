@@ -1,0 +1,429 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockTarget;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class ButtonEditorSessionTest {
+
+    private static ButtonEditorSession newSession() {
+        ButtonEditorSession session = new ButtonEditorSession(ButtonStore.createDefaultStoreData());
+        assertNull(session.selected());
+        session.select(session.activePreset().buttons().getFirst().id());
+        return session;
+    }
+
+    @Test
+    void typingInOneFieldIsASingleUndoStep() {
+        ButtonEditorSession session = newSession();
+        String original = session.selected().label();
+
+        session.editSelected("label", b -> b.withLabel("H"));
+        session.editSelected("label", b -> b.withLabel("Ho"));
+        session.editSelected("label", b -> b.withLabel("Home"));
+        assertEquals("Home", session.selected().label());
+
+        session.undo();
+        assertEquals(original, session.selected().label());
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void unchangedFirstKeystrokeDoesNotSwallowTheUndoStep() {
+        ButtonEditorSession session = newSession();
+        String original = session.selected().label();
+
+        session.editSelected("label", b -> b.withLabel(original));
+        assertFalse(session.canUndo());
+
+        session.editSelected("label", b -> b.withLabel("Changed"));
+        assertTrue(session.canUndo());
+        session.undo();
+        assertEquals(original, session.selected().label());
+    }
+
+    @Test
+    void undoStartsANewTypingRun() {
+        ButtonEditorSession session = newSession();
+        session.editSelected("label", b -> b.withLabel("A"));
+        session.undo();
+        session.editSelected("label", b -> b.withLabel("B"));
+        assertTrue(session.canUndo());
+        assertFalse(session.canRedo());
+    }
+
+    @Test
+    void onlyRealChangesCountAsUnsaved() {
+        ButtonEditorSession session = newSession();
+        session.clearSelection();
+        session.select(session.activePreset().buttons().getLast().id());
+        assertFalse(session.isDirty());
+
+        session.nudgeSelected(1, 0);
+        assertTrue(session.isDirty());
+        session.undo();
+        assertFalse(session.isDirty());
+
+        session.nudgeSelected(1, 0);
+        session.nudgeSelected(-1, 0);
+        assertFalse(session.isDirty());
+    }
+
+    @Test
+    void wholeDragIsASingleUndoStep() {
+        ButtonEditorSession session = newSession();
+        StoreData before = session.data();
+        String id = session.selected().id();
+
+        session.beginLiveEdit();
+        session.previewDrag(id, new Anchored(Anchor.TOP_LEFT, 1, 1));
+        session.previewDrag(id, new Anchored(Anchor.TOP_LEFT, 9, 9));
+        assertFalse(session.canUndo());
+        session.commitLiveEdit();
+
+        assertEquals(new Anchored(Anchor.TOP_LEFT, 9, 9), session.selected().placement());
+        session.undo();
+        assertEquals(before, session.data());
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void duplicateSelectsTheCopyAndDeleteClearsSelection() {
+        ButtonEditorSession session = newSession();
+        String originalId = session.selected().id();
+        int count = session.activePreset().buttons().size();
+
+        session.duplicateSelected();
+        String copyId = session.selected().id();
+        assertNotEquals(originalId, copyId);
+        assertEquals(count + 1, session.activePreset().buttons().size());
+
+        session.deleteSelected();
+        assertNull(session.selected());
+        assertNull(session.findButton(copyId));
+        assertEquals(count, session.activePreset().buttons().size());
+    }
+
+    @Test
+    void presetsCanBeAddedCycledRenamedAndDeleted() {
+        ButtonEditorSession session = newSession();
+        session.createPreset("Second", List.of());
+        assertTrue(session.activePreset().buttons().isEmpty());
+        assertEquals("Second", session.activePreset().name());
+        assertNull(session.selected());
+
+        List<ShortcutButton> basic = ButtonStore.createStarterPreset().buttons();
+        session.createPreset("Third", basic);
+        assertEquals("Third", session.activePreset().name());
+        assertEquals(basic, session.activePreset().buttons());
+        assertEquals(3, session.data().presets().size());
+
+        session.selectPreset(ButtonStore.STARTER_PRESET_ID);
+        assertEquals(ButtonStore.STARTER_PRESET_ID, session.activePreset().id());
+
+        session.renameActivePreset("Main");
+        assertEquals("Main", session.presetDisplayName(ButtonStore.STARTER_PRESET_ID));
+
+        session.deleteActivePreset();
+        assertEquals("Second", session.activePreset().name());
+        assertEquals(2, session.data().presets().size());
+    }
+
+    @Test
+    void aRunOfNudgesIsASingleUndoStep() {
+        ButtonEditorSession session = newSession();
+        StoreData before = session.data();
+        session.nudgeSelected(1, 0);
+        session.nudgeSelected(1, 0);
+        session.nudgeSelected(0, 5);
+        session.undo();
+        assertEquals(before, session.data());
+        assertFalse(session.canUndo());
+
+        // Selecting another button ends the run.
+        session.nudgeSelected(1, 0);
+        session.select(session.activePreset().buttons().getLast().id());
+        session.nudgeSelected(1, 0);
+        session.undo();
+        assertTrue(session.canUndo());
+    }
+
+    @Test
+    void droppingOnAStripReordersItAsOneUndoStep() {
+        ButtonEditorSession session = stripSession();
+        StoreData before = session.data();
+        session.select("a");
+
+        session.beginLiveEdit();
+        session.previewDrag("a", new Anchored(Anchor.TOP_LEFT, 40, -20));
+        session.dropDocked("a", new DockTarget(DockEdge.TOP, 0, 2, 0, 0, 0, 0));
+        session.commitLiveEdit();
+
+        assertEquals(List.of(List.of("b", "c", "a")), topRows(session));
+        session.undo();
+        assertEquals(before, session.data());
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void cancelledDragLeavesNoTrace() {
+        ButtonEditorSession session = stripSession();
+        StoreData before = session.data();
+        session.beginLiveEdit();
+        session.previewDrag("a", new Anchored(Anchor.TOP_LEFT, 40, -20));
+        session.cancelLiveEdit();
+        session.commitLiveEdit();
+        assertEquals(before, session.data());
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void steppersMoveWithinAndBetweenRows() {
+        ButtonEditorSession session = stripSession();
+        session.select("b");
+
+        session.moveSelectedInRow(1);
+        assertEquals(List.of(List.of("a", "c", "b")), topRows(session));
+
+        session.moveSelectedToNextRow(true);
+        assertEquals(List.of(List.of("a", "c"), List.of("b")), topRows(session));
+        assertFalse(session.dockPosition("b").canMoveOutward());
+
+        // Moving the only button of the inner row outward joins the next row instead of skipping it.
+        session.select("a");
+        session.moveSelectedToNextRow(true);
+        session.select("c");
+        session.moveSelectedToNextRow(true);
+        assertEquals(1, topRows(session).size());
+        assertEquals(3, topRows(session).getFirst().size());
+
+        session.moveSelectedToNextRow(true);
+        session.moveSelectedToNextRow(false);
+        assertEquals(1, topRows(session).size());
+    }
+
+    @Test
+    void addedAndDuplicatedButtonsGetTheirOwnPlaceInTheRow() {
+        ButtonEditorSession session = stripSession();
+        session.select("a");
+        session.duplicateSelected();
+        String copy = session.selected().id();
+        session.addButtonAt(DockEdge.TOP, 0, "New");
+        String added = session.selected().id();
+        assertEquals(List.of(List.of("a", copy, "b", "c", added)), topRows(session));
+
+        // Each is one undo step.
+        session.undo();
+        session.undo();
+        assertEquals(List.of(List.of("a", "b", "c")), topRows(session));
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void buttonsCanBeAddedToAnyRow() {
+        ButtonEditorSession session = stripSession();
+        session.addButtonAt(DockEdge.TOP, 1, "New row");
+        String second = session.selected().id();
+        session.addButtonAt(DockEdge.LEFT, 0, "Other edge");
+        assertEquals(new Docked(DockEdge.LEFT, 0, 0, 0, 0), session.selected().placement());
+        assertEquals(List.of(List.of("a", "b", "c"), List.of(second)), topRows(session));
+
+        session.undo();
+        session.undo();
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void newButtonsUseTheDefaultLookNotTheSelectedOne() {
+        ButtonEditorSession session = stripSession();
+        session.select("a");
+        session.editSelected(b -> b.withStyle(ButtonStyle.TRANSPARENT).withSize(24));
+        assertTrue(session.isSelectedCustom());
+        session.addButtonAt(DockEdge.TOP, 0, "Docked");
+        assertEquals(ButtonStyle.VANILLA, session.selected().style());
+        assertEquals(20, session.selected().size());
+        assertFalse(session.isSelectedCustom());
+
+        session.setDefaultSize(26);
+        Anchored place = new Anchored(Anchor.TOP_RIGHT, 12, 34);
+        session.addFreeButton(place, "Free");
+        assertEquals(26, session.selected().size());
+        assertEquals(place, session.selected().placement());
+        session.undo();
+        assertEquals(4, session.activePreset().buttons().size());
+    }
+
+    @Test
+    void changingTheDefaultLookKeepsCustomButtons() {
+        ButtonEditorSession session = stripSession();
+        session.select("a");
+        session.editSelected(b -> b.withSize(30));
+        StoreData before = session.data();
+
+        session.setDefaultStyle(ButtonStyle.FLAT_DARK);
+        session.setDefaultSize(22);
+        session.setDefaultSize(22); // No change, so no undo step.
+        // Only the size of "a" is custom, so its style still follows the default.
+        assertEquals(ButtonStyle.FLAT_DARK, session.findButton("a").style());
+        assertEquals(30, session.findButton("a").size());
+        assertEquals(22, session.findButton("b").size());
+        session.undo();
+        session.undo();
+        assertEquals(before, session.data());
+
+        session.resetSelectedLook();
+        assertFalse(session.isSelectedCustom());
+        assertEquals(20, session.findButton("a").size());
+    }
+
+    @Test
+    void customColorsSurviveANewDefaultColor() {
+        ButtonEditorSession session = stripSession();
+        session.setDefaultStyle(ButtonStyle.COLOR);
+        session.select("a");
+        session.editSelected(b -> b.withColor(0x112233));
+        assertTrue(session.isSelectedCustom());
+        StoreData before = session.data();
+
+        session.beginLiveEdit();
+        session.previewDefaultColor(0xFF0000);
+        session.previewDefaultColor(0x112233); // The same as a custom one, which must not follow along.
+        session.previewDefaultColor(0x00FF00);
+        session.commitLiveEdit();
+        assertEquals(0x112233, session.findButton("a").color());
+        assertEquals(0x00FF00, session.findButton("b").color());
+        session.addButtonAt(DockEdge.TOP, 0, "New");
+        assertEquals(0x00FF00, session.selected().color());
+        session.undo();
+        session.undo();
+        assertEquals(before, session.data());
+
+        session.select("b");
+        session.beginLiveEdit();
+        session.previewSelectedColor(0x445566);
+        assertEquals(0x445566, session.selected().color());
+        session.cancelLiveEdit();
+        assertEquals(before, session.data());
+
+        // A color only counts while it is shown.
+        session.select("a");
+        session.setDefaultStyle(ButtonStyle.SLOT);
+        assertFalse(session.isSelectedCustom());
+    }
+
+    @Test
+    void resettingAllLooksIsOneUndoStep() {
+        ButtonEditorSession session = stripSession();
+        session.select("a");
+        session.editSelected(b -> b.withSize(30));
+        session.select("b");
+        session.editSelected(b -> b.withStyle(ButtonStyle.TRANSPARENT));
+        StoreData before = session.data();
+        session.resetAllLooks();
+        assertTrue(session.activePreset().buttons().stream().noneMatch(session.activePreset()::isCustom));
+        session.undo();
+        assertEquals(before, session.data());
+    }
+
+    @Test
+    void pastingAStyleLeavesTheScopeAlone() {
+        ButtonEditorSession session = stripSession();
+        assertFalse(session.canPasteStyle());
+        session.select("a");
+        session.editSelected(b -> b.withStyle(ButtonStyle.SLOT).withSize(18)
+                .withScope(ScreenScope.PLAYER_INVENTORY_ONLY));
+        session.copyStyle();
+
+        session.select("b");
+        assertTrue(session.canPasteStyle());
+        session.pasteStyle();
+        assertEquals(ButtonStyle.SLOT, session.selected().style());
+        assertEquals(18, session.selected().size());
+        assertEquals(ScreenScope.ALL_CONTAINERS, session.selected().scope());
+    }
+
+    @Test
+    void resettingANudgeRealignsTheButton() {
+        ButtonEditorSession session = stripSession();
+        session.select("b");
+        session.nudgeSelected(3, -2);
+        Docked nudged = (Docked) session.selected().placement();
+        session.resetSelectedNudge();
+        assertEquals(
+                new Docked(nudged.edge(), nudged.group(), nudged.order(), 0, 0), session.selected().placement());
+        session.undo();
+        assertEquals(nudged, session.selected().placement());
+    }
+
+    @Test
+    void duplicatedPresetIsIndependent() {
+        ButtonEditorSession session = stripSession();
+        session.duplicateActivePreset("P Copy");
+        assertEquals("P Copy", session.activePreset().name());
+        session.setDefaultStyle(ButtonStyle.TRANSPARENT);
+
+        session.selectPreset("p");
+        assertEquals(ButtonStyle.VANILLA, session.findButton("a").style());
+    }
+
+    @Test
+    void typingAPresetNameIsOneUndoStepAndNeverBlank() {
+        ButtonEditorSession session = stripSession();
+        session.renameActivePreset("D");
+        session.renameActivePreset("");
+        session.renameActivePreset("Dungeons ");
+        assertEquals("Dungeons", session.activePreset().name());
+
+        session.undo();
+        assertEquals("P", session.activePreset().name());
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    void dockingToAnotherEdgeKeepsTheNudgeOfOtherButtons() {
+        ButtonEditorSession session = stripSession();
+        session.select("b");
+        session.nudgeSelected(3, 0);
+        session.select("a");
+        session.dockSelected(DockEdge.LEFT);
+        assertEquals(new Docked(DockEdge.LEFT, 0, 0, 0, 0), session.selected().placement());
+
+        session.dockSelected(DockEdge.TOP);
+        assertEquals(List.of(List.of("b", "c", "a")), topRows(session));
+        assertEquals(new Docked(DockEdge.TOP, 0, 0, 3, 0), session.findButton("b").placement());
+    }
+
+    /** Buttons a, b and c in one row on the top edge, with a gap and a tie in their saved order. */
+    private static ButtonEditorSession stripSession() {
+        Preset preset = new Preset("p", "P", List.of(), List.of(
+                docked("a", 0), docked("b", 4), docked("c", 4)));
+        return new ButtonEditorSession(new StoreData(1, "p", false, List.of(preset)));
+    }
+
+    private static ShortcutButton docked(String id, int order) {
+        return new ShortcutButton(
+                id, id, new Docked(DockEdge.TOP, 0, order, 0, 0), 20, null, null, null, null, Map.of());
+    }
+
+    private static List<List<String>> topRows(ButtonEditorSession session) {
+        return ButtonLayout.dockRows(session.activePreset().buttons(), DockEdge.TOP).stream()
+                .map(row -> row.stream().map(ShortcutButton::id).toList())
+                .toList();
+    }
+}

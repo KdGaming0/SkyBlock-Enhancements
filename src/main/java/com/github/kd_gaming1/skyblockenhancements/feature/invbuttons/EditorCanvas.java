@@ -1,0 +1,642 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockSlot;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockTarget;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ResolvedButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ScreenGeometry;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.SnapGuide;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.SnapResult;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+//? if >=26.4 {
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
+//?} else {
+/*import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+*///?}
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+/**
+ * The part of {@link ButtonEditorScreen} that shows the buttons around a menu: its preview, the
+ * {@code +} places for new buttons, and dragging.
+ */
+final class EditorCanvas {
+
+    /** Space around the preview that fits one docked row of default-size buttons. */
+    static final int PREVIEW_MARGIN = 24;
+
+    static final int PREVIEW_W = 176;
+
+    private static final Identifier INVENTORY_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
+    private static final Identifier CHEST_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final Identifier RECIPE_BOOK_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/recipe_book.png");
+    private static final Identifier EFFECT_SPRITE =
+            Identifier.withDefaultNamespace("container/inventory/effect_background");
+
+    private static final int INVENTORY_H = 166;
+    private static final int CHEST_H = 222;
+    /** Height of the slots above the player's own in the chest texture. */
+    private static final int CHEST_TOP_H = 125;
+
+    private static final int RECIPE_BOOK_W = 147;
+    /** From the Recipe Book's left side to the inventory's. */
+    private static final int RECIPE_BOOK_OFFSET = 149;
+    /** Vanilla covers the inventory with the Recipe Book on screens narrower than this. */
+    private static final int RECIPE_BOOK_MIN_SCREEN_W = 379;
+
+    private static final int EFFECT_H = 32;
+    /** Room for one docked column of default-size buttons and the screen margin. */
+    private static final int COLUMN_W =
+            ButtonLayout.DEFAULT_EDGE_GAP + ButtonModel.DEFAULT_BUTTON_SIZE + ButtonLayout.SCREEN_MARGIN;
+    /** The outline goes around a button, in the gap to the next one. */
+    private static final int OUTLINE_W = 2;
+    private static final int GRID_DOT_SPACING = 8;
+    private static final int DRAG_START_THRESHOLD = 3;
+
+    private final ButtonEditorSession session;
+
+    private boolean chest;
+    private boolean recipeBook;
+    private boolean effects;
+    /** A button to point out, such as the one hovered in the sidebar's list, or null. */
+    private String highlightedId;
+    /** Shown instead of the active preset's buttons, without reacting to the mouse, or null. */
+    private List<ShortcutButton> previewOnly;
+    /** Snap distance in pixels, or 0 when the grid is off. */
+    private int gridStep;
+    /** Whether free buttons line up with the menu and other buttons while dragging. */
+    private boolean aligning;
+
+    private int width;
+    private int top;
+    private int bottom;
+    private int previewLeft;
+    private int previewTop;
+
+    // Drag state
+    private String draggingButtonId;
+    private double dragPressX;
+    private double dragPressY;
+    private int dragOriginX;
+    private int dragOriginY;
+    private boolean dragActive;
+    /** Only buttons that were docked can dock by dragging, so free ones stay where they are put. */
+    private boolean dragCanDock;
+    private List<SnapGuide> activeGuides = List.of();
+    private DockTarget dockTarget;
+
+    EditorCanvas(ButtonEditorSession session) {
+        this.session = session;
+    }
+
+    // ── Preview options ────────────────────────────────────────────────────────
+
+    boolean isChest() {
+        return chest;
+    }
+
+    void setChest(boolean chest) {
+        this.chest = chest;
+    }
+
+    /** The chest has no Recipe Book, and vanilla has no room for it on narrow screens. */
+    boolean canShowRecipeBook() {
+        return !chest && width >= RECIPE_BOOK_MIN_SCREEN_W;
+    }
+
+    boolean showsRecipeBook() {
+        return recipeBook && canShowRecipeBook();
+    }
+
+    void toggleRecipeBook() {
+        recipeBook = !recipeBook;
+        if (recipeBook && !fitsBothPanels()) {
+            effects = false;
+        }
+    }
+
+    boolean canShowEffects() {
+        return !chest;
+    }
+
+    boolean showsEffects() {
+        return effects && canShowEffects();
+    }
+
+    void toggleEffects() {
+        effects = !effects;
+        if (effects && !fitsBothPanels()) {
+            recipeBook = false;
+        }
+    }
+
+    /** Whether the Recipe Book, the effects and a column of buttons on each side fit beside the sidebar. */
+    private boolean fitsBothPanels() {
+        return width >= 2 * COLUMN_W
+                + InventoryButtons.RECIPE_BOOK_CLEARANCE
+                + PREVIEW_W
+                + InventoryButtons.EFFECTS_GAP
+                + InventoryButtons.EFFECTS_COMPACT_WIDTH;
+    }
+
+    int gridStep() {
+        return gridStep;
+    }
+
+    void setGridStep(int gridStep) {
+        this.gridStep = gridStep;
+    }
+
+    boolean isAligning() {
+        return aligning;
+    }
+
+    void toggleAligning() {
+        aligning = !aligning;
+    }
+
+    void setHighlighted(String buttonId) {
+        highlightedId = buttonId;
+    }
+
+    void setPreviewOnly(List<ShortcutButton> buttons) {
+        previewOnly = buttons;
+    }
+
+    // ── Layout ─────────────────────────────────────────────────────────────────
+
+    int previewHeight() {
+        return chest ? CHEST_H : INVENTORY_H;
+    }
+
+    void layout(int canvasWidth, int canvasTop, int canvasBottom) {
+        width = canvasWidth;
+        top = canvasTop;
+        bottom = canvasBottom;
+        if (recipeBook && effects && !fitsBothPanels()) {
+            effects = false; // The window got smaller.
+        }
+        previewLeft = showsRecipeBook() ? previewLeftWithRecipeBook() : (width - PREVIEW_W) / 2;
+        previewTop = top + Math.max(PREVIEW_MARGIN, (bottom - top - previewHeight()) / 2);
+    }
+
+    /**
+     * Vanilla moves the inventory right to center it together with the open Recipe Book. This has less
+     * width than the real screen, so it may need to move a bit more to leave room for buttons.
+     */
+    private int previewLeftWithRecipeBook() {
+        int centered = InventoryButtons.RECIPE_BOOK_CLEARANCE + (width - PREVIEW_W - 200) / 2;
+        int min = InventoryButtons.RECIPE_BOOK_CLEARANCE + COLUMN_W;
+        int max = width - PREVIEW_W - COLUMN_W
+                - (showsEffects() ? InventoryButtons.EFFECTS_GAP + InventoryButtons.EFFECTS_COMPACT_WIDTH : 0);
+        return min <= max ? Math.clamp(centered, min, max) : centered;
+    }
+
+    ScreenGeometry geometry() {
+        return geometry(!chest);
+    }
+
+    private ScreenGeometry geometry(boolean playerInventory) {
+        int effectsWidth = effectBoxWidth();
+        return new ScreenGeometry(
+                width,
+                bottom,
+                previewLeft,
+                previewTop,
+                PREVIEW_W,
+                previewHeight(),
+                showsRecipeBook() ? InventoryButtons.RECIPE_BOOK_CLEARANCE : 0,
+                effectsWidth > 0 ? InventoryButtons.EFFECTS_GAP + effectsWidth : 0,
+                playerInventory);
+    }
+
+    /** Like vanilla: full width if it fits (here with buttons beside it), else icons only, else nothing. */
+    private int effectBoxWidth() {
+        int available = width - (previewLeft + PREVIEW_W + InventoryButtons.EFFECTS_GAP);
+        if (!showsEffects() || available < InventoryButtons.EFFECTS_COMPACT_WIDTH) {
+            return 0;
+        }
+        return available < InventoryButtons.EFFECTS_FULL_THRESHOLD + COLUMN_W
+                ? InventoryButtons.EFFECTS_COMPACT_WIDTH
+                : InventoryButtons.EFFECTS_FULL_THRESHOLD;
+    }
+
+    private List<ShortcutButton> buttons() {
+        if (previewOnly != null) {
+            return previewOnly;
+        }
+        Preset active = session.activePreset();
+        return active != null ? active.buttons() : List.of();
+    }
+
+    private List<ResolvedButton> resolve() {
+        return ButtonLayout.resolve(buttons(), geometry());
+    }
+
+    ResolvedButton buttonAt(double mouseX, double mouseY) {
+        return ButtonLayout.hitTest(resolve(), mouseX, mouseY);
+    }
+
+    /** The {@code +} place under the mouse, or null. */
+    DockSlot slotAt(double mouseX, double mouseY) {
+        for (DockSlot slot : slots()) {
+            if (slot.contains(mouseX, mouseY)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    /** Where a new button on {@code edge} goes, even if its {@code +} is not shown. */
+    DockSlot nextSlot(DockEdge edge) {
+        return ButtonLayout.nextSlot(edge, buttons(), session.defaultSize(), geometry());
+    }
+
+    private List<DockSlot> slots() {
+        if (session.activePreset() == null || previewOnly != null) {
+            return List.of();
+        }
+        return ButtonLayout.dockSlots(buttons(), session.defaultSize(), geometry()).stream()
+                .filter(slot -> slot.y() >= top && slot.y() + slot.size() <= bottom)
+                .toList();
+    }
+
+    /** A free placement for a new button centered on the mouse. */
+    Anchored placementAt(double mouseX, double mouseY) {
+        int size = session.defaultSize();
+        SnapResult snapped = snap(mouseX - size / 2.0, mouseY - size / 2.0, size, buttons());
+        return ButtonLayout.toNearestAnchor(snapped.x(), snapped.y(), size, geometry());
+    }
+
+    /** Applies the grid and lining up, where they are on. */
+    private SnapResult snap(double x, double y, int size, List<ShortcutButton> others) {
+        ScreenGeometry geometry = geometry();
+        return ButtonLayout.computeSnap(
+                (int) Math.round(x),
+                (int) Math.round(y),
+                size,
+                geometry,
+                ButtonLayout.resolve(others, geometry),
+                gridStep,
+                aligning ? ButtonLayout.DEFAULT_SNAP_THRESHOLD : 0);
+    }
+
+    /** A free placement at the button's current position, also if this preview hides the button. */
+    Anchored anchorAtCurrentPosition(ShortcutButton button) {
+        ScreenGeometry geometry = geometry(true);
+        for (ResolvedButton item : ButtonLayout.resolve(buttons(), geometry)) {
+            if (item.button().id().equals(button.id())) {
+                return ButtonLayout.toNearestAnchor(item.x(), item.y(), button.size(), geometry);
+            }
+        }
+        return new Anchored(Anchor.TOP_LEFT, 0, -24);
+    }
+
+    // ── Rendering ──────────────────────────────────────────────────────────────
+
+    /** {@code hoverable} is false while something else is under the mouse, such as an open menu. */
+    void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, boolean hoverable) {
+        renderGrid(graphics);
+        if (chest) {
+            renderChest(graphics);
+        } else {
+            renderInventory(graphics, mouseX, mouseY);
+        }
+        if (showsRecipeBook()) {
+            renderRecipeBook(graphics, font);
+        }
+        renderEffects(graphics, font);
+
+        List<ResolvedButton> resolved = new ArrayList<>(resolve());
+        // The dragged button is drawn last, so it is not hidden by the row it is moving over.
+        resolved.sort(Comparator.comparing(item -> item.button().id().equals(draggingButtonId)));
+        ResolvedButton hovered = hoverable ? ButtonLayout.hitTest(resolved, mouseX, mouseY) : null;
+        if (!dragActive) {
+            renderSlots(graphics, font, mouseX, mouseY, hoverable && hovered == null);
+        }
+        renderAnchorLine(graphics, resolved);
+        renderButtons(graphics, resolved, hovered);
+        renderSnapGuides(graphics);
+        renderDockTarget(graphics);
+    }
+
+    void renderTooltip(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        if (draggingButtonId != null) {
+            return;
+        }
+        ResolvedButton hovered = buttonAt(mouseX, mouseY);
+        List<Component> lines = List.of();
+        if (hovered != null) {
+            lines = ButtonRenderer.buildTooltip(hovered.button(), session::presetDisplayName);
+        } else {
+            DockSlot slot = slotAt(mouseX, mouseY);
+            if (slot != null) {
+                lines = List.of(ButtonEditorScreen.text("add_slot." + slot.edge().name().toLowerCase(Locale.ROOT)));
+            }
+        }
+        if (!lines.isEmpty()) {
+            graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
+        }
+    }
+
+    private void renderGrid(GuiGraphicsExtractor graphics) {
+        if (gridStep == 0) {
+            return;
+        }
+        int color = gridStep < 4 ? 0x1EFFFFFF : 0x30FFFFFF;
+        int spacing = Math.max(gridStep, GRID_DOT_SPACING);
+        int offset = ButtonLayout.gridOffset(gridStep);
+        int startX = (previewLeft + offset) % spacing;
+        int startY = top + (previewTop + offset - top) % spacing;
+        for (int x = startX; x < width; x += spacing) {
+            for (int y = startY; y < bottom; y += spacing) {
+                graphics.fill(x, y, x + 1, y + 1, color);
+            }
+        }
+    }
+
+    private void renderInventory(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        blit(graphics, INVENTORY_TEXTURE, previewLeft, previewTop, 0, 0, PREVIEW_W, INVENTORY_H);
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        // Same area and scale as vanilla's inventory.
+        int left = previewLeft + 26;
+        int right = previewLeft + 75;
+        int boxTop = previewTop + 8;
+        int boxBottom = previewTop + 78;
+        //? if >=26.4 {
+        EntityPortraitWidget.extractEntityInInventoryFollowsMouse(
+                graphics, left, boxTop, right, boxBottom, 30.0f, 0.0625f, player);
+        //?} else {
+        /*InventoryScreen.extractEntityInInventoryFollowsMouse(
+                graphics, left, boxTop, right, boxBottom, 30, 0.0625f, mouseX, mouseY, player);
+        *///?}
+    }
+
+    private void renderChest(GuiGraphicsExtractor graphics) {
+        blit(graphics, CHEST_TEXTURE, previewLeft, previewTop, 0, 0, PREVIEW_W, CHEST_TOP_H);
+        blit(graphics, CHEST_TEXTURE, previewLeft, previewTop + CHEST_TOP_H, 0, 126, PREVIEW_W, 96);
+    }
+
+    private void renderRecipeBook(GuiGraphicsExtractor graphics, Font font) {
+        int x = previewLeft - RECIPE_BOOK_OFFSET;
+        blit(graphics, RECIPE_BOOK_TEXTURE, x, previewTop, 1, 1, RECIPE_BOOK_W, INVENTORY_H);
+        UiDraw.centeredText(
+                graphics,
+                font,
+                ButtonEditorScreen.text("preview.recipe_book"),
+                x,
+                previewTop,
+                RECIPE_BOOK_W,
+                INVENTORY_H,
+                UiTheme.ON_DARK.textStrong());
+    }
+
+    private void renderEffects(GuiGraphicsExtractor graphics, Font font) {
+        int w = effectBoxWidth();
+        if (w == 0) {
+            return;
+        }
+        int x = previewLeft + PREVIEW_W + InventoryButtons.EFFECTS_GAP;
+        for (int i = 0; i < 2; i++) {
+            graphics.blitSprite(
+                    GuiPipeline.TEXTURED, EFFECT_SPRITE, x, previewTop + i * (EFFECT_H + 1), w, EFFECT_H);
+        }
+        if (w > InventoryButtons.EFFECTS_COMPACT_WIDTH) {
+            UiDraw.centeredText(
+                    graphics, font, ButtonEditorScreen.text("preview.effects"),
+                    x, previewTop, w, EFFECT_H, UiTheme.ON_DARK.textStrong());
+        }
+    }
+
+    private static void blit(
+            GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int u, int v, int w, int h) {
+        graphics.blit(GuiPipeline.TEXTURED, texture, x, y, (float) u, (float) v, w, h, 256, 256);
+    }
+
+    private void renderSlots(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, boolean hoverable) {
+        for (DockSlot slot : slots()) {
+            boolean hovered = hoverable && slot.contains(mouseX, mouseY);
+            int x = slot.x();
+            int y = slot.y();
+            int size = slot.size();
+            UiTheme theme = ButtonEditorScreen.THEME;
+            UiDraw.sprite(graphics, hovered ? theme.outlineHover : theme.outlineEmpty, x, y, size, size);
+            UiDraw.centeredText(
+                    graphics, font, Component.literal("+"), x, y, size, size,
+                    hovered ? UiTheme.ON_DARK.textStrong() : UiTheme.ON_DARK.textMuted());
+        }
+    }
+
+    private void renderButtons(
+            GuiGraphicsExtractor graphics, List<ResolvedButton> resolved, ResolvedButton hovered) {
+        for (ResolvedButton item : resolved) {
+            ShortcutButton button = item.button();
+            boolean selected = session.isSelected(button.id());
+            boolean highlighted = item == hovered || selected || button.id().equals(highlightedId);
+            ButtonRenderer.drawBackground(
+                    graphics,
+                    button.style(),
+                    button.color(),
+                    item.x(),
+                    item.y(),
+                    item.width(),
+                    item.height(),
+                    highlighted,
+                    button.isDisabledUnknown());
+            if (button.style() == ButtonStyle.TRANSPARENT && !highlighted) {
+                UiDraw.sprite(
+                        graphics,
+                        ButtonEditorScreen.THEME.outlineEmpty,
+                        item.x(),
+                        item.y(),
+                        item.width(),
+                        item.height());
+            }
+            graphics.item(
+                    ButtonIcons.getItemStack(button.icon()),
+                    item.x() + (item.width() - 16) / 2,
+                    item.y() + (item.height() - 16) / 2);
+            if (highlighted) {
+                UiTheme theme = ButtonEditorScreen.THEME;
+                UiDraw.sprite(
+                        graphics,
+                        selected ? theme.outlineSelected : theme.outlineHover,
+                        item.x() - OUTLINE_W,
+                        item.y() - OUTLINE_W,
+                        item.width() + 2 * OUTLINE_W,
+                        item.height() + 2 * OUTLINE_W);
+            }
+        }
+    }
+
+    /** Shows which corner the selected free button follows, and its X and Y distance from there. */
+    private void renderAnchorLine(GuiGraphicsExtractor graphics, List<ResolvedButton> resolved) {
+        for (ResolvedButton item : resolved) {
+            if (!session.isSelected(item.button().id())
+                    || !(item.button().placement() instanceof Anchored placement)) {
+                continue;
+            }
+            ScreenGeometry geometry = geometry();
+            int cornerX = ButtonLayout.anchorX(placement.anchor(), geometry);
+            int cornerY = ButtonLayout.anchorY(placement.anchor(), geometry);
+            for (int x = Math.min(cornerX, item.x()); x < Math.max(cornerX, item.x()); x += 4) {
+                graphics.fill(x, cornerY, x + 2, cornerY + 1, UiTheme.ON_DARK.accent());
+            }
+            for (int y = Math.min(cornerY, item.y()); y < Math.max(cornerY, item.y()); y += 4) {
+                graphics.fill(item.x(), y, item.x() + 1, y + 2, UiTheme.ON_DARK.accent());
+            }
+            graphics.fill(cornerX - 2, cornerY - 2, cornerX + 3, cornerY + 3, 0xFF000000);
+            graphics.fill(cornerX - 1, cornerY - 1, cornerX + 2, cornerY + 2, UiTheme.ON_DARK.accent());
+        }
+    }
+
+    private void renderSnapGuides(GuiGraphicsExtractor graphics) {
+        for (SnapGuide guide : activeGuides) {
+            int pos = guide.position();
+            if (guide.vertical()) {
+                graphics.fill(pos, top, pos + 1, bottom, 0xAAF5C842);
+            } else {
+                graphics.fill(0, pos, width, pos + 1, 0xAAF5C842);
+            }
+        }
+    }
+
+    private void renderDockTarget(GuiGraphicsExtractor graphics) {
+        if (dockTarget == null) {
+            return;
+        }
+        int x = dockTarget.markerX();
+        int y = dockTarget.markerY();
+        int w = dockTarget.markerW();
+        int h = dockTarget.markerH();
+        graphics.fill(x, y, x + w, y + h, 0x66F5C842);
+        graphics.outline(x, y, w, h, UiTheme.ON_DARK.accent());
+    }
+
+    // ── Dragging ───────────────────────────────────────────────────────────────
+
+    /** Whether a button is held, even if it has not moved yet. */
+    boolean isHoldingButton() {
+        return draggingButtonId != null;
+    }
+
+    boolean isDragging() {
+        return dragActive;
+    }
+
+    boolean canDock() {
+        return dragCanDock;
+    }
+
+    boolean willDock() {
+        return dockTarget != null;
+    }
+
+    void press(ResolvedButton button, MouseButtonEvent event) {
+        session.beginLiveEdit();
+        draggingButtonId = button.button().id();
+        dragCanDock = button.button().placement() instanceof Docked;
+        dragPressX = event.x();
+        dragPressY = event.y();
+        dragOriginX = button.x();
+        dragOriginY = button.y();
+        dragActive = false;
+    }
+
+    void drag(MouseButtonEvent event) {
+        if (Math.abs(event.x() - dragPressX) >= DRAG_START_THRESHOLD
+                || Math.abs(event.y() - dragPressY) >= DRAG_START_THRESHOLD) {
+            dragActive = true;
+        }
+        if (dragActive) {
+            moveTo(event);
+        }
+    }
+
+    void release(MouseButtonEvent event) {
+        if (dragActive) {
+            moveTo(event); // Alt may have changed since the mouse last moved.
+        }
+        finishDrag();
+    }
+
+    /** Moves the dragged button to the mouse. One that was docked can dock again unless Alt is held. */
+    private void moveTo(MouseButtonEvent event) {
+        ShortcutButton target = session.findButton(draggingButtonId);
+        if (target == null) {
+            return;
+        }
+        int size = target.size();
+        double rawX = dragOriginX + event.x() - dragPressX;
+        double rawY = dragOriginY + event.y() - dragPressY;
+        ScreenGeometry geometry = geometry();
+        List<ShortcutButton> others = buttons().stream()
+                .filter(button -> !button.id().equals(draggingButtonId))
+                .toList();
+
+        // Drag events keep the modifiers from when the button was pressed, so ask for the live state.
+        dockTarget = !dragCanDock || Minecraft.getInstance().hasAltDown()
+                ? null
+                : ButtonLayout.findDockTarget(rawX + size / 2.0, rawY + size / 2.0, size, others, geometry);
+        if (dockTarget != null) {
+            int x = ButtonLayout.clampToScreen((int) Math.round(rawX), size, geometry.screenWidth());
+            int y = ButtonLayout.clampToScreen((int) Math.round(rawY), size, geometry.screenHeight());
+            activeGuides = List.of();
+            session.previewDrag(draggingButtonId, placementAt(target, x, y, geometry));
+            return;
+        }
+        SnapResult snapped = snap(rawX, rawY, size, others);
+        activeGuides = snapped.guides();
+        session.previewDrag(draggingButtonId, placementAt(target, snapped.x(), snapped.y(), geometry));
+    }
+
+    private static Anchored placementAt(ShortcutButton button, int x, int y, ScreenGeometry geometry) {
+        return button.placement() instanceof Anchored free
+                ? ButtonLayout.moveTo(free, x, y, button.size(), geometry)
+                : ButtonLayout.toNearestAnchor(x, y, button.size(), geometry);
+    }
+
+    /** Ends any drag in progress as one undo step. */
+    void finishDrag() {
+        if (dockTarget != null) {
+            session.dropDocked(draggingButtonId, dockTarget);
+        }
+        session.commitLiveEdit();
+        clearDrag();
+    }
+
+    void cancelDrag() {
+        session.cancelLiveEdit();
+        clearDrag();
+    }
+
+    private void clearDrag() {
+        draggingButtonId = null;
+        dragActive = false;
+        activeGuides = List.of();
+        dockTarget = null;
+    }
+}

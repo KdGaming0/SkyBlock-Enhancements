@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements;
 import com.github.kd_gaming1.skyblockenhancements.command.Commands;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.fullbright.Fullbright;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
@@ -40,6 +41,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
 
         // Features
         SlotManager.init();
+        InventoryButtons.init();
         MissingEnchants.init();
         TooltipScroll.init();
         Fullbright.init();

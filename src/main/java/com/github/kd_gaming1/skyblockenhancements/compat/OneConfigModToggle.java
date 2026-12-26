@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.compat;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
@@ -22,6 +23,7 @@ public final class OneConfigModToggle implements ModToggle {
             SlotManager.clearTransientUiState();
             TooltipScroll.reset();
             SaveCursorPosition.clear();
+            InventoryButtons.clearTransientState();
         }
     }
 }

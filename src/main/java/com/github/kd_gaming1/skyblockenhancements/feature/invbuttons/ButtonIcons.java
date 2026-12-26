@@ -1,0 +1,194 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
+import com.google.common.collect.ImmutableMultimap;
+import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
+import com.mojang.authlib.properties.PropertyMap;
+import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ResolvableProfile;
+
+/** Pre-baked icon cache and held-item icon capture for Inventory Buttons. */
+public final class ButtonIcons {
+
+    private static final Map<IconSpec, ItemStack> STACK_CACHE = new HashMap<>();
+
+    /** The items whose vanilla model uses the dye color; it has no effect on any other. */
+    private static final Set<String> DYEABLE_ITEMS = Set.of(
+            "minecraft:leather_helmet",
+            "minecraft:leather_chestplate",
+            "minecraft:leather_leggings",
+            "minecraft:leather_boots",
+            "minecraft:leather_horse_armor",
+            "minecraft:wolf_armor");
+
+    private ButtonIcons() {}
+
+    public static ItemStack getItemStack(IconSpec spec) {
+        if (spec == null) {
+            return fallbackStack();
+        }
+        ItemStack cached = STACK_CACHE.get(spec);
+        if (cached != null) {
+            return cached;
+        }
+        ItemStack built = bakeStack(spec);
+        STACK_CACHE.put(spec, built);
+        return built;
+    }
+
+    static boolean isDyeable(String itemId) {
+        return DYEABLE_ITEMS.contains(itemId);
+    }
+
+    public static void clearCache() {
+        STACK_CACHE.clear();
+    }
+
+    /**
+     * Captures a persistent {@link IconSpec} from a live {@link ItemStack} (such as the player's
+     * held item), preserving custom skull textures, leather dye, glint, and custom item models.
+     */
+    public static IconSpec captureFromItemStack(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        boolean glint = stack.hasFoil();
+        DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
+        Integer dyeColor = dyed != null ? (dyed.rgb() & 0xFFFFFF) : null;
+        Identifier itemModel = stack.get(DataComponents.ITEM_MODEL);
+        CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+        Integer cmdFloat = (cmd != null && !cmd.floats().isEmpty()) ? Math.round(cmd.floats().getFirst()) : null;
+        String skullTexture = extractSkullTexture(stack);
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String skyblockId = SkyblockItemUtil.getSkyblockId(stack).orElse("");
+
+        if (skullTexture != null && itemModel == null && cmdFloat == null && !glint && skyblockId.isEmpty()) {
+            return new SkullIcon(skullTexture);
+        }
+        if (!skyblockId.isEmpty() || itemModel != null || cmdFloat != null || skullTexture != null) {
+            return new SkyblockIcon(
+                    skyblockId,
+                    itemId,
+                    itemModel != null ? itemModel.toString() : null,
+                    cmdFloat,
+                    skullTexture,
+                    dyeColor,
+                    glint);
+        }
+        return new VanillaIcon(itemId, glint, dyeColor);
+    }
+
+    private static ItemStack bakeStack(IconSpec spec) {
+        return switch (spec) {
+            case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
+            case SkyblockIcon s -> bakeSkyblock(s);
+            case SkullIcon(var base64) -> bakeSkull(base64, false);
+            case CustomImageIcon _ -> new ItemStack(Items.PAINTING);
+            case UnknownIcon _ -> fallbackStack();
+        };
+    }
+
+    private static ItemStack bakeVanilla(String itemId, boolean glint, Integer dyeColor) {
+        Item item = resolveItem(itemId);
+        ItemStack stack = new ItemStack(item);
+        applyCosmetics(stack, glint, dyeColor);
+        return stack;
+    }
+
+    private static ItemStack bakeSkyblock(SkyblockIcon icon) {
+        ItemStack stack;
+        if (icon.skullTexture() != null && !icon.skullTexture().isBlank()) {
+            stack = bakeSkull(icon.skullTexture(), icon.glint());
+        } else {
+            stack = new ItemStack(resolveItem(icon.itemId()));
+        }
+        applyCosmetics(stack, icon.glint(), icon.dyeColor());
+        if (icon.itemModel() != null && !icon.itemModel().isBlank()) {
+            Identifier modelId = Identifier.tryParse(icon.itemModel().trim());
+            if (modelId != null) {
+                stack.set(DataComponents.ITEM_MODEL, modelId);
+            }
+        }
+        if (icon.customModelData() != null) {
+            stack.set(
+                    DataComponents.CUSTOM_MODEL_DATA,
+                    new CustomModelData(List.of(icon.customModelData().floatValue()), List.of(), List.of(), List.of()));
+        }
+        return stack;
+    }
+
+    private static ItemStack bakeSkull(String textureBase64, boolean glint) {
+        ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
+        if (textureBase64 != null && !textureBase64.isBlank()) {
+            String trimmed = textureBase64.trim();
+            UUID uuid = UUID.nameUUIDFromBytes(trimmed.getBytes(StandardCharsets.UTF_8));
+            PropertyMap properties = new PropertyMap(ImmutableMultimap.of("textures", new Property("textures", trimmed)));
+            GameProfile profile = new GameProfile(uuid, "sbe_icon", properties);
+            stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile));
+        }
+        if (glint) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+        }
+        return stack;
+    }
+
+    private static void applyCosmetics(ItemStack stack, boolean glint, Integer dyeColor) {
+        if (glint) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
+        }
+        if (dyeColor != null) {
+            stack.set(DataComponents.DYED_COLOR, new DyedItemColor(dyeColor & 0xFFFFFF));
+        }
+    }
+
+    private static String extractSkullTexture(ItemStack stack) {
+        ResolvableProfile profile = stack.get(DataComponents.PROFILE);
+        if (profile == null) {
+            return null;
+        }
+        Collection<Property> textures = profile.partialProfile().properties().get("textures");
+        for (Property prop : textures) {
+            if (prop != null && prop.value() != null && !prop.value().isBlank()) {
+                return prop.value();
+            }
+        }
+        return null;
+    }
+
+    private static Item resolveItem(String rawId) {
+        if (rawId == null || rawId.isBlank()) {
+            return Items.BARRIER;
+        }
+        Identifier id = Identifier.tryParse(rawId.trim());
+        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) {
+            return Items.BARRIER;
+        }
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        return item == Items.AIR ? Items.BARRIER : item;
+    }
+
+    private static ItemStack fallbackStack() {
+        return new ItemStack(Items.BARRIER);
+    }
+}

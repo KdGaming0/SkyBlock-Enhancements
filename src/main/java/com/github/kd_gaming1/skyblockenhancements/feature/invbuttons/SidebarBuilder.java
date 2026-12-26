@@ -1,0 +1,215 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Fills the editor's sidebar with cards from top to bottom. Most rows in a card have a label on the
+ * left and a control on the right; {@link #nextRow()} moves on to the next one.
+ */
+final class SidebarBuilder {
+
+    static final int CARD_W = 210;
+    static final int CONTROL_H = UiTheme.CONTROL_H;
+
+    private static final int PADDING = 5;
+    private static final int LABEL_W = 50;
+    private static final int TITLE_H = 16;
+
+    /** Where controls start, and how wide a row of them is. */
+    final int x;
+    final int w = CARD_W - 2 * PADDING;
+    int y;
+
+    private int cardTop;
+
+    private final ButtonEditorScreen screen;
+    private final UiScrollArea area;
+    private final Font font;
+
+    SidebarBuilder(ButtonEditorScreen screen, UiScrollArea area) {
+        this.screen = screen;
+        this.area = area;
+        this.font = screen.getFont();
+        this.x = area.getX() + PADDING;
+        this.y = area.getY() + 2;
+    }
+
+    int controlX() {
+        return x + LABEL_W;
+    }
+
+    int controlW() {
+        return w - LABEL_W;
+    }
+
+    void nextRow() {
+        nextRow(CONTROL_H);
+    }
+
+    void nextRow(int height) {
+        y += height + UiTheme.GAP;
+    }
+
+    /** Call this last, so the sidebar knows how far it can scroll. */
+    void finish() {
+        area.setContentHeight(y - area.getY() + UiTheme.GAP);
+    }
+
+    // ── Cards & text ───────────────────────────────────────────────────────────
+
+    void beginCard() {
+        cardTop = y;
+        y += PADDING;
+    }
+
+    /** {@code info} is shown at the right end of the title. */
+    void beginCard(Component title, Component info) {
+        cardTop = y;
+        area.addText(title.getVisualOrderText(), x + 1, y + PADDING, ButtonEditorScreen.THEME.colors().text());
+        int infoX = x + w - 1 - font.width(info);
+        area.addText(info.getVisualOrderText(), infoX, y + PADDING, ButtonEditorScreen.THEME.colors().textMuted());
+        y += TITLE_H;
+    }
+
+    void endCard() {
+        int height = y - cardTop + PADDING - UiTheme.GAP;
+        area.addBox(ButtonEditorScreen.THEME.card(), area.getX(), cardTop, CARD_W, height);
+        y = cardTop + height + UiTheme.GAP;
+    }
+
+    void label(Component text) {
+        labelAt(text, x + 1);
+    }
+
+    /** A label centered beside a control taller than usual. */
+    void label(Component text, int rowHeight) {
+        area.addText(text.getVisualOrderText(), x + 1, UiDraw.textY(y, rowHeight), ButtonEditorScreen.THEME.colors().text());
+    }
+
+    void labelAt(Component text, int labelX) {
+        area.addText(text.getVisualOrderText(), labelX, UiDraw.textY(y, CONTROL_H), ButtonEditorScreen.THEME.colors().text());
+    }
+
+    void paragraph(Component text) {
+        for (FormattedCharSequence line : font.split(text, w - 2)) {
+            area.addText(line, x + 1, y, ButtonEditorScreen.THEME.colors().textMuted());
+            y += 10;
+        }
+        y += UiTheme.GAP;
+    }
+
+    /** A heading within a card, with a line explaining it. */
+    void group(Component title, Component explanation) {
+        area.addText(title.getVisualOrderText(), x + 1, y, ButtonEditorScreen.THEME.colors().text());
+        area.addText(explanation.getVisualOrderText(), x + 1, y + 10, ButtonEditorScreen.THEME.colors().textMuted());
+        y += 21;
+    }
+
+    void divider() {
+        area.addLine(x, y, w);
+        y += 1 + UiTheme.GAP + 1;
+    }
+
+    // ── Controls ───────────────────────────────────────────────────────────────
+
+    <T extends AbstractWidget> T add(T widget) {
+        return area.add(widget);
+    }
+
+    UiButton button(Variant variant, Component text, int buttonX, int width, String tip, Runnable onPress) {
+        UiButton button = add(new UiButton(
+                ButtonEditorScreen.THEME, variant, buttonX, y, width, CONTROL_H, text, onPress));
+        ButtonEditorScreen.setTip(button, tip);
+        return button;
+    }
+
+    /** A square button showing an icon from the theme; {@code name} is narrated. */
+    UiButton iconButton(Variant variant, String icon, Component name, int buttonX, String tip, Runnable onPress) {
+        return button(variant, name, buttonX, CONTROL_H, tip, onPress)
+                .withIcon(ButtonEditorScreen.THEME.icon(icon));
+    }
+
+    /** Width of a button that fits its text. */
+    int widthFor(Component text) {
+        return font.width(text) + 10;
+    }
+
+    void dropdown(Component current, String tip, Supplier<List<Item>> items) {
+        UiButton[] button = new UiButton[1];
+        button[0] = button(
+                        Variant.NEUTRAL,
+                        current,
+                        controlX(),
+                        controlW(),
+                        tip,
+                        () -> screen.openPopup(button[0], items.get()))
+                .asDropdown();
+    }
+
+    void segments(Component name, int segmentsX, int width, List<Segment> segments, int selected, IntConsumer pick) {
+        add(new UiSegmentedControl(
+                ButtonEditorScreen.THEME, segmentsX, y, width, CONTROL_H, name, segments, selected, index -> {
+                    pick.accept(index);
+                    screen.refresh();
+                }));
+    }
+
+    /** A button that opens the color picker. {@code preview} is called for every change made there. */
+    void color(int value, IntConsumer preview) {
+        UiButton[] button = new UiButton[1];
+        button[0] = button(
+                        Variant.NEUTRAL,
+                        Component.empty(),
+                        controlX(),
+                        controlW(),
+                        "color",
+                        () -> screen.openColorPicker(button[0], value, color -> {
+                            button[0].setColor(color);
+                            preview.accept(color);
+                        }))
+                .withColor(value);
+    }
+
+    UiStepper stepper(
+            Component name, int stepperX, int value, int min, int max, int step, String tip, IntConsumer onChange) {
+        UiStepper stepper = add(new UiStepper(
+                ButtonEditorScreen.THEME, stepperX, y, 50, CONTROL_H, name, value, min, max, step, onChange));
+        ButtonEditorScreen.setTip(stepper, tip);
+        return stepper;
+    }
+
+    UiTextField field(
+            Component name,
+            int fieldX,
+            int width,
+            Component placeholder,
+            int maxLength,
+            String value,
+            String tip,
+            Consumer<String> onEdit) {
+        UiTextField field = new UiTextField(
+                fieldX, y, width, CONTROL_H, name, placeholder, false);
+        field.setMaxLength(maxLength);
+        field.setValue(value);
+        field.setResponder(onEdit);
+        ButtonEditorScreen.setTip(field, tip);
+        return add(field);
+    }
+}

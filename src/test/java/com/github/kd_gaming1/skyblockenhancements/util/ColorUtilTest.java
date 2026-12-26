@@ -27,4 +27,11 @@ class ColorUtilTest {
         assertEquals(0xFF00FF00, ColorUtil.parseArgb("#00FF00", 300, 0x000000));
         assertEquals(0x0000FF00, ColorUtil.parseArgb("#00FF00", -5, 0x000000));
     }
+
+    @Test
+    void lightenMovesTowardWhite() {
+        assertEquals(0x102030, ColorUtil.lighten(0x102030, 0));
+        assertEquals(0xFFFFFF, ColorUtil.lighten(0x102030, 1));
+        assertEquals(0x80FF80, ColorUtil.lighten(0x00FF00, 0.5f));
+    }
 }

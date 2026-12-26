@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.confirmdisconnect.ConfirmDisconnectMode;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.EnchantTooltipMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.NotMaxedLevelTarget;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorFilterMode;
@@ -10,10 +11,17 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLin
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.HorizontalScrollMode;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import eu.midnightdust.lib.config.MidnightConfig;
+import eu.midnightdust.lib.config.MidnightConfigListWidget;
+import eu.midnightdust.lib.config.MidnightConfigScreen;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
 
 public class SkyblockEnhancementsConfig extends MidnightConfig {
 
@@ -125,6 +133,15 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static boolean autoSprintInWater = true;
 
+    @Comment(category = SKYBLOCK_ENHANCEMENTS, centered = true)
+    public static Comment inventoryButtonsHeader;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static boolean enableInventoryButtons = true;
+
+    @Entry(category = SKYBLOCK_ENHANCEMENTS)
+    public static UiThemeMode menuTheme = UiThemeMode.DARK;
+
     // ── Tooltip Features ───────────────────────────────────────────────────────
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
@@ -207,5 +224,26 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     /** Removes dev-only options from the config UI outside a development environment. */
     public static void hideDevOnlyEntries(String modId) {
         entries.remove(modId + ":hideTextureErrors");
+    }
+
+    @Override
+    public void onTabInit(String tabName, MidnightConfigListWidget list, MidnightConfigScreen screen) {
+        if (SKYBLOCK_ENHANCEMENTS.equals(tabName)) {
+            int buttonX = Math.max(12, screen.width - 185);
+            Button openEditor = Button.builder(
+                            Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor.button"),
+                            _ -> InventoryButtons.openEditor(screen))
+                    .bounds(buttonX, 0, 150, 20)
+                    .build();
+            if (Minecraft.getInstance().player == null) {
+                openEditor.active = false;
+                openEditor.setTooltip(Tooltip.create(
+                        Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor.not_in_game")));
+            }
+            list.addButton(
+                    List.of(openEditor),
+                    Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor"),
+                    null);
+        }
     }
 }

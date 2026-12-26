@@ -1,0 +1,476 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonEditorSession.DockPosition;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Sidebar of {@link ButtonEditorScreen} for the selected button. Each {@code add...} method builds one
+ * section, ordered by how often it is used.
+ */
+final class ButtonInspector {
+
+    private enum ActionKind {
+        NONE,
+        RUN_COMMAND,
+        COPY_TEXT,
+        OPEN_URL,
+        SWITCH_PRESET,
+        OPEN_SCREEN,
+        TOGGLE_SETTING
+    }
+
+    private final ButtonEditorScreen screen;
+    private final ButtonEditorSession session;
+    /** What each click used to do, so switching its action type and back does not lose typed text. */
+    private final Map<String, ButtonAction> replacedActions = new HashMap<>();
+
+    private ClickTrigger activeTrigger = ClickTrigger.LEFT;
+
+    /** The corner shown as selected, or null while the controls are for a docked button. */
+    private Anchor shownAnchor;
+    private UiTextField offsetXField;
+    private UiTextField offsetYField;
+    private boolean suppressResponders;
+
+    ButtonInspector(ButtonEditorScreen screen, ButtonEditorSession session) {
+        this.screen = screen;
+        this.session = session;
+    }
+
+    void resetTrigger() {
+        activeTrigger = ClickTrigger.LEFT;
+    }
+
+    void clear() {
+        offsetXField = null;
+        offsetYField = null;
+    }
+
+    void build(UiScrollArea area, ShortcutButton selected) {
+        clear();
+        SidebarBuilder builder = new SidebarBuilder(screen, area);
+        addIdentity(builder, selected);
+        addClickAction(builder, selected);
+        addAppearance(builder, selected);
+        addPlacement(builder, selected);
+        builder.finish();
+    }
+
+    // ── Sections ───────────────────────────────────────────────────────────────
+
+    private void addIdentity(SidebarBuilder builder, ShortcutButton selected) {
+        builder.beginCard();
+        int rowY = builder.y;
+        int slotX = builder.x + 17;
+        UiButton icon = builder.add(new UiButton(
+                        ButtonEditorScreen.THEME,
+                        Variant.SLOT,
+                        slotX,
+                        rowY,
+                        UiTheme.SLOT_SIZE,
+                        UiTheme.SLOT_SIZE,
+                        Component.empty(),
+                        screen::openIconPicker)
+                .withItem(ButtonIcons.getItemStack(selected.icon())));
+        ButtonEditorScreen.setTip(icon, "pick_icon");
+
+        builder.y = rowY + 1;
+        int size = SidebarBuilder.CONTROL_H;
+        int deleteX = builder.x + builder.w - size;
+        int duplicateX = deleteX - 1 - size;
+        builder.iconButton(Variant.NEUTRAL, "back", text("back_to_preset"), builder.x - 1, "back_to_preset",
+                screen::openPresetPanel);
+        builder.iconButton(Variant.NEUTRAL, "copy", text("duplicate"), duplicateX, "duplicate",
+                screen::duplicateSelected);
+        builder.iconButton(Variant.DANGER, "trash", text("delete"), deleteX, "delete", screen::deleteSelected);
+
+        int fieldX = slotX + UiTheme.SLOT_SIZE + UiTheme.GAP;
+        builder.field(
+                text("label"),
+                fieldX,
+                duplicateX - UiTheme.GAP - fieldX,
+                text("label_hint"),
+                48,
+                selected.label(),
+                "label",
+                value -> session.editSelected("label:" + selected.id(), button -> button.withLabel(value)));
+        builder.y = rowY;
+        builder.nextRow(UiTheme.SLOT_SIZE);
+        builder.endCard();
+    }
+
+    private void addClickAction(SidebarBuilder builder, ShortcutButton selected) {
+        ClickTrigger[] triggers = ClickTrigger.values();
+        builder.beginCard(
+                text("section.click_action"), text("actions_set", selected.actions().size(), triggers.length));
+        List<Segment> segments = Arrays.stream(triggers)
+                .map(trigger -> new Segment(
+                        enumLabel("trigger", trigger),
+                        enumLabel("tip.trigger", trigger),
+                        selected.actionFor(trigger) == null))
+                .toList();
+        builder.segments(text("section.click_action"), builder.x, builder.w, segments, activeTrigger.ordinal(),
+                index -> {
+                    activeTrigger = triggers[index];
+                    session.endTypingRun();
+                });
+        builder.nextRow();
+
+        ButtonAction action = selected.actionFor(activeTrigger);
+        ActionKind kind = kindOf(action);
+        Component name = action instanceof UnknownAction(var type, _)
+                ? text("action_unsupported", type)
+                : enumLabel("action", kind);
+        builder.label(text("action_type"));
+        builder.dropdown(name, "action", () -> Arrays.stream(ActionKind.values())
+                .map(option -> choice(
+                        enumLabel("action", option),
+                        option == kind && !(action instanceof UnknownAction),
+                        () -> changeActionKind(option)))
+                .toList());
+        builder.nextRow();
+        addActionValue(builder, selected, action, kind);
+        builder.endCard();
+    }
+
+    private void addActionValue(
+            SidebarBuilder builder, ShortcutButton selected, ButtonAction action, ActionKind kind) {
+        if (action == null || action instanceof UnknownAction) {
+            return;
+        }
+        builder.label(enumLabel("value", kind));
+        switch (action) {
+            case RunCommand(var command) -> addTextValue(builder, selected, kind, "/warp hub", command);
+            case CopyText(var value) ->
+                    addTextValue(builder, selected, kind, "https://sky.shiiyu.moe/stats/{player}", value);
+            case OpenUrl(var url) -> addTextValue(builder, selected, kind, "https://wiki.hypixel.net", url);
+            case SwitchPreset(var presetId) -> builder.dropdown(
+                    Component.literal(session.presetDisplayName(presetId)), "value.switch_preset",
+                    () -> session.data().presets().stream()
+                            .map(preset -> choice(
+                                    Component.literal(preset.name()),
+                                    preset.id().equals(presetId),
+                                    () -> setAction(new SwitchPreset(preset.id()))))
+                            .toList());
+            case OpenScreen(var target) -> builder.dropdown(
+                    ButtonActions.screenTargetLabel(target), "value.open_screen",
+                    () -> Stream.of("config", "editor")
+                            .map(option -> choice(
+                                    ButtonActions.screenTargetLabel(option),
+                                    ButtonActions.isEditorTarget(option) == ButtonActions.isEditorTarget(target),
+                                    () -> setAction(new OpenScreen(option))))
+                            .toList());
+            case ToggleSetting(var setting) -> builder.dropdown(
+                    ButtonActions.settingLabel(setting), "value.toggle_setting",
+                    () -> ButtonActions.SAFE_TOGGLE_SETTINGS.stream()
+                            .map(option -> choice(
+                                    ButtonActions.settingLabel(option),
+                                    option.equals(setting),
+                                    () -> setAction(new ToggleSetting(option))))
+                            .toList());
+            case UnknownAction _ -> {}
+        }
+        builder.nextRow();
+    }
+
+    private void addTextValue(
+            SidebarBuilder builder, ShortcutButton selected, ActionKind kind, String placeholder, String value) {
+        ClickTrigger trigger = activeTrigger;
+        builder.field(
+                text("action_value"),
+                builder.controlX(),
+                builder.controlW(),
+                Component.literal(placeholder),
+                256,
+                value,
+                "value." + kind.name().toLowerCase(Locale.ROOT),
+                updated -> session.editSelected(
+                        "action:" + selected.id() + ":" + trigger,
+                        button -> button.withAction(trigger, textAction(kind, updated))));
+    }
+
+    private void addAppearance(SidebarBuilder builder, ShortcutButton selected) {
+        boolean custom = session.isSelectedCustom();
+        builder.beginCard(text("section.appearance"), custom ? text("custom") : Component.empty());
+        builder.label(text("style"), StyleSwatchPicker.HEIGHT);
+        builder.add(new StyleSwatchPicker(
+                ButtonEditorScreen.THEME,
+                builder.controlX(),
+                builder.y,
+                text("style"),
+                selected.style(),
+                selected.color(),
+                ButtonIcons.getItemStack(selected.icon()),
+                style -> screen.edit(() -> session.editSelected(button -> button.withStyle(style)))));
+        builder.nextRow(StyleSwatchPicker.HEIGHT);
+        if (selected.style() == ButtonStyle.COLOR) {
+            builder.label(text("color"));
+            builder.color(selected.color(), session::previewSelectedColor);
+            builder.nextRow();
+        }
+
+        builder.label(text("size"));
+        UiStepper stepper = builder.stepper(text("size"), builder.controlX(), selected.size(),
+                ButtonModel.MIN_BUTTON_SIZE, ButtonModel.MAX_BUTTON_SIZE, 2, "size",
+                size -> screen.edit(() -> session.editSelected(button -> button.withSize(size))));
+        if (custom) {
+            Component reset = text("reset_look");
+            builder.button(Variant.NEUTRAL, reset, stepper.getX() + stepper.getWidth() + 4,
+                    builder.widthFor(reset), "reset_look", () -> screen.edit(session::resetSelectedLook));
+        }
+        builder.nextRow();
+
+        builder.label(text("scope"));
+        ScreenScope[] scopes = ScreenScope.values();
+        builder.segments(text("scope"), builder.controlX(), builder.controlW(), enumSegments("scope", scopes),
+                selected.scope().ordinal(),
+                index -> session.editSelected(button -> button.withScope(scopes[index])));
+        builder.nextRow();
+        builder.endCard();
+    }
+
+    private void addPlacement(SidebarBuilder builder, ShortcutButton selected) {
+        builder.beginCard(text("section.placement"), Component.empty());
+        boolean docked = selected.placement() instanceof Docked;
+        builder.label(text("mode"));
+        builder.segments(
+                text("mode"),
+                builder.controlX(),
+                builder.controlW(),
+                List.of(
+                        new Segment(text("mode_docked"), text("tip.mode_docked"), false),
+                        new Segment(text("mode_free"), text("tip.mode_free"), false)),
+                docked ? 0 : 1,
+                index -> {
+                    if (index == 0) {
+                        session.dockSelected(DockEdge.TOP);
+                    } else {
+                        screen.undockSelected();
+                    }
+                });
+        builder.nextRow();
+        shownAnchor = selected.placement() instanceof Anchored free ? free.anchor() : null;
+        switch (selected.placement()) {
+            case Docked placement -> addDockControls(builder, selected, placement);
+            case Anchored placement -> addFreeControls(builder, selected, placement);
+        }
+        builder.endCard();
+    }
+
+    private void addDockControls(SidebarBuilder builder, ShortcutButton selected, Docked placement) {
+        builder.label(text("edge"));
+        DockEdge[] edges = DockEdge.values();
+        builder.segments(text("edge"), builder.controlX(), builder.controlW(), enumSegments("edge", edges),
+                placement.edge().ordinal(), index -> session.dockSelected(edges[index]));
+        builder.nextRow();
+
+        DockPosition position = session.dockPosition(selected.id());
+        if (position == null) {
+            return;
+        }
+        int row = position.row() + 1;
+        builder.label(text("row"));
+        builder.stepper(text("row"), builder.controlX(), row, 1, position.canMoveOutward() ? row + 1 : row, 1,
+                "row", value -> screen.edit(() -> session.moveSelectedToNextRow(value > row)));
+
+        int index = position.index() + 1;
+        int stepperX = builder.x + builder.w - 50;
+        builder.labelAt(text("position"), stepperX - builder.widthFor(text("position")) + 4);
+        builder.stepper(text("position"), stepperX, index, 1, position.rowSize(), 1,
+                "position", value -> screen.edit(() -> session.moveSelectedInRow(value - index)));
+        builder.nextRow();
+
+        if (placement.offsetX() != 0 || placement.offsetY() != 0) {
+            Component reset = text("menu.reset_nudge");
+            builder.button(Variant.NEUTRAL, reset, builder.controlX(), builder.widthFor(reset), "reset_nudge",
+                    () -> screen.edit(session::resetSelectedNudge));
+            builder.nextRow();
+        }
+    }
+
+    private void addFreeControls(SidebarBuilder builder, ShortcutButton selected, Anchored placement) {
+        builder.label(text("anchor"));
+        builder.dropdown(enumLabel("anchor", placement.anchor()), "anchor", () -> Arrays.stream(Anchor.values())
+                // Also picks the current corner, so that dragging keeps it.
+                .map(anchor -> Item.option(
+                        enumLabel("anchor", anchor), anchor == placement.anchor(),
+                        () -> screen.edit(() -> changeAnchor(anchor))))
+                .toList());
+        builder.nextRow();
+
+        builder.label(text("offset"));
+        int halfW = (builder.controlW() - 8) / 2;
+        offsetXField = addOffsetField(builder, selected, builder.controlX(), halfW, placement.offsetX(), true);
+        offsetYField = addOffsetField(
+                builder, selected, builder.controlX() + halfW + 8, halfW, placement.offsetY(), false);
+        builder.nextRow();
+    }
+
+    private UiTextField addOffsetField(
+            SidebarBuilder builder, ShortcutButton selected, int x, int width, int value, boolean horizontal) {
+        String key = horizontal ? "offset_x" : "offset_y";
+        builder.labelAt(text(key), x);
+        return builder.field(text(key), x + 10, width - 10, Component.literal("0"), 5, String.valueOf(value), key,
+                raw -> onOffsetEdited(selected.id(), horizontal, raw));
+    }
+
+    // ── Edits ──────────────────────────────────────────────────────────────────
+
+    /** Whether a drag has moved the button to another corner than the one shown. */
+    boolean isShowingOtherAnchor() {
+        ShortcutButton selected = session.selected();
+        return selected != null
+                && selected.placement() instanceof Anchored placement
+                && placement.anchor() != shownAnchor;
+    }
+
+    /** Shows the live offsets after a nudge or drag without treating them as typed edits. */
+    void syncOffsetFields() {
+        ShortcutButton selected = session.selected();
+        if (offsetXField == null || offsetYField == null
+                || selected == null || !(selected.placement() instanceof Anchored placement)) {
+            return;
+        }
+        suppressResponders = true;
+        try {
+            offsetXField.setValue(String.valueOf(placement.offsetX()));
+            offsetYField.setValue(String.valueOf(placement.offsetY()));
+        } finally {
+            suppressResponders = false;
+        }
+    }
+
+    /** Measures from another corner without moving the button. */
+    private void changeAnchor(Anchor anchor) {
+        session.editSelected(button -> button.placement() instanceof Anchored placement
+                ? button.withPlacement(ButtonLayout.reanchor(placement, anchor, screen.canvas().geometry()))
+                : button);
+    }
+
+    private void changeActionKind(ActionKind kind) {
+        ShortcutButton selected = session.selected();
+        if (selected == null) {
+            return;
+        }
+        ButtonAction current = selected.actionFor(activeTrigger);
+        boolean supported = current == null || current.isSupported();
+        if (supported && kindOf(current) == kind) {
+            return;
+        }
+        String key = selected.id() + ":" + activeTrigger + ":";
+        if (current != null && supported) {
+            replacedActions.put(key + kindOf(current), current);
+        }
+        ButtonAction previous = replacedActions.get(key + kind);
+        setAction(previous != null ? previous : defaultAction(kind));
+    }
+
+    private void setAction(ButtonAction action) {
+        session.editSelected(button -> button.withAction(activeTrigger, action));
+    }
+
+    private void onOffsetEdited(String buttonId, boolean isX, String raw) {
+        if (suppressResponders) {
+            return;
+        }
+        int offset;
+        try {
+            offset = Integer.parseInt(raw.trim());
+        } catch (NumberFormatException ignored) {
+            return; // Allow transient "-" or empty while typing.
+        }
+        session.editSelected("offset:" + buttonId + ":" + isX, button -> button.placement() instanceof Anchored a
+                ? button.withPlacement(a.withOffset(isX ? offset : a.offsetX(), isX ? a.offsetY() : offset))
+                : button);
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+
+    /** A dropdown entry that runs {@code edit} and then rebuilds the editor to show the new values. */
+    private Item choice(Component name, boolean selected, Runnable edit) {
+        return Item.option(name, selected, () -> {
+            if (!selected) {
+                edit.run();
+                screen.refresh();
+            }
+        });
+    }
+
+    /** Segments for every value of an enum, with a tooltip for each. */
+    private static <E extends Enum<E>> List<Segment> enumSegments(String group, E[] values) {
+        return Arrays.stream(values)
+                .map(value -> new Segment(enumLabel(group, value), enumLabel("tip." + group, value), false))
+                .toList();
+    }
+
+    private static Component text(String key, Object... args) {
+        return ButtonEditorScreen.text(key, args);
+    }
+
+    static Component enumLabel(String group, Enum<?> value) {
+        return text(group + "." + value.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static ActionKind kindOf(ButtonAction action) {
+        return switch (action) {
+            case null -> ActionKind.NONE;
+            case RunCommand _ -> ActionKind.RUN_COMMAND;
+            case CopyText _ -> ActionKind.COPY_TEXT;
+            case OpenUrl _ -> ActionKind.OPEN_URL;
+            case SwitchPreset _ -> ActionKind.SWITCH_PRESET;
+            case OpenScreen _ -> ActionKind.OPEN_SCREEN;
+            case ToggleSetting _ -> ActionKind.TOGGLE_SETTING;
+            case UnknownAction _ -> ActionKind.NONE;
+        };
+    }
+
+    private ButtonAction defaultAction(ActionKind kind) {
+        return switch (kind) {
+            case NONE -> null;
+            case RUN_COMMAND -> new RunCommand("/warp hub");
+            case COPY_TEXT -> new CopyText("{player}");
+            case OPEN_URL -> new OpenUrl("https://wiki.hypixel.net");
+            case SWITCH_PRESET -> new SwitchPreset(session.firstOtherPresetId());
+            case OPEN_SCREEN -> new OpenScreen("config");
+            case TOGGLE_SETTING -> new ToggleSetting(ButtonActions.SAFE_TOGGLE_SETTINGS.getFirst());
+        };
+    }
+
+    private static ButtonAction textAction(ActionKind kind, String value) {
+        return switch (kind) {
+            case COPY_TEXT -> new CopyText(value);
+            case OPEN_URL -> new OpenUrl(value);
+            default -> new RunCommand(value);
+        };
+    }
+}

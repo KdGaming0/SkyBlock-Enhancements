@@ -1,11 +1,21 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
 /**
- * Shared zero-allocation hex color parsing utilities for config-driven overlays.
+ * Shared hex color parsing. The methods used by config-driven overlays do not allocate.
  */
 public final class ColorUtil {
 
     private ColorUtil() {}
+
+    /** Moves an {@code 0xRRGGBB} color toward white; {@code amount} is from 0 to 1. */
+    public static int lighten(int rgb, float amount) {
+        int result = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int channel = (rgb >> shift) & 0xFF;
+            result |= Math.round(channel + (255 - channel) * amount) << shift;
+        }
+        return result;
+    }
 
     /**
      * Parses a 6-digit hex color string (with or without leading {@code #}) into an {@code 0xRRGGBB}

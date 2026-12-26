@@ -1,0 +1,699 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockSlot;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ResolvedButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+
+/**
+ * Visual editor for Inventory Buttons. This class lays out its parts and handles input. Edits live in
+ * {@link ButtonEditorSession}, the preview is {@link EditorCanvas}, and the controls are in
+ * {@link EditorToolbar} and the sidebar, which shows {@link ButtonInspector} for the selected button or
+ * {@link PresetPanel} when there is none. {@link NewPresetPanel} replaces both while making a preset.
+ */
+public final class ButtonEditorScreen extends Screen {
+
+    static final UiTheme THEME =
+            new UiTheme(SkyblockEnhancements.MOD_ID, () -> SkyblockEnhancementsConfig.menuTheme);
+
+    private static final int STATUS_BAR_H = 16;
+    /** The cards, and the scrollbar in the margin beside them. */
+    private static final int SIDEBAR_W = SidebarBuilder.CARD_W + 6;
+
+    private final Screen parent;
+    private final ButtonEditorSession session;
+    private final EditorCanvas canvas;
+    private final EditorToolbar toolbar;
+    private final ButtonInspector inspector;
+    private final PresetPanel presetPanel;
+    private final NewPresetPanel newPresetPanel;
+    private final UiPopupMenu popup = new UiPopupMenu(THEME);
+    private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("color"));
+
+    private int canvasW;
+    private int canvasBottom;
+    private int sidebarX;
+    /** Too narrow for the sidebar beside the preview, so it covers the canvas, and only when needed. */
+    private boolean compact;
+    private boolean sidebarVisible;
+    /** Whether the preset panel was asked for; only matters while {@link #compact}. */
+    private boolean presetPanelOpen;
+
+    private UiScrollArea sidebar;
+    /** What the sidebar shows, so it only keeps its scroll position while that stays the same. */
+    private String sidebarContent;
+
+    public ButtonEditorScreen(Screen parent) {
+        super(text("title"));
+        this.parent = parent;
+        ButtonStore store = InventoryButtons.getStore();
+        StoreData initial = store != null ? store.getData() : ButtonStore.createDefaultStoreData();
+        this.session = new ButtonEditorSession(initial);
+        this.canvas = new EditorCanvas(session);
+        this.toolbar = new EditorToolbar(this, session, canvas);
+        this.inspector = new ButtonInspector(this, session);
+        this.presetPanel = new PresetPanel(this, session);
+        this.newPresetPanel = new NewPresetPanel(this, session);
+    }
+
+    // ── Widgets ────────────────────────────────────────────────────────────────
+
+    @Override
+    protected void init() {
+        popup.close();
+        colorPicker.close();
+        sidebarX = width - SIDEBAR_W;
+        compact = sidebarX < EditorCanvas.PREVIEW_W + 2 * EditorCanvas.PREVIEW_MARGIN;
+        canvasW = compact ? width : sidebarX - 6;
+        boolean statusBar = height
+                >= EditorToolbar.HEIGHT + canvas.previewHeight() + 2 * EditorCanvas.PREVIEW_MARGIN + STATUS_BAR_H;
+        canvasBottom = statusBar ? height - STATUS_BAR_H : height;
+        canvas.setPreviewOnly(isMakingPreset() ? newPresetPanel.startingButtons() : null);
+        canvas.layout(canvasW, EditorToolbar.HEIGHT, canvasBottom);
+
+        ShortcutButton selected = session.selected();
+        Preset active = session.activePreset();
+        boolean empty = active == null || active.buttons().isEmpty();
+        sidebarVisible =
+                !compact || isMakingPreset() || (!canvas.isHoldingButton() && (empty || selected != null || presetPanelOpen));
+
+        toolbar.build(sidebarX);
+        buildSidebar(selected, active);
+    }
+
+    private void buildSidebar(ShortcutButton selected, Preset active) {
+        inspector.clear();
+        presetPanel.clear();
+        String content = isMakingPreset() ? "new_preset" : selected != null ? selected.id() : active != null ? active.id() : "";
+        double scroll = sidebar != null && content.equals(sidebarContent) ? sidebar.scrollAmount() : 0;
+        sidebarContent = content;
+        sidebar = new UiScrollArea(
+                THEME, sidebarX, EditorToolbar.HEIGHT, SIDEBAR_W, height - EditorToolbar.HEIGHT, text("sidebar"));
+        if (!sidebarVisible) {
+            return;
+        }
+        if (isMakingPreset()) {
+            newPresetPanel.build(sidebar);
+        } else if (selected != null) {
+            inspector.build(sidebar, selected);
+        } else {
+            presetPanel.build(sidebar);
+        }
+        add(sidebar);
+        sidebar.setScrollAmount(scroll);
+    }
+
+    /** Rebuilds every widget from the session. Use this instead of calling {@link #init()} directly. */
+    void refresh() {
+        clearWidgets();
+        clearFocus();
+        init();
+    }
+
+    /**
+     * Ignores widgets removed by {@link #refresh()}. Vanilla focuses a clicked button after its
+     * handler has run, which would otherwise leave keyboard input going to a widget no longer shown.
+     */
+    @Override
+    public void setFocused(GuiEventListener listener) {
+        if (listener == null || children().contains(listener)) {
+            super.setFocused(listener);
+        }
+    }
+
+    <T extends AbstractWidget> T add(T widget) {
+        return addRenderableWidget(widget);
+    }
+
+    void openPopup(AbstractWidget anchor, List<Item> items) {
+        popup.open(font, anchor, items, width, height);
+    }
+
+    /** The change is one undo step, however long the picker is open. {@code preview} gets every color. */
+    void openColorPicker(AbstractWidget anchor, int color, IntConsumer preview) {
+        session.beginLiveEdit();
+        colorPicker.open(anchor, color, false, new UiColorPicker.Listener() {
+            @Override
+            public void onChange(int picked) {
+                preview.accept(picked);
+            }
+
+            @Override
+            public void onClose(boolean keep) {
+                if (keep) {
+                    session.commitLiveEdit();
+                } else {
+                    session.cancelLiveEdit();
+                }
+            }
+        }, width, height);
+    }
+
+    /** Shows the result once the color picker has closed. */
+    private void refreshIfColorPicked() {
+        if (!colorPicker.isOpen()) {
+            refresh();
+        }
+    }
+
+    private boolean isPopupOpen() {
+        return popup.isOpen() || colorPicker.isOpen();
+    }
+
+    static void setTip(AbstractWidget widget, String key) {
+        widget.setTooltip(Tooltip.create(text("tip." + key)));
+    }
+
+    EditorCanvas canvas() {
+        return canvas;
+    }
+
+    // ── Rendering ──────────────────────────────────────────────────────────────
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    // Widgets get no mouse position while a popup is open, so nothing behind it reacts to hovering.
+    //? if >=26.4 {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        renderEditor(graphics, mouseX, mouseY);
+        if (isPopupOpen()) {
+            graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
+        } else {
+            super.extractRenderState(graphics);
+        }
+        renderEditorForeground(graphics, mouseX, mouseY);
+    }
+    //?} else {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        renderEditor(graphics, mouseX, mouseY);
+        if (isPopupOpen()) {
+            super.extractRenderState(graphics, Integer.MIN_VALUE, Integer.MIN_VALUE, partialTick);
+        } else {
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        }
+        renderEditorForeground(graphics, mouseX, mouseY);
+    }
+    *///?}
+
+    private void renderEditor(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        toolbar.updateButtons();
+        graphics.fill(0, 0, width, height, UiTheme.SCRIM);
+        canvas.setHighlighted(presetPanel.hoveredButtonId());
+        canvas.render(graphics, font, mouseX, mouseY, canHoverCanvas(mouseX, mouseY));
+        if (canvasBottom < height) {
+            UiDraw.centeredText(
+                    graphics, font, statusText(), 6, canvasBottom, canvasW - 12, STATUS_BAR_H, UiTheme.ON_DARK.textMuted());
+        }
+        if (sidebarVisible && compact) {
+            graphics.nextStratum(); // The sidebar covers preview items here.
+            graphics.fill(sidebarX - 3, EditorToolbar.HEIGHT, width, height, 0xF0101010);
+        }
+    }
+
+    private boolean isOverCanvas(double mouseX, double mouseY) {
+        return mouseY >= EditorToolbar.HEIGHT
+                && mouseY < canvasBottom
+                && mouseX < (sidebarVisible ? sidebarX : canvasW);
+    }
+
+    private boolean canHoverCanvas(int mouseX, int mouseY) {
+        return !isPopupOpen() && !isMakingPreset() && isOverCanvas(mouseX, mouseY);
+    }
+
+    private void renderEditorForeground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (colorPicker.isOpen()) {
+            colorPicker.render(graphics, mouseX, mouseY);
+        } else if (popup.isOpen()) {
+            popup.render(graphics, font, mouseX, mouseY);
+        } else if (canHoverCanvas(mouseX, mouseY)) {
+            canvas.renderTooltip(graphics, font, mouseX, mouseY);
+        }
+    }
+
+    private Component statusText() {
+        if (isMakingPreset()) {
+            return text("status.new_preset");
+        }
+        if (canvas.isDragging()) {
+            return text(canvas.willDock() ? "status.dock" : canvas.canDock() ? "status.drag" : "status.drag_free");
+        }
+        ShortcutButton selected = session.selected();
+        if (selected == null) {
+            return text("status.no_selection");
+        }
+        if (isNudged(selected)) {
+            Docked docked = (Docked) selected.placement();
+            return text("status.nudged", docked.offsetX(), docked.offsetY());
+        }
+        return text("status.shortcuts");
+    }
+
+    // ── Input ──────────────────────────────────────────────────────────────────
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (colorPicker.isOpen()) {
+            colorPicker.mouseClicked(event, doubleClick);
+            refreshIfColorPicked();
+            return true;
+        }
+        if (popup.isOpen()) {
+            popup.mouseClicked(event);
+            return true;
+        }
+        if (canvas.isHoldingButton()) {
+            return true; // Another mouse button was pressed during a drag.
+        }
+        if (super.mouseClicked(event, doubleClick) || isMakingPreset()) {
+            return true;
+        }
+        boolean leftClick = event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+        boolean rightClick = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (!(leftClick || rightClick) || !isOverCanvas(event.x(), event.y())) {
+            return false;
+        }
+
+        setFocused(null);
+        boolean closesPanel = compact && presetPanelOpen;
+        presetPanelOpen = false;
+        ResolvedButton hit = canvas.buttonAt(event.x(), event.y());
+        if (hit != null) {
+            session.select(hit.button().id());
+            if (leftClick) {
+                canvas.press(hit, event);
+            }
+            refresh();
+            if (rightClick) {
+                popup.openAt(font, (int) event.x(), (int) event.y(), buttonMenuItems(hit.button()), width, height);
+            }
+            return true;
+        }
+        DockSlot slot = canvas.slotAt(event.x(), event.y());
+        if (rightClick) {
+            session.clearSelection();
+            refresh();
+            List<Item> items = emptySpaceMenuItems(slot, event.x(), event.y());
+            popup.openAt(font, (int) event.x(), (int) event.y(), items, width, height);
+            return true;
+        }
+        if (slot != null) {
+            addButtonAt(slot);
+            return true;
+        }
+        if (session.selected() != null || closesPanel) {
+            session.clearSelection();
+            refresh();
+            return true;
+        }
+        return false;
+    }
+
+    private List<Item> emptySpaceMenuItems(DockSlot slot, double mouseX, double mouseY) {
+        List<Item> items = new ArrayList<>();
+        items.add(Item.action(text("menu.add_here"), () -> {
+            session.addFreeButton(canvas.placementAt(mouseX, mouseY), text("new_button").getString());
+            showNewButton();
+        }));
+        if (slot != null) {
+            items.add(Item.action(text("menu.add_docked"), () -> addButtonAt(slot)));
+        }
+        return items;
+    }
+
+    private List<Item> buttonMenuItems(ShortcutButton button) {
+        boolean docked = button.placement() instanceof Docked;
+        List<Item> items = new ArrayList<>();
+        items.add(Item.action(text("menu.change_icon"), this::openIconPicker));
+        items.add(Item.action(text("duplicate"), this::duplicateSelected).withHint(text("key.duplicate")));
+        items.add(Item.action(text("menu.copy_style"), session::copyStyle).withDivider());
+        items.add(Item.action(text("menu.paste_style"), () -> edit(session::pasteStyle))
+                .enabledIf(session.canPasteStyle()));
+        items.add(Item.action(
+                        text(docked ? "menu.undock" : "menu.dock"),
+                        () -> edit(docked ? this::undockSelected : () -> session.dockSelected(DockEdge.TOP)))
+                .withDivider());
+        if (isNudged(button)) {
+            items.add(Item.action(text("menu.reset_nudge"), () -> edit(session::resetSelectedNudge)));
+        }
+        items.add(Item.action(text("delete"), this::deleteSelected)
+                .withHint(text("key.delete"))
+                .withDivider()
+                .asDanger());
+        return items;
+    }
+
+    /** Makes a change and shows the result. */
+    void edit(Runnable change) {
+        change.run();
+        refresh();
+    }
+
+    private static boolean isNudged(ShortcutButton button) {
+        return button.placement() instanceof Docked(_, _, _, int x, int y) && (x != 0 || y != 0);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (colorPicker.isOpen()) {
+            colorPicker.mouseDragged(event, dragX, dragY);
+            return true;
+        }
+        if (!canvas.isHoldingButton() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseDragged(event, dragX, dragY);
+        }
+        canvas.drag(event);
+        if (sidebarVisible && !canvas.willDock() && inspector.isShowingOtherAnchor()) {
+            refresh();
+        } else {
+            inspector.syncOffsetFields();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (colorPicker.isOpen()) {
+            return true;
+        }
+        if (popup.isOpen()) {
+            popup.mouseScrolled(scrollY);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        colorPicker.mouseReleased();
+        if (!canvas.isHoldingButton() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseReleased(event);
+        }
+        boolean moved = canvas.isDragging();
+        canvas.release(event);
+        if (moved || compact) {
+            refresh(); // The placement may have changed, and a compact panel is hidden while dragging.
+        }
+        return true;
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (colorPicker.isOpen()) {
+            colorPicker.charTyped(event);
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (colorPicker.isOpen()) {
+            colorPicker.keyPressed(event);
+            refreshIfColorPicked();
+            return true;
+        }
+        if (popup.isOpen()) {
+            popup.keyPressed(event);
+            return true;
+        }
+        if (canvas.isHoldingButton()) {
+            if (event.isEscape()) {
+                canvas.cancelDrag();
+                refresh();
+            }
+            return true; // Other shortcuts would edit the layout in the middle of the drag.
+        }
+        boolean typing = focusedField() != null;
+        if (isMakingPreset()) {
+            if (event.isEscape()) {
+                closeNewPreset();
+                return true;
+            }
+            if (event.isConfirmation() && typing) {
+                createPreset();
+                return true;
+            }
+            return super.keyPressed(event);
+        }
+        if (event.hasControlDown()) {
+            if (event.key() == InputConstants.KEY_Y || (event.key() == InputConstants.KEY_Z && event.hasShiftDown())) {
+                performRedo();
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_Z) {
+                performUndo();
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_D && !typing) {
+                duplicateSelected();
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_N) {
+                addButtonNearSelected();
+                return true;
+            }
+        }
+        if (typing && (event.isEscape() || event.isConfirmation())) {
+            setFocused(null);
+            return true;
+        }
+        if (!typing && session.selected() != null && handleSelectionKey(event)) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    private boolean handleSelectionKey(KeyEvent event) {
+        int step = event.hasShiftDown() ? 5 : 1;
+        if (event.isLeft()) {
+            nudgeSelected(-step, 0);
+        } else if (event.isRight()) {
+            nudgeSelected(step, 0);
+        } else if (event.isUp()) {
+            nudgeSelected(0, -step);
+        } else if (event.isDown()) {
+            nudgeSelected(0, step);
+        } else if (event.key() == InputConstants.KEY_DELETE || event.key() == InputConstants.KEY_BACKSPACE) {
+            deleteSelected();
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    // ── Actions ────────────────────────────────────────────────────────────────
+
+    /** Adds to the edge of the selected button, or the top one. */
+    void addButtonNearSelected() {
+        ShortcutButton selected = session.selected();
+        DockEdge edge = selected != null && selected.placement() instanceof Docked docked
+                ? docked.edge()
+                : DockEdge.TOP;
+        addButtonAt(canvas.nextSlot(edge));
+    }
+
+    private void addButtonAt(DockSlot slot) {
+        session.addButtonAt(slot.edge(), slot.row(), text("new_button").getString());
+        showNewButton();
+    }
+
+    /** Shows the sidebar for a button that was just added, ready to type its name. */
+    private void showNewButton() {
+        inspector.resetTrigger();
+        HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
+        refresh();
+        EditBox name = focusField(text("label"));
+        if (name != null) {
+            name.moveCursorToEnd(false);
+            name.setHighlightPos(0); // Typing replaces the default name.
+        }
+    }
+
+    void duplicateSelected() {
+        session.duplicateSelected();
+        refresh();
+    }
+
+    void deleteSelected() {
+        session.deleteSelected();
+        refresh();
+    }
+
+    private void nudgeSelected(int dx, int dy) {
+        boolean wasNudged = isNudged(session.selected());
+        session.nudgeSelected(dx, dy);
+        inspector.syncOffsetFields();
+        if (isNudged(session.selected()) != wasNudged) {
+            refresh(); // Shows or hides Reset Nudge.
+        }
+    }
+
+    /** Makes a docked button free, keeping its on-screen position. The caller refreshes. */
+    void undockSelected() {
+        ShortcutButton selected = session.selected();
+        if (selected != null && selected.placement() instanceof Docked) {
+            Placement free = canvas.anchorAtCurrentPosition(selected);
+            session.editSelected(button -> button.withPlacement(free));
+        }
+    }
+
+    void openIconPicker() {
+        ShortcutButton selected = session.selected();
+        if (selected != null) {
+            minecraft.gui.setScreen(new IconPickerScreen(
+                    this, selected.icon(), icon -> session.editSelected(button -> button.withIcon(icon))));
+        }
+    }
+
+    /** Deselects, which brings up the preset's own settings. */
+    void openPresetPanel() {
+        session.clearSelection();
+        presetPanelOpen = true;
+        refresh();
+    }
+
+    void showPreset(String presetId) {
+        newPresetPanel.close();
+        session.selectPreset(presetId);
+        presetPanelOpen = true;
+        refresh();
+    }
+
+    boolean isMakingPreset() {
+        return newPresetPanel.isOpen();
+    }
+
+    void openNewPreset() {
+        if (!isMakingPreset()) {
+            session.clearSelection();
+            newPresetPanel.open();
+            refresh();
+        }
+        focusField(text("preset_name"));
+    }
+
+    void closeNewPreset() {
+        newPresetPanel.close();
+        refresh();
+    }
+
+    void createPreset() {
+        newPresetPanel.create();
+        presetPanelOpen = true;
+        refresh();
+    }
+
+    void switchTheme() {
+        SkyblockEnhancementsConfig.menuTheme = THEME.mode().next();
+        SkyblockEnhancementsConfig.write(SkyblockEnhancements.MOD_ID);
+        refresh();
+    }
+
+    void performUndo() {
+        if (session.canUndo()) {
+            session.undo();
+            HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 0.9f);
+            refreshKeepingTextFocus();
+        }
+    }
+
+    void performRedo() {
+        if (session.canRedo()) {
+            session.redo();
+            HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
+            refreshKeepingTextFocus();
+        }
+    }
+
+    /** Keeps typing in the same field after Ctrl+Z, so Backspace does not delete the button instead. */
+    private void refreshKeepingTextFocus() {
+        EditBox field = focusedField();
+        refresh();
+        if (field != null) {
+            focusField(field.getMessage());
+        }
+    }
+
+    /** The text field being typed in, or null. */
+    private EditBox focusedField() {
+        return getFocused() == sidebar && sidebar.getFocused() instanceof EditBox field ? field : null;
+    }
+
+    /** Focuses the sidebar's text field with this name. Returns null if there is none. */
+    private EditBox focusField(Component name) {
+        for (GuiEventListener child : sidebar.children()) {
+            if (child instanceof EditBox field && field.getMessage().equals(name)) {
+                setFocused(sidebar);
+                sidebar.setFocused(field);
+                return field;
+            }
+        }
+        return null;
+    }
+
+    /** Esc and Cancel both land here, and ask first if there are unsaved edits. */
+    @Override
+    public void onClose() {
+        canvas.finishDrag(); // The confirmation would otherwise swallow the mouse release.
+        if (!session.isDirty()) {
+            minecraft.gui.setScreen(parent);
+            return;
+        }
+        minecraft.gui.setScreen(new ConfirmScreen(
+                discard -> minecraft.gui.setScreen(discard ? parent : this),
+                text("discard_title"),
+                text("discard_message"),
+                text("discard_confirm"),
+                text("discard_keep_editing")));
+    }
+
+    void saveAndClose() {
+        ButtonStore store = InventoryButtons.getStore();
+        if (store != null) {
+            store.setData(session.data());
+            InventoryButtons.notifyStoreUpdated();
+        }
+        HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
+        minecraft.gui.setScreen(parent);
+    }
+
+    static Component text(String key, Object... args) {
+        return Component.translatable("skyblock_enhancements.invbuttons.editor." + key, args);
+    }
+}

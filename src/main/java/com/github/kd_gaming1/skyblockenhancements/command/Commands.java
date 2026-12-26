@@ -1,10 +1,18 @@
 package com.github.kd_gaming1.skyblockenhancements.command;
 
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import eu.midnightdust.lib.config.MidnightConfig;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
@@ -18,7 +26,14 @@ public final class Commands {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             var root = literal("skyblockenhancements")
                     .executes(Commands::openConfig)
-                    .then(literal("config").executes(Commands::openConfig));
+                    .then(literal("config").executes(Commands::openConfig))
+                    .then(literal("buttons")
+                            .executes(Commands::openButtonEditor)
+                            .then(literal("edit").executes(Commands::openButtonEditor))
+                            .then(literal("preset")
+                                    .then(argument("name", StringArgumentType.greedyString())
+                                            .suggests(Commands::suggestPresets)
+                                            .executes(Commands::switchPreset))));
 
             var rootNode = dispatcher.register(root);
             dispatcher.register(literal("sbe").executes(Commands::openConfig).redirect(rootNode));
@@ -40,6 +55,44 @@ public final class Commands {
                 SkyblockEnhancements.LOGGER.error("Failed to open config menu", e);
             }
         });
+        return 1;
+    }
+
+    private static int openButtonEditor(CommandContext<FabricClientCommandSource> ctx) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) {
+            ctx.getSource().sendError(Component.translatable("skyblock_enhancements.command.not_in_game"));
+            return 0;
+        }
+        client.schedule(() -> InventoryButtons.openEditor(null));
+        return 1;
+    }
+
+    private static CompletableFuture<Suggestions> suggestPresets(
+            CommandContext<FabricClientCommandSource> ctx, SuggestionsBuilder builder) {
+        String remaining = builder.getRemainingLowerCase();
+        for (Preset preset : InventoryButtons.getPresets()) {
+            if (preset.name().toLowerCase(Locale.ROOT).startsWith(remaining)) {
+                builder.suggest(preset.name());
+            }
+            if (!preset.id().equalsIgnoreCase(preset.name())
+                    && preset.id().toLowerCase(Locale.ROOT).startsWith(remaining)) {
+                builder.suggest(preset.id());
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    private static int switchPreset(CommandContext<FabricClientCommandSource> ctx) {
+        String requested = StringArgumentType.getString(ctx, "name");
+        Preset switched = InventoryButtons.switchPreset(requested);
+        if (switched == null) {
+            ctx.getSource().sendError(Component.translatable(
+                    "skyblock_enhancements.invbuttons.command.preset_not_found", requested));
+            return 0;
+        }
+        ctx.getSource().sendFeedback(Component.translatable(
+                "skyblock_enhancements.invbuttons.command.preset_switched", switched.name()));
         return 1;
     }
 }
