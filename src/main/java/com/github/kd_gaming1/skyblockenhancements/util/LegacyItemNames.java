@@ -1,8 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix;
 
 /**
@@ -13,116 +11,115 @@ public final class LegacyItemNames {
 
     private static final String NAMESPACE = "minecraft:";
 
+    private LegacyItemNames() {}
+
     /**
      * Names that Minecraft's own upgrade does not know, because Bukkit's differ from the ids Minecraft
      * used itself, with the id from before 1.13 if there are variants and otherwise the current one.
      */
-    private static final Map<String, String> RENAMED = new HashMap<>();
+    private static String renamed(String material) {
+        return switch (material) {
+            // Variants
+            case "CLAY_BRICK" -> "minecraft:brick";
+            case "HARD_CLAY" -> "minecraft:hardened_clay";
+            case "INK_SACK" -> "minecraft:dye";
+            case "LEAVES_2" -> "minecraft:leaves2";
+            case "LOG_2" -> "minecraft:log2";
+            case "LONG_GRASS" -> "minecraft:tallgrass";
+            case "RAW_FISH" -> "minecraft:fish";
+            case "RED_ROSE" -> "minecraft:red_flower";
+            case "SKULL_ITEM" -> "minecraft:skull";
+            case "SMOOTH_BRICK" -> "minecraft:stonebrick";
+            case "STAINED_CLAY" -> "minecraft:stained_hardened_clay";
+            case "STEP" -> "minecraft:stone_slab";
+            case "WOOD" -> "minecraft:planks";
+            case "WOOD_STEP" -> "minecraft:wooden_slab";
 
-    static {
-        // Variants
-        rename("CLAY_BRICK", "brick");
-        rename("HARD_CLAY", "hardened_clay");
-        rename("INK_SACK", "dye");
-        rename("LEAVES_2", "leaves2");
-        rename("LOG_2", "log2");
-        rename("LONG_GRASS", "tallgrass");
-        rename("RAW_FISH", "fish");
-        rename("RED_ROSE", "red_flower");
-        rename("SKULL_ITEM", "skull");
-        rename("SMOOTH_BRICK", "stonebrick");
-        rename("STAINED_CLAY", "stained_hardened_clay");
-        rename("STEP", "stone_slab");
-        rename("WOOD", "planks");
-        rename("WOOD_STEP", "wooden_slab");
+            // These ids exist too, but belong to something else.
+            case "BRICK" -> "minecraft:bricks";
+            case "MAP" -> "minecraft:filled_map";
+            case "MELON" -> "minecraft:melon_slice";
+            case "MONSTER_EGG" -> "minecraft:pig_spawn_egg";
+            case "BED" -> "minecraft:red_bed"; // The only color there was.
 
-        // These ids exist too, but belong to something else.
-        rename("BRICK", "bricks");
-        rename("MAP", "filled_map");
-        rename("MELON", "melon_slice");
-        rename("MONSTER_EGG", "pig_spawn_egg");
-        rename("BED", "red_bed"); // The only color there was.
-
-        rename("BIRCH_WOOD_STAIRS", "birch_stairs");
-        rename("BOOK_AND_QUILL", "writable_book");
-        rename("CARROT_STICK", "carrot_on_a_stick");
-        rename("COBBLE_WALL", "cobblestone_wall");
-        rename("COMMAND", "command_block");
-        rename("DIODE", "repeater");
-        rename("EMPTY_MAP", "map");
-        rename("ENCHANTMENT_TABLE", "enchanting_table");
-        rename("ENDER_PORTAL_FRAME", "end_portal_frame");
-        rename("ENDER_STONE", "end_stone");
-        rename("EXPLOSIVE_MINECART", "tnt_minecart");
-        rename("EXP_BOTTLE", "experience_bottle");
-        rename("EYE_OF_ENDER", "ender_eye");
-        rename("FIREWORK", "firework_rocket");
-        rename("GOLD_PLATE", "light_weighted_pressure_plate");
-        rename("GOLD_RECORD", "music_disc_13");
-        rename("GREEN_RECORD", "music_disc_cat");
-        rename("GRILLED_PORK", "cooked_porkchop");
-        rename("HUGE_MUSHROOM_1", "brown_mushroom_block");
-        rename("HUGE_MUSHROOM_2", "red_mushroom_block");
-        rename("IRON_FENCE", "iron_bars");
-        rename("IRON_PLATE", "heavy_weighted_pressure_plate");
-        rename("JUNGLE_WOOD_STAIRS", "jungle_stairs");
-        rename("LEASH", "lead");
-        rename("MELON_BLOCK", "melon");
-        rename("MOB_SPAWNER", "spawner");
-        rename("MUSHROOM_SOUP", "mushroom_stew");
-        rename("MYCEL", "mycelium");
-        rename("NETHER_BRICK_ITEM", "netherbrick");
-        rename("NETHER_FENCE", "nether_brick_fence");
-        rename("NETHER_STALK", "nether_wart");
-        rename("PISTON_BASE", "piston");
-        rename("PISTON_STICKY_BASE", "sticky_piston");
-        rename("PORK", "porkchop");
-        rename("POWERED_MINECART", "furnace_minecart");
-        rename("RAILS", "rail");
-        rename("RAW_BEEF", "beef");
-        rename("RAW_CHICKEN", "chicken");
-        rename("RECORD_3", "music_disc_blocks");
-        rename("RECORD_4", "music_disc_chirp");
-        rename("RECORD_5", "music_disc_far");
-        rename("RECORD_6", "music_disc_mall");
-        rename("RECORD_7", "music_disc_mellohi");
-        rename("RECORD_8", "music_disc_stal");
-        rename("RECORD_9", "music_disc_strad");
-        rename("RECORD_10", "music_disc_ward");
-        rename("RECORD_12", "music_disc_wait");
-        rename("REDSTONE_COMPARATOR", "comparator");
-        rename("REDSTONE_LAMP_OFF", "redstone_lamp");
-        rename("REDSTONE_TORCH_ON", "redstone_torch");
-        rename("SEEDS", "wheat_seeds");
-        rename("SIGN", "oak_sign");
-        rename("SMOOTH_STAIRS", "stone_brick_stairs");
-        rename("SNOW_BALL", "snowball");
-        rename("SPECKLED_MELON", "glistering_melon_slice");
-        rename("SPRUCE_WOOD_STAIRS", "spruce_stairs");
-        rename("STONE_PLATE", "stone_pressure_plate");
-        rename("STORAGE_MINECART", "chest_minecart");
-        rename("SULPHUR", "gunpowder");
-        rename("THIN_GLASS", "glass_pane");
-        rename("TRAP_DOOR", "oak_trapdoor");
-        rename("WATCH", "clock");
-        rename("WATER_LILY", "lily_pad");
-        rename("WOOD_BUTTON", "oak_button");
-        rename("WOOD_DOOR", "oak_door");
-        rename("WOOD_PLATE", "oak_pressure_plate");
-        rename("WOOD_STAIRS", "oak_stairs");
-        rename("WORKBENCH", "crafting_table");
-    }
-
-    private LegacyItemNames() {}
-
-    private static void rename(String material, String id) {
-        RENAMED.put(material, id);
+            case "BIRCH_WOOD_STAIRS" -> "minecraft:birch_stairs";
+            case "BOOK_AND_QUILL" -> "minecraft:writable_book";
+            case "CARROT_STICK" -> "minecraft:carrot_on_a_stick";
+            case "COBBLE_WALL" -> "minecraft:cobblestone_wall";
+            case "COMMAND" -> "minecraft:command_block";
+            case "DIODE" -> "minecraft:repeater";
+            case "EMPTY_MAP" -> "minecraft:map";
+            case "ENCHANTMENT_TABLE" -> "minecraft:enchanting_table";
+            case "ENDER_PORTAL_FRAME" -> "minecraft:end_portal_frame";
+            case "ENDER_STONE" -> "minecraft:end_stone";
+            case "EXPLOSIVE_MINECART" -> "minecraft:tnt_minecart";
+            case "EXP_BOTTLE" -> "minecraft:experience_bottle";
+            case "EYE_OF_ENDER" -> "minecraft:ender_eye";
+            case "FIREWORK" -> "minecraft:firework_rocket";
+            case "GOLD_PLATE" -> "minecraft:light_weighted_pressure_plate";
+            case "GOLD_RECORD" -> "minecraft:music_disc_13";
+            case "GREEN_RECORD" -> "minecraft:music_disc_cat";
+            case "GRILLED_PORK" -> "minecraft:cooked_porkchop";
+            case "HUGE_MUSHROOM_1" -> "minecraft:brown_mushroom_block";
+            case "HUGE_MUSHROOM_2" -> "minecraft:red_mushroom_block";
+            case "IRON_FENCE" -> "minecraft:iron_bars";
+            case "IRON_PLATE" -> "minecraft:heavy_weighted_pressure_plate";
+            case "JUNGLE_WOOD_STAIRS" -> "minecraft:jungle_stairs";
+            case "LEASH" -> "minecraft:lead";
+            case "MELON_BLOCK" -> "minecraft:melon";
+            case "MOB_SPAWNER" -> "minecraft:spawner";
+            case "MUSHROOM_SOUP" -> "minecraft:mushroom_stew";
+            case "MYCEL" -> "minecraft:mycelium";
+            case "NETHER_BRICK_ITEM" -> "minecraft:netherbrick";
+            case "NETHER_FENCE" -> "minecraft:nether_brick_fence";
+            case "NETHER_STALK" -> "minecraft:nether_wart";
+            case "PISTON_BASE" -> "minecraft:piston";
+            case "PISTON_STICKY_BASE" -> "minecraft:sticky_piston";
+            case "PORK" -> "minecraft:porkchop";
+            case "POWERED_MINECART" -> "minecraft:furnace_minecart";
+            case "RAILS" -> "minecraft:rail";
+            case "RAW_BEEF" -> "minecraft:beef";
+            case "RAW_CHICKEN" -> "minecraft:chicken";
+            case "RECORD_3" -> "minecraft:music_disc_blocks";
+            case "RECORD_4" -> "minecraft:music_disc_chirp";
+            case "RECORD_5" -> "minecraft:music_disc_far";
+            case "RECORD_6" -> "minecraft:music_disc_mall";
+            case "RECORD_7" -> "minecraft:music_disc_mellohi";
+            case "RECORD_8" -> "minecraft:music_disc_stal";
+            case "RECORD_9" -> "minecraft:music_disc_strad";
+            case "RECORD_10" -> "minecraft:music_disc_ward";
+            case "RECORD_12" -> "minecraft:music_disc_wait";
+            case "REDSTONE_COMPARATOR" -> "minecraft:comparator";
+            case "REDSTONE_LAMP_OFF" -> "minecraft:redstone_lamp";
+            case "REDSTONE_TORCH_ON" -> "minecraft:redstone_torch";
+            case "SEEDS" -> "minecraft:wheat_seeds";
+            case "SIGN" -> "minecraft:oak_sign";
+            case "SMOOTH_STAIRS" -> "minecraft:stone_brick_stairs";
+            case "SNOW_BALL" -> "minecraft:snowball";
+            case "SPECKLED_MELON" -> "minecraft:glistering_melon_slice";
+            case "SPRUCE_WOOD_STAIRS" -> "minecraft:spruce_stairs";
+            case "STONE_PLATE" -> "minecraft:stone_pressure_plate";
+            case "STORAGE_MINECART" -> "minecraft:chest_minecart";
+            case "SULPHUR" -> "minecraft:gunpowder";
+            case "THIN_GLASS" -> "minecraft:glass_pane";
+            case "TRAP_DOOR" -> "minecraft:oak_trapdoor";
+            case "WATCH" -> "minecraft:clock";
+            case "WATER_LILY" -> "minecraft:lily_pad";
+            case "WOOD_BUTTON" -> "minecraft:oak_button";
+            case "WOOD_DOOR" -> "minecraft:oak_door";
+            case "WOOD_PLATE" -> "minecraft:oak_pressure_plate";
+            case "WOOD_STAIRS" -> "minecraft:oak_stairs";
+            case "WORKBENCH" -> "minecraft:crafting_table";
+            default -> null;
+        };
     }
 
     /** The current id, such as {@code minecraft:granite} for {@code STONE} and 1. It may not exist. */
     public static String toItemId(String material, int variant) {
-        String name = RENAMED.get(material);
-        String id = NAMESPACE + (name != null ? name : toMinecraftName(material));
+        String id = renamed(material);
+        if (id == null) {
+            id = NAMESPACE + toMinecraftName(material);
+        }
         String upgraded = ItemStackTheFlatteningFix.updateItem(id, variant);
         return upgraded != null ? withLaterName(upgraded) : id;
     }
@@ -143,19 +140,19 @@ public final class LegacyItemNames {
     private static String toMinecraftName(String material) {
         String name = material.toLowerCase(Locale.ROOT);
         if (name.endsWith("_item")) {
-            name = name.substring(0, name.length() - "_item".length());
+            name = name.substring(0, name.length() - 5);
         }
         if (name.endsWith("_barding")) {
-            name = name.replace("_barding", "_horse_armor");
+            name = name.substring(0, name.length() - 8) + "_horse_armor";
         } else if (name.endsWith("_spade")) {
-            name = name.replace("_spade", "_shovel");
+            name = name.substring(0, name.length() - 6) + "_shovel";
         }
-        if (isEquipment(name)) {
-            if (name.startsWith("gold_")) {
-                name = "golden_" + name.substring("gold_".length());
-            } else if (name.startsWith("wood_")) {
-                name = "wooden_" + name.substring("wood_".length());
+        if (name.startsWith("gold_")) {
+            if (isEquipment(name)) {
+                name = "golden_" + name.substring(5);
             }
+        } else if (name.startsWith("wood_") && isEquipment(name)) {
+            name = "wooden_" + name.substring(5);
         }
         return name;
     }

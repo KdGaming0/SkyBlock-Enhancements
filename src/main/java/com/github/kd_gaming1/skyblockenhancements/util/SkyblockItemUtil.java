@@ -1,18 +1,22 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemLore;
-
+import com.github.kd_gaming1.skyblockenhancements.mixin.util.CustomDataAccessor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 
 /**
  * Unified SkyBlock item & lore inspector shared across features (Slot Binding rarity colors,
@@ -22,24 +26,29 @@ public final class SkyblockItemUtil {
 
     private SkyblockItemUtil() {}
 
-    /** Resolves an item's SkyBlock rarity by scanning its lore bottom-up. */
-    public static Optional<ItemRarity> getRarity(ItemStack stack) {
+    /** Resolves an item's SkyBlock rarity by scanning its lore bottom-up, or {@code null} if none. */
+    public static ItemRarity getRarityOrNull(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
-            return Optional.empty();
+            return null;
         }
         ItemLore lore = stack.get(DataComponents.LORE);
         if (lore == null) {
-            return Optional.empty();
+            return null;
         }
         List<Component> lines = lore.lines();
         for (int i = lines.size() - 1; i >= 0; i--) {
-            String stripped = TextUtil.stripColorCodes(lines.get(i).getString()).trim();
-            Optional<ItemRarity> rarity = ItemRarity.fromStrippedLine(stripped);
-            if (rarity.isPresent()) {
+            String stripped = TextUtil.stripColorCodes(lines.get(i).getString());
+            ItemRarity rarity = ItemRarity.fromStrippedLineOrNull(stripped);
+            if (rarity != null) {
                 return rarity;
             }
         }
-        return Optional.empty();
+        return null;
+    }
+
+    /** Resolves an item's SkyBlock rarity by scanning its lore bottom-up. */
+    public static Optional<ItemRarity> getRarity(ItemStack stack) {
+        return Optional.ofNullable(getRarityOrNull(stack));
     }
 
     /** Resolves both the rarity and trailing item-type suffix (e.g. {@code "SWORD"}) from lore. */
@@ -53,7 +62,7 @@ public final class SkyblockItemUtil {
         }
         List<Component> lines = lore.lines();
         for (int i = lines.size() - 1; i >= 0; i--) {
-            String stripped = TextUtil.stripColorCodes(lines.get(i).getString()).trim();
+            String stripped = TextUtil.stripColorCodes(lines.get(i).getString());
             Optional<ItemRarity.RarityLine> parsed = ItemRarity.parseRarityLine(stripped);
             if (parsed.isPresent()) {
                 return parsed;
@@ -73,13 +82,33 @@ public final class SkyblockItemUtil {
         }
         List<Component> raw = lore.lines();
         List<String> result = new ArrayList<>(raw.size());
-        for (Component line : raw) {
-            result.add(TextUtil.stripColorCodes(line.getString()));
+        for (int i = 0, size = raw.size(); i < size; i++) {
+            result.add(TextUtil.stripColorCodes(raw.get(i).getString()));
         }
         return result;
     }
 
-    /** Returns the item's SkyBlock {@code ExtraAttributes} compound (or root custom data). */
+    /**
+     * Returns a strictly read-only view of the item's SkyBlock {@code ExtraAttributes} compound
+     * (or root custom data), avoiding deep-copying when {@link CustomDataAccessor} is applied.
+     */
+    private static CompoundTag readExtraAttributesReadOnly(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        if (customData == null || customData.isEmpty()) {
+            return null;
+        }
+        // In-game Mixin applies CustomDataAccessor for zero-copy reads; fall back in non-mixin tests.
+        CompoundTag root = (Object) customData instanceof CustomDataAccessor accessor
+                ? accessor.sbe$getTag()
+                : customData.copyTag();
+        Tag extra = root.get("ExtraAttributes");
+        return extra instanceof CompoundTag compound ? compound : root;
+    }
+
+    /** Returns a safe copy of the item's SkyBlock {@code ExtraAttributes} compound (or root custom data). */
     public static Optional<CompoundTag> getExtraAttributes(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return Optional.empty();
@@ -95,32 +124,77 @@ public final class SkyblockItemUtil {
         return Optional.of(tag);
     }
 
+    /** Returns the Hypixel SkyBlock item UUID ({@code ExtraAttributes.uuid}), or {@code null}. */
+    public static String getSkyblockUuidOrNull(ItemStack stack) {
+        CompoundTag extra = readExtraAttributesReadOnly(stack);
+        return readNonBlankString(extra, "uuid");
+    }
+
     /** Returns the Hypixel SkyBlock item UUID ({@code ExtraAttributes.uuid}), if present. */
     public static Optional<String> getSkyblockUuid(ItemStack stack) {
-        return getExtraAttributes(stack)
-                .flatMap(tag -> tag.getString("uuid"))
-                .filter(s -> !s.isBlank());
+        return Optional.ofNullable(getSkyblockUuidOrNull(stack));
+    }
+
+    /** Returns the Hypixel SkyBlock internal item ID ({@code ExtraAttributes.id}), or {@code null}. */
+    public static String getSkyblockIdOrNull(ItemStack stack) {
+        CompoundTag extra = readExtraAttributesReadOnly(stack);
+        return readNonBlankString(extra, "id");
     }
 
     /** Returns the Hypixel SkyBlock internal item ID ({@code ExtraAttributes.id}), if present. */
     public static Optional<String> getSkyblockId(ItemStack stack) {
-        return getExtraAttributes(stack)
-                .flatMap(tag -> tag.getString("id"))
-                .filter(s -> !s.isBlank());
+        return Optional.ofNullable(getSkyblockIdOrNull(stack));
     }
 
     /** Returns the item's SkyBlock enchantments map ({@code id -> level}), or an empty map. */
     public static Map<String, Integer> getEnchantments(ItemStack stack) {
-        Optional<CompoundTag> enchantsOpt = getExtraAttributes(stack)
-                .flatMap(tag -> tag.getCompound("enchantments"));
-        if (enchantsOpt.isEmpty()) {
+        return readEnchantments(stack, false);
+    }
+
+    /** Returns the item's SkyBlock enchantments map with lowercase keys, or an empty map. */
+    public static Map<String, Integer> getLowercaseEnchantments(ItemStack stack) {
+        return readEnchantments(stack, true);
+    }
+
+    private static Map<String, Integer> readEnchantments(ItemStack stack, boolean lowercaseKeys) {
+        CompoundTag extra = readExtraAttributesReadOnly(stack);
+        if (extra == null) {
             return Collections.emptyMap();
         }
-        CompoundTag enchants = enchantsOpt.get();
-        Map<String, Integer> result = new HashMap<>(enchants.size());
+        Tag enchantsTag = extra.get("enchantments");
+        if (!(enchantsTag instanceof CompoundTag enchants) || enchants.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Integer> result = HashMap.newHashMap(enchants.size());
         for (String key : enchants.keySet()) {
-            enchants.getInt(key).ifPresent(level -> result.put(key, level));
+            Tag value = enchants.get(key);
+            if (value instanceof NumericTag numeric) {
+                String mapKey = lowercaseKeys ? toLowerAsciiFast(key) : key;
+                result.put(mapKey, numeric.intValue());
+            }
         }
         return result;
+    }
+
+    private static String readNonBlankString(CompoundTag tag, String key) {
+        if (tag == null) {
+            return null;
+        }
+        Tag value = tag.get(key);
+        if (value instanceof StringTag stringTag) {
+            String s = stringTag.value();
+            return s.isBlank() ? null : s;
+        }
+        return null;
+    }
+
+    private static String toLowerAsciiFast(String s) {
+        for (int i = 0, len = s.length(); i < len; i++) {
+            char c = s.charAt(i);
+            if (c >= 'A' && c <= 'Z' || c > 0x7F) {
+                return s.toLowerCase(Locale.ROOT);
+            }
+        }
+        return s;
     }
 }

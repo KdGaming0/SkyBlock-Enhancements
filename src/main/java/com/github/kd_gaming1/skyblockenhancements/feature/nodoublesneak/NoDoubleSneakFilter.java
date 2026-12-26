@@ -44,9 +44,10 @@ public final class NoDoubleSneakFilter {
             List<SynchedEntityData.DataValue<?>> values,
             boolean sneaking,
             EntityDataSerializer<?> poseSerializer) {
+        int size = values.size();
         boolean anyDropped = false;
-        for (SynchedEntityData.DataValue<?> entry : values) {
-            if (isContradictingPose(entry, sneaking, poseSerializer)) {
+        for (int i = 0; i < size; i++) {
+            if (isContradictingPose(values.get(i), sneaking, poseSerializer)) {
                 anyDropped = true;
                 break;
             }
@@ -55,8 +56,9 @@ public final class NoDoubleSneakFilter {
             return values;
         }
 
-        List<SynchedEntityData.DataValue<?>> filtered = new ArrayList<>(values.size() - 1);
-        for (SynchedEntityData.DataValue<?> entry : values) {
+        List<SynchedEntityData.DataValue<?>> filtered = new ArrayList<>(size - 1);
+        for (int i = 0; i < size; i++) {
+            SynchedEntityData.DataValue<?> entry = values.get(i);
             if (!isContradictingPose(entry, sneaking, poseSerializer)) {
                 filtered.add(entry);
             }

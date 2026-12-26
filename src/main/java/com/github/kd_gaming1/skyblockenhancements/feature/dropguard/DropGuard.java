@@ -6,12 +6,9 @@ import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
-
-import java.util.Optional;
 
 /**
  * Blocks accidentally dropping SkyBlock items at or above the configured minimum
@@ -43,12 +40,10 @@ public final class DropGuard {
             return false;
         }
 
-        Optional<ItemRarity> rarityOpt = SkyblockItemUtil.getRarity(stack);
-        if (rarityOpt.isEmpty()) {
+        ItemRarity rarity = SkyblockItemUtil.getRarityOrNull(stack);
+        if (rarity == null) {
             return false;
         }
-
-        ItemRarity rarity = rarityOpt.get();
         if (!rarity.isAtLeast(SkyblockEnhancementsConfig.rarityDropGuardMinRarity)) {
             return false;
         }
@@ -72,17 +67,13 @@ public final class DropGuard {
      * present, otherwise the origin context paired with the SkyBlock item ID or vanilla registry ID.
      */
     private static String itemKey(ItemStack stack, String slotContext) {
-        Optional<CompoundTag> extraOpt = SkyblockItemUtil.getExtraAttributes(stack);
-        if (extraOpt.isPresent()) {
-            CompoundTag extra = extraOpt.get();
-            Optional<String> uuid = extra.getString("uuid").filter(s -> !s.isBlank());
-            if (uuid.isPresent()) {
-                return "uuid:" + uuid.get();
-            }
-            Optional<String> skyblockId = extra.getString("id").filter(s -> !s.isBlank());
-            if (skyblockId.isPresent()) {
-                return slotContext + ":sb:" + skyblockId.get();
-            }
+        String uuid = SkyblockItemUtil.getSkyblockUuidOrNull(stack);
+        if (uuid != null) {
+            return "uuid:" + uuid;
+        }
+        String skyblockId = SkyblockItemUtil.getSkyblockIdOrNull(stack);
+        if (skyblockId != null) {
+            return slotContext + ":sb:" + skyblockId;
         }
         return slotContext + ":" + BuiltInRegistries.ITEM.getKey(stack.getItem());
     }

@@ -10,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -95,8 +96,9 @@ final class CustomIconFolder {
             List<Stamp> stamps = new ArrayList<>();
             for (Path file : files.toList()) {
                 String name = file.getFileName().toString();
-                if (!isSystemFile(name) && Files.isRegularFile(file)) {
-                    stamps.add(new Stamp(file, name, Files.size(file), Files.getLastModifiedTime(file).toMillis()));
+                BasicFileAttributes attrs = isSystemFile(name) ? null : attributes(file);
+                if (attrs != null && attrs.isRegularFile()) {
+                    stamps.add(new Stamp(file, name, attrs.size(), attrs.lastModifiedTime().toMillis()));
                 }
             }
             stamps.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
@@ -104,6 +106,15 @@ final class CustomIconFolder {
         } catch (IOException | UncheckedIOException e) {
             SkyblockEnhancements.LOGGER.warn("Could not list the icons in {}", folder, e);
             return List.of();
+        }
+    }
+
+    /** Null if there is no file, such as for a link to one that was deleted. */
+    private static BasicFileAttributes attributes(Path file) {
+        try {
+            return Files.readAttributes(file, BasicFileAttributes.class);
+        } catch (IOException e) {
+            return null;
         }
     }
 

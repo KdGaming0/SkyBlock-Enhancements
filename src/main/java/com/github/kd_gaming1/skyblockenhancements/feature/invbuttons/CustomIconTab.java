@@ -31,6 +31,8 @@ final class CustomIconTab {
     private static final int LABEL_GAP = 6;
     /** How often to look for new files, in ticks. */
     private static final int CHECK_INTERVAL = 20;
+    private static final Component HEAD_LABEL = text("head");
+    private static final Component FOLDER_FAILED_LABEL = text("folder_failed");
 
     private final CustomIconFolder folder = CustomIcons.folder();
     /** Gets the head while the text is one, and otherwise null. */
@@ -88,12 +90,12 @@ final class CustomIconTab {
         THEME.drawText(
                 graphics,
                 font,
-                text("head"),
+                HEAD_LABEL,
                 labelX,
                 UiDraw.textY(headField.getY(), UiTheme.CONTROL_H),
                 THEME.colors().text());
         if (folderFailed) {
-            Component fitted = UiDraw.fitText(font, text("folder_failed"), noticeW);
+            Component fitted = UiDraw.fitText(font, FOLDER_FAILED_LABEL, noticeW);
             THEME.drawText(
                     graphics, font, fitted, noticeX, UiDraw.textY(noticeY, UiTheme.CONTROL_H), THEME.colors().danger());
         }

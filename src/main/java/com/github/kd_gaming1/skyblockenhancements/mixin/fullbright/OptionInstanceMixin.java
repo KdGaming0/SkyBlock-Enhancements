@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.mixin.fullbright;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.fullbright.Fullbright;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.OptionInstance;
@@ -15,7 +16,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Gamma fallback path for Fullbright: overrides {@code options.gamma} when Iris shaders are active
@@ -26,7 +26,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class OptionInstanceMixin<T> {
 
     @Shadow @Final private Component caption;
-    @Shadow private T value;
     @Unique private boolean sbe$isGamma;
 
     @Inject(method = "<init>", at = @At("TAIL"))
@@ -36,15 +35,14 @@ public class OptionInstanceMixin<T> {
                         && "options.gamma".equals(tc.getKey());
     }
 
-    @Inject(method = "get", at = @At("HEAD"), cancellable = true)
+    @ModifyReturnValue(method = "get", at = @At("RETURN"))
     @SuppressWarnings("unchecked")
-    private void skyblockenhancements$overrideGamma(CallbackInfoReturnable<T> cir) {
-        if (this.sbe$isGamma && Fullbright.isGammaOverrideActive()) {
-            Double override = Fullbright.getGammaOverrideBoxed();
-            if (!(this.value instanceof Double vanilla) || override > vanilla) {
-                cir.setReturnValue((T) override);
-            }
+    private T skyblockenhancements$overrideGamma(T original) {
+        if (!this.sbe$isGamma || !Fullbright.isGammaOverrideActive()) {
+            return original;
         }
+        Double override = Fullbright.getGammaOverrideBoxed();
+        return (!(original instanceof Double vanilla) || override > vanilla) ? (T) override : original;
     }
 
     @WrapMethod(

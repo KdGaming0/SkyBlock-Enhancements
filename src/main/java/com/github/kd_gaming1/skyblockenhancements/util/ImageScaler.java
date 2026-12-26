@@ -14,38 +14,60 @@ public final class ImageScaler {
         double scaleX = (double) width / newWidth;
         double scaleY = (double) height / newHeight;
         for (int y = 0; y < newHeight; y++) {
+            double top = y * scaleY;
+            double bottom = (y + 1) * scaleY;
+            int yStart = (int) top;
+            int yEnd = Math.min(height, (int) Math.ceil(bottom));
+            int outRow = y * newWidth;
             for (int x = 0; x < newWidth; x++) {
-                result[y * newWidth + x] =
-                        average(pixels, width, height, x * scaleX, y * scaleY, (x + 1) * scaleX, (y + 1) * scaleY);
+                result[outRow + x] =
+                        average(pixels, width, x * scaleX, (x + 1) * scaleX, top, bottom, yStart, yEnd);
             }
         }
         return result;
     }
 
     private static int average(
-            int[] pixels, int width, int height, double left, double top, double right, double bottom) {
+            int[] pixels,
+            int width,
+            double left,
+            double right,
+            double top,
+            double bottom,
+            int yStart,
+            int yEnd) {
+        int xStart = (int) left;
+        int xEnd = Math.min(width, (int) Math.ceil(right));
         double alpha = 0;
         double red = 0;
         double green = 0;
         double blue = 0;
         double area = 0;
-        for (int y = (int) top; y < Math.min(height, Math.ceil(bottom)); y++) {
+        for (int y = yStart; y < yEnd; y++) {
             double coveredY = Math.min(bottom, y + 1) - Math.max(top, y);
-            for (int x = (int) left; x < Math.min(width, Math.ceil(right)); x++) {
+            int rowOffset = y * width;
+            for (int x = xStart; x < xEnd; x++) {
                 double covered = coveredY * (Math.min(right, x + 1) - Math.max(left, x));
-                int pixel = pixels[y * width + x];
-                double weight = covered * (pixel >>> 24);
+                int pixel = pixels[rowOffset + x];
+                int a = pixel >>> 24;
                 area += covered;
-                alpha += weight;
-                red += weight * (pixel >> 16 & 0xFF);
-                green += weight * (pixel >> 8 & 0xFF);
-                blue += weight * (pixel & 0xFF);
+                if (a != 0) {
+                    double weight = covered * a;
+                    alpha += weight;
+                    red += weight * ((pixel >> 16) & 0xFF);
+                    green += weight * ((pixel >> 8) & 0xFF);
+                    blue += weight * (pixel & 0xFF);
+                }
             }
         }
         if (alpha <= 0) {
             return 0;
         }
-        return channel(alpha / area) << 24 | channel(red / alpha) << 16 | channel(green / alpha) << 8 | channel(blue / alpha);
+        double invAlpha = 1.0 / alpha;
+        return channel(alpha / area) << 24
+                | channel(red * invAlpha) << 16
+                | channel(green * invAlpha) << 8
+                | channel(blue * invAlpha);
     }
 
     private static int channel(double value) {

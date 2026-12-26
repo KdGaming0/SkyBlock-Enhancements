@@ -32,6 +32,7 @@ final class MissingEnchantResolver {
     private final EnchantCatalog catalog;
     private final Map<String, int[]> poolIdsByEnchant = new HashMap<>();
     private final Map<String, String> prettyNameCache = new HashMap<>(64);
+    private final Map<String, String> normalizedKeyCache = new HashMap<>(64);
     private int poolCount;
 
     MissingEnchantResolver(EnchantCatalog catalog) {
@@ -160,13 +161,17 @@ final class MissingEnchantResolver {
         return out.toString();
     }
 
-    private static boolean isExcluded(
+    private boolean isExcluded(
             String enchantId, String prettyName, Set<String> normalizedExclusions) {
         if (normalizedExclusions.isEmpty()) {
             return false;
         }
-        return normalizedExclusions.contains(normalizeKey(enchantId))
-                || normalizedExclusions.contains(normalizeKey(prettyName));
+        String normId = normalizedKeyCache.computeIfAbsent(enchantId, MissingEnchantResolver::normalizeKey);
+        if (normalizedExclusions.contains(normId)) {
+            return true;
+        }
+        String normPretty = normalizedKeyCache.computeIfAbsent(prettyName, MissingEnchantResolver::normalizeKey);
+        return normalizedExclusions.contains(normPretty);
     }
 
     private static boolean isUltimateExcluded(

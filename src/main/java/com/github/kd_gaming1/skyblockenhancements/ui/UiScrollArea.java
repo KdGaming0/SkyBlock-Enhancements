@@ -79,8 +79,13 @@ public class UiScrollArea extends AbstractContainerWidget {
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         beginContent(graphics, graphics.mouseX(), graphics.mouseY());
-        for (AbstractWidget widget : widgets) {
-            widget.extractRenderState(graphics);
+        int top = getY();
+        int bottom = top + getHeight();
+        for (int i = 0, n = widgets.size(); i < n; i++) {
+            AbstractWidget widget = widgets.get(i);
+            if (needsRendering(widget, top, bottom)) {
+                widget.extractRenderState(graphics);
+            }
         }
         endContent(graphics, graphics.mouseX(), graphics.mouseY());
     }
@@ -88,12 +93,22 @@ public class UiScrollArea extends AbstractContainerWidget {
     /*@Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         beginContent(graphics, mouseX, mouseY);
-        for (AbstractWidget widget : widgets) {
-            widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        int top = getY();
+        int bottom = top + getHeight();
+        for (int i = 0, n = widgets.size(); i < n; i++) {
+            AbstractWidget widget = widgets.get(i);
+            if (needsRendering(widget, top, bottom)) {
+                widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            }
         }
         endContent(graphics, mouseX, mouseY);
     }
     *///?}
+
+    /** A widget only notices while it is drawn that the mouse left it, so one that scrolls out of view is drawn once more. */
+    private static boolean needsRendering(AbstractWidget widget, int top, int bottom) {
+        return widget.isHovered() || (widget.getY() + widget.getHeight() > top && widget.getY() < bottom);
+    }
 
     private void beginContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int top = getY();

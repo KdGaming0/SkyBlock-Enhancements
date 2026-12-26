@@ -45,6 +45,9 @@ public final class UiSuggestionList {
     private int y;
     private int w;
     private int visibleRows;
+    private List<Suggestion> cachedShown;
+    private int cachedTextWidth = -1;
+    private Component[] cachedFittedTexts;
 
     public UiSuggestionList(UiTheme theme) {
         this.theme = theme;
@@ -72,6 +75,8 @@ public final class UiSuggestionList {
 
     public void close() {
         state.clear();
+        cachedShown = null;
+        cachedFittedTexts = null;
     }
 
     private List<Suggestion> shown() {
@@ -136,7 +141,14 @@ public final class UiSuggestionList {
         graphics.nextStratum();
         int h = visibleRows * ROW_H;
         UiDraw.sprite(graphics, theme.popupCard(), x - FRAME, y - FRAME, w + 2 * FRAME, h + 2 * FRAME);
-        boolean scrolls = visibleRows < shown().size();
+        List<Suggestion> items = shown();
+        boolean scrolls = visibleRows < items.size();
+        int textMaxW = w - 2 * TEXT_X - (scrolls ? SCROLLBAR_SPACE : 0);
+        if (items != cachedShown || textMaxW != cachedTextWidth || cachedFittedTexts == null) {
+            cachedShown = items;
+            cachedTextWidth = textMaxW;
+            cachedFittedTexts = new Component[items.size()];
+        }
         for (int row = 0; row < visibleRows; row++) {
             int index = scroll + row;
             int rowY = y + row * ROW_H;
@@ -144,10 +156,11 @@ public final class UiSuggestionList {
             if (active) {
                 graphics.fill(x, rowY, x + w, rowY + ROW_H, theme.colors().hoverFill());
             }
-            Component text = UiDraw.fitText(
-                    font,
-                    Component.literal(shown().get(index).getText()),
-                    w - 2 * TEXT_X - (scrolls ? SCROLLBAR_SPACE : 0));
+            Component text = cachedFittedTexts[index];
+            if (text == null) {
+                text = UiDraw.fitText(font, Component.literal(items.get(index).getText()), textMaxW);
+                cachedFittedTexts[index] = text;
+            }
             theme.drawText(graphics, font, text, x + TEXT_X, UiDraw.textY(rowY, ROW_H),
                     active ? theme.colors().textStrong() : theme.colors().text());
         }

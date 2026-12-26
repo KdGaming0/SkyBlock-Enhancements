@@ -14,7 +14,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -107,6 +109,8 @@ final class EditorCanvas {
     private ScreenGeometry resolvedGeometry;
     private int resolvedSlotSize;
     private List<ResolvedButton> resolved = List.of();
+    private UiGraphic[] resolvedIcons = new UiGraphic[0];
+    private long resolvedIconsGeneration = -1L;
     /** The {@code +} places, or null until they are needed. */
     private List<DockSlot> slots;
 
@@ -114,6 +118,8 @@ final class EditorCanvas {
     private ShortcutButton cachedTooltipButton;
     private List<Preset> cachedTooltipPresets;
     private List<Component> cachedTooltipLines = List.of();
+    @SuppressWarnings("unchecked")
+    private static final List<Component>[] ADD_SLOT_TOOLTIPS = new List[DockEdge.values().length];
 
     // Drag state
     private String draggingButtonId;
@@ -124,6 +130,8 @@ final class EditorCanvas {
     private boolean dragActive;
     /** Only buttons that were docked can dock by dragging, so free ones stay where they are put. */
     private boolean dragCanDock;
+    private ScreenGeometry dragGeometry;
+    private List<ShortcutButton> dragOthers;
     private List<SnapGuide> activeGuides = List.of();
     private DockTarget dockTarget;
 
@@ -349,7 +357,22 @@ final class EditorCanvas {
         resolvedSlotSize = size;
         resolvedGeometry = geometry;
         resolved = ButtonLayout.resolve(buttons, geometry);
+        resolvedIconsGeneration = -1L;
         slots = null;
+    }
+
+    private UiGraphic[] resolvedIcons(List<ResolvedButton> list) {
+        long gen = ButtonIcons.getCacheGeneration();
+        if (resolvedIconsGeneration == gen && resolvedIcons.length == list.size()) {
+            return resolvedIcons;
+        }
+        UiGraphic[] icons = new UiGraphic[list.size()];
+        for (int i = 0, n = list.size(); i < n; i++) {
+            icons[i] = ButtonIcons.graphic(list.get(i).button().icon());
+        }
+        resolvedIcons = icons;
+        resolvedIconsGeneration = gen;
+        return icons;
     }
 
     ResolvedButton buttonAt(double mouseX, double mouseY) {
@@ -482,7 +505,13 @@ final class EditorCanvas {
         } else {
             DockSlot slot = slotAt(mouseX, mouseY);
             if (slot != null) {
-                lines = List.of(ButtonInspector.enumLabel("add_slot", slot.edge()));
+                int ord = slot.edge().ordinal();
+                List<Component> tip = ADD_SLOT_TOOLTIPS[ord];
+                if (tip == null) {
+                    tip = List.of(ButtonInspector.enumLabel("add_slot", slot.edge()));
+                    ADD_SLOT_TOOLTIPS[ord] = tip;
+                }
+                lines = tip;
             }
         }
         if (!lines.isEmpty()) {
@@ -594,19 +623,23 @@ final class EditorCanvas {
             List<ResolvedButton> resolved,
             ResolvedButton dragged,
             ResolvedButton hovered) {
+        UiGraphic[] icons = resolvedIcons(resolved);
+        int draggedIndex = -1;
         for (int i = 0, n = resolved.size(); i < n; i++) {
             ResolvedButton item = resolved.get(i);
-            if (item != dragged) {
-                renderSingleButton(graphics, item, hovered);
+            if (item == dragged) {
+                draggedIndex = i;
+            } else {
+                renderSingleButton(graphics, item, icons[i], hovered);
             }
         }
-        if (dragged != null) {
-            renderSingleButton(graphics, dragged, hovered);
+        if (draggedIndex >= 0) {
+            renderSingleButton(graphics, dragged, icons[draggedIndex], hovered);
         }
     }
 
     private void renderSingleButton(
-            GuiGraphicsExtractor graphics, ResolvedButton item, ResolvedButton hovered) {
+            GuiGraphicsExtractor graphics, ResolvedButton item, UiGraphic icon, ResolvedButton hovered) {
         ShortcutButton button = item.button();
         boolean selected = session.isSelected(button.id());
         boolean highlighted = item == hovered || selected || button.id().equals(highlightedId);
@@ -620,7 +653,7 @@ final class EditorCanvas {
                     item.width(),
                     item.height());
         }
-        ButtonRenderer.drawIcon(graphics, item);
+        ButtonRenderer.drawIcon(graphics, item, icon);
         if (highlighted) {
             UiTheme theme = ButtonEditorScreen.THEME;
             UiDraw.sprite(
@@ -635,22 +668,36 @@ final class EditorCanvas {
 
     /** Shows which corner the selected free button follows, and its X and Y distance from there. */
     private void renderAnchorLine(GuiGraphicsExtractor graphics, List<ResolvedButton> resolved) {
-        for (ResolvedButton item : resolved) {
+        boolean startedStratum = false;
+        ScreenGeometry geometry = resolvedGeometry;
+        for (int i = 0, n = resolved.size(); i < n; i++) {
+            ResolvedButton item = resolved.get(i);
             if (!session.isSelected(item.button().id())
                     || !(item.button().placement() instanceof Anchored placement)) {
                 continue;
             }
-            ScreenGeometry geometry = geometry();
+            if (geometry == null) {
+                geometry = geometry();
+            }
+            if (!startedStratum) {
+                graphics.nextStratum();
+                startedStratum = true;
+            }
             int cornerX = ButtonLayout.anchorX(placement.anchor(), geometry);
             int cornerY = ButtonLayout.anchorY(placement.anchor(), geometry);
-            for (int x = Math.min(cornerX, item.x()); x < Math.max(cornerX, item.x()); x += 4) {
-                graphics.fill(x, cornerY, x + 2, cornerY + 1, UiTheme.ON_DARK.accent());
+            int minX = Math.min(cornerX, item.x());
+            int maxX = Math.max(cornerX, item.x());
+            int minY = Math.min(cornerY, item.y());
+            int maxY = Math.max(cornerY, item.y());
+            int accent = UiTheme.ON_DARK.accent();
+            for (int x = minX; x < maxX; x += 4) {
+                graphics.fill(x, cornerY, x + 2, cornerY + 1, accent);
             }
-            for (int y = Math.min(cornerY, item.y()); y < Math.max(cornerY, item.y()); y += 4) {
-                graphics.fill(item.x(), y, item.x() + 1, y + 2, UiTheme.ON_DARK.accent());
+            for (int y = minY; y < maxY; y += 4) {
+                graphics.fill(item.x(), y, item.x() + 1, y + 2, accent);
             }
             graphics.fill(cornerX - 2, cornerY - 2, cornerX + 3, cornerY + 3, 0xFF000000);
-            graphics.fill(cornerX - 1, cornerY - 1, cornerX + 2, cornerY + 2, UiTheme.ON_DARK.accent());
+            graphics.fill(cornerX - 1, cornerY - 1, cornerX + 2, cornerY + 2, accent);
         }
     }
 
@@ -705,6 +752,16 @@ final class EditorCanvas {
         dragOriginX = button.x();
         dragOriginY = button.y();
         dragActive = false;
+        dragGeometry = geometry();
+        List<ShortcutButton> all = buttons();
+        List<ShortcutButton> others = new ArrayList<>(Math.max(0, all.size() - 1));
+        for (int i = 0, n = all.size(); i < n; i++) {
+            ShortcutButton other = all.get(i);
+            if (!other.id().equals(draggingButtonId)) {
+                others.add(other);
+            }
+        }
+        dragOthers = others;
     }
 
     void drag(MouseButtonEvent event) {
@@ -733,10 +790,13 @@ final class EditorCanvas {
         int size = target.size();
         double rawX = dragOriginX + event.x() - dragPressX;
         double rawY = dragOriginY + event.y() - dragPressY;
-        ScreenGeometry geometry = geometry();
-        List<ShortcutButton> others = buttons().stream()
-                .filter(button -> !button.id().equals(draggingButtonId))
-                .toList();
+        ScreenGeometry geometry = dragGeometry != null ? dragGeometry : geometry();
+        List<ShortcutButton> others = dragOthers;
+        if (others == null) {
+            others = buttons().stream()
+                    .filter(button -> !button.id().equals(draggingButtonId))
+                    .toList();
+        }
 
         // Drag events keep the modifiers from when the button was pressed, so ask for the live state.
         dockTarget = !dragCanDock || Minecraft.getInstance().hasAltDown()
@@ -777,6 +837,8 @@ final class EditorCanvas {
     private void clearDrag() {
         draggingButtonId = null;
         dragActive = false;
+        dragGeometry = null;
+        dragOthers = null;
         activeGuides = List.of();
         dockTarget = null;
     }

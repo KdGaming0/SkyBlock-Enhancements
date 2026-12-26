@@ -274,4 +274,30 @@ class SkyblockItemCatalogTest {
         now += SkyblockItemCatalog.REFRESH_COOLDOWN_MILLIS;
         assertTrue(catalog.canRefresh());
     }
+
+    @Test
+    void itemsAreUsedEvenIfTheyCannotBeSaved() throws Exception {
+        Files.writeString(file().getParent(), "A file where the folder should be");
+        SkyblockItemCatalog catalog = loaded(new FetchResult(LIST, V1));
+        assertEquals(Status.READY, catalog.status());
+        assertEquals(5, catalog.items().size());
+    }
+
+    @Test
+    void nothingIsLeftBehindIfTheListCannotReplaceTheOldOne() throws Exception {
+        Files.createDirectories(file().resolve("not empty"));
+        assertEquals(5, loaded(new FetchResult(LIST, V1)).items().size());
+        try (var files = Files.list(file().getParent())) {
+            assertEquals(List.of(file()), files.toList());
+        }
+    }
+
+    @Test
+    void oddNumbersDoNotBreakTheList() {
+        for (String number : new String[] {"1.5", "3000000000", "-1", "1e400"}) {
+            String list = LIST.replace("\"material\": \"PAPER\"", "\"material\": \"PAPER\", \"durability\": " + number);
+            assertEquals(5, loaded(new FetchResult(list, V1)).items().size(), number);
+            assertEquals(5, loaded(null).items().size(), number);
+        }
+    }
 }

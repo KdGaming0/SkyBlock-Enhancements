@@ -31,10 +31,12 @@ public final class PotionOverlayRenderer {
     private static final int DEFAULT_DISABLED_RGB = 0xFF4444;
 
     private static final PotionOverlayCache CACHE = new PotionOverlayCache();
+    private static final WeakReference<AbstractContainerScreen<?>> EMPTY_SCREEN_REF = new WeakReference<>(null);
 
     // Cached screen-support check so non-matching GUIs exit in a single reference comparison.
-    private static WeakReference<AbstractContainerScreen<?>> lastScreenRef = new WeakReference<>(null);
+    private static WeakReference<AbstractContainerScreen<?>> lastScreenRef = EMPTY_SCREEN_REF;
     private static boolean lastScreenSupported;
+    private static int frameAlpha;
 
     // Cached parsed config colors.
     private static String cachedEnabledHex;
@@ -43,6 +45,13 @@ public final class PotionOverlayRenderer {
     private static int cachedDisabledRgb = DEFAULT_DISABLED_RGB;
 
     private PotionOverlayRenderer() {}
+
+    /** Releases all cached screen and slot ItemStack references (e.g. on disconnect or disable). */
+    public static void clearCache() {
+        CACHE.clear();
+        lastScreenRef = EMPTY_SCREEN_REF;
+        lastScreenSupported = false;
+    }
 
     /**
      * Returns {@code true} if {@code title} is a container GUI supported by this overlay
@@ -61,10 +70,15 @@ public final class PotionOverlayRenderer {
      * slot widgets entirely when the overlay is disabled or the screen is unsupported.
      */
     public static boolean shouldRender(AbstractContainerScreen<?> screen) {
-        return SkyblockEnhancementsConfig.modEnabled
-                && SkyblockEnhancementsConfig.enablePotionOverlay
-                && SkyblockEnhancementsConfig.potionOverlayAlpha > 0
-                && isSupportedScreen(screen);
+        if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enablePotionOverlay) {
+            return false;
+        }
+        int alpha = Math.clamp(SkyblockEnhancementsConfig.potionOverlayAlpha, 0, 255);
+        if (alpha == 0 || !isSupportedScreen(screen)) {
+            return false;
+        }
+        frameAlpha = alpha;
+        return true;
     }
 
     /**
@@ -101,11 +115,7 @@ public final class PotionOverlayRenderer {
         if (slot.container instanceof Inventory || slot.getItem().isEmpty()) {
             return;
         }
-        int alpha = Math.clamp(SkyblockEnhancementsConfig.potionOverlayAlpha, 0, 255);
-        if (alpha == 0) {
-            return;
-        }
-        renderResolved(graphics, screen, slot, x, y, alpha);
+        renderResolved(graphics, screen, slot, x, y, frameAlpha);
     }
 
     private static void renderResolved(
@@ -124,6 +134,10 @@ public final class PotionOverlayRenderer {
             return lastScreenSupported;
         }
         boolean supported = isSupportedTitle(GuiContext.getTitleOrNull(screen));
+        if (!supported && lastScreenSupported) {
+            // Release strong ItemStack refs as soon as the player leaves a supported GUI.
+            CACHE.clear();
+        }
         lastScreenRef = new WeakReference<>(screen);
         lastScreenSupported = supported;
         return supported;

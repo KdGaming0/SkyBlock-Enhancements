@@ -1,10 +1,11 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,18 +13,16 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
-
-import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
-import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 
 /**
- * Atomic file writer with a single-threaded background executor and corrupt-file quarantine.
+ * Atomic file writer with a lazily-created single-threaded background executor (whose thread exits
+ * when idle) and corrupt-file quarantine.
  *
  * <p>Writes go to {@code <target>.tmp} and are atomically moved into place (falling back to a
  * standard replace move if the filesystem does not support {@code ATOMIC_MOVE}). Temporary files
@@ -31,18 +30,47 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
  */
 public final class AtomicFiles {
 
-    public static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private static final Pattern SAFE_PATH_SEGMENT = Pattern.compile("^[a-zA-Z0-9_-]+$");
     private static final long AWAIT_TIMEOUT_SECONDS = 10;
+    private static final long IDLE_TIMEOUT_SECONDS = 30;
 
-    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "SkyblockEnhancements-Writer");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private static volatile ThreadPoolExecutor writer;
+
+    private static final class PrettyGsonHolder {
+        static final Gson INSTANCE = new GsonBuilder().setPrettyPrinting().create();
+    }
 
     private AtomicFiles() {}
+
+    /** Lazily initialized pretty-printing Gson instance so startup pays zero Gson cost if unused. */
+    public static Gson prettyGson() {
+        return PrettyGsonHolder.INSTANCE;
+    }
+
+    private static ThreadPoolExecutor writer() {
+        ThreadPoolExecutor exec = writer;
+        if (exec != null) {
+            return exec;
+        }
+        synchronized (AtomicFiles.class) {
+            exec = writer;
+            if (exec == null) {
+                exec = new ThreadPoolExecutor(
+                        1,
+                        1,
+                        IDLE_TIMEOUT_SECONDS,
+                        TimeUnit.SECONDS,
+                        new LinkedBlockingQueue<>(),
+                        runnable -> {
+                            Thread thread = new Thread(runnable, "SkyblockEnhancements-Writer");
+                            thread.setDaemon(true);
+                            return thread;
+                        });
+                exec.allowCoreThreadTimeOut(true);
+                writer = exec;
+            }
+            return exec;
+        }
+    }
 
     /** Registers a shutdown hook so pending background writes finish before the client exits. */
     public static void registerLifecycle() {
@@ -50,13 +78,13 @@ public final class AtomicFiles {
     }
 
     public static void writeJson(Path target, Object data) throws IOException {
-        writeJson(target, data, PRETTY_GSON);
+        writeJson(target, data, prettyGson());
     }
 
     public static void writeJson(Path target, Object data, Gson gson) throws IOException {
         writeAtomically(target, tmp -> {
-            try (BufferedWriter writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                gson.toJson(data, writer);
+            try (BufferedWriter out = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                gson.toJson(data, out);
             }
         });
     }
@@ -69,9 +97,14 @@ public final class AtomicFiles {
         writeAtomically(target, tmp -> Files.write(tmp, bytes));
     }
 
+    /** Runs a task on the serialized background I/O thread (FIFO-ordered with all async writes). */
+    public static void executeAsync(Runnable task) {
+        writer().execute(task);
+    }
+
     /** Serializes {@code json} on the calling thread and writes it atomically in the background. */
     public static void writeStringAsync(Path target, String content, Consumer<Exception> onFailure) {
-        WRITER.execute(() -> {
+        writer().execute(() -> {
             try {
                 writeString(target, content);
             } catch (IOException | RuntimeException e) {
@@ -88,10 +121,14 @@ public final class AtomicFiles {
         writeStringAsync(target, content, null);
     }
 
-    /** Blocks until every queued background write has finished. */
+    /** Blocks until every queued background write has finished. No-op if no async I/O ever ran. */
     public static void awaitWrites() {
+        ThreadPoolExecutor exec = writer;
+        if (exec == null) {
+            return;
+        }
         try {
-            WRITER.submit(() -> {}).get(AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            exec.submit(() -> {}).get(AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException e) {
@@ -120,10 +157,33 @@ public final class AtomicFiles {
 
     /** Returns {@code true} if {@code segment} is a safe single directory/file name component. */
     public static boolean isSafePathSegment(String segment) {
-        return segment != null && SAFE_PATH_SEGMENT.matcher(segment).matches();
+        if (segment == null || segment.isEmpty()) {
+            return false;
+        }
+        for (int i = 0, len = segment.length(); i < len; i++) {
+            char c = segment.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || c == '_'
+                    || c == '-';
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    private static void writeAtomically(Path target, TmpWriter writer) throws IOException {
+    /** Atomically moves {@code tmp} onto {@code target}, falling back to non-atomic replace. */
+    public static void moveIntoPlace(Path tmp, Path target) throws IOException {
+        try {
+            Files.move(tmp, target, REPLACE_EXISTING, ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, target, REPLACE_EXISTING);
+        }
+    }
+
+    private static void writeAtomically(Path target, TmpWriter tmpWriter) throws IOException {
         Path parent = target.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -133,7 +193,7 @@ public final class AtomicFiles {
                 target.getFileName() + ".",
                 ".tmp");
         try {
-            writer.write(tmp);
+            tmpWriter.write(tmp);
             moveIntoPlace(tmp, target);
         } finally {
             try {
@@ -141,14 +201,6 @@ public final class AtomicFiles {
             } catch (IOException e) {
                 SkyblockEnhancements.LOGGER.debug("Could not delete temp file {}", tmp, e);
             }
-        }
-    }
-
-    private static void moveIntoPlace(Path tmp, Path target) throws IOException {
-        try {
-            Files.move(tmp, target, REPLACE_EXISTING, ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(tmp, target, REPLACE_EXISTING);
         }
     }
 

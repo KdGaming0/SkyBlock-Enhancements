@@ -85,8 +85,11 @@ final class CustomIcons {
         try (image) {
             int[] pixels = ImageScaler.shrink(image.getPixels(), width, height, newWidth, newHeight);
             NativeImage result = new NativeImage(newWidth, newHeight, false);
-            for (int i = 0; i < pixels.length; i++) {
-                result.setPixel(i % newWidth, i / newWidth, pixels[i]);
+            for (int y = 0; y < newHeight; y++) {
+                int row = y * newWidth;
+                for (int x = 0; x < newWidth; x++) {
+                    result.setPixel(x, y, pixels[row + x]);
+                }
             }
             return result;
         }

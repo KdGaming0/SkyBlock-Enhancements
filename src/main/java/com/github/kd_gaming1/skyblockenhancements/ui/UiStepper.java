@@ -10,12 +10,15 @@ import net.minecraft.network.chat.Component;
 public final class UiStepper extends UiWidget {
 
     private static final int STEP_BUTTON_W = 15;
+    private static final Component MINUS = Component.literal("-");
+    private static final Component PLUS = Component.literal("+");
 
     private final int min;
     private final int max;
     private final int step;
     private final IntConsumer onChange;
     private int value;
+    private Component valueText;
 
     public UiStepper(
             UiTheme theme,
@@ -31,6 +34,7 @@ public final class UiStepper extends UiWidget {
             IntConsumer onChange) {
         super(theme, x, y, w, h, name);
         this.value = value;
+        this.valueText = Component.literal(String.valueOf(value));
         this.min = min;
         this.max = max;
         this.step = step;
@@ -44,12 +48,12 @@ public final class UiStepper extends UiWidget {
         int w = getWidth();
         int h = getHeight();
         UiDraw.sprite(graphics, theme.inset(), x, y, w, h);
-        renderStepButton(graphics, "-", x, mouseX, -1);
-        renderStepButton(graphics, "+", x + w - STEP_BUTTON_W, mouseX, 1);
+        renderStepButton(graphics, MINUS, x, mouseX, -1);
+        renderStepButton(graphics, PLUS, x + w - STEP_BUTTON_W, mouseX, 1);
         theme.drawCenteredText(
                 graphics,
                 font,
-                Component.literal(String.valueOf(value)),
+                valueText,
                 x + STEP_BUTTON_W,
                 y,
                 w - 2 * STEP_BUTTON_W,
@@ -60,7 +64,7 @@ public final class UiStepper extends UiWidget {
         }
     }
 
-    private void renderStepButton(GuiGraphicsExtractor graphics, String symbol, int x, int mouseX, int direction) {
+    private void renderStepButton(GuiGraphicsExtractor graphics, Component symbol, int x, int mouseX, int direction) {
         boolean enabled = active && canStep(direction);
         boolean hovered = enabled && isHovered() && directionAt(mouseX) == direction;
         UiDraw.sprite(graphics, theme.card(), x, getY(), STEP_BUTTON_W, getHeight());
@@ -69,7 +73,7 @@ public final class UiStepper extends UiWidget {
         }
         int color = !enabled ? theme.colors().textFaint() : hovered ? theme.colors().textStrong() : theme.colors().text();
         theme.drawCenteredText(
-                graphics, font, Component.literal(symbol), x, getY(), STEP_BUTTON_W, getHeight(), color);
+                graphics, font, symbol, x, getY(), STEP_BUTTON_W, getHeight(), color);
     }
 
     /** -1 over the minus button, 1 over the plus button, and 0 over the value. */
@@ -101,6 +105,7 @@ public final class UiStepper extends UiWidget {
     private void step(int direction) {
         if (direction != 0 && canStep(direction)) {
             value = Math.clamp(value + direction * step, min, max);
+            valueText = Component.literal(String.valueOf(value));
             onChange.accept(value);
         }
     }

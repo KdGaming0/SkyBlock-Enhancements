@@ -18,6 +18,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -78,11 +79,27 @@ public final class ButtonStore {
         if (visibleRevision != revision) {
             visibleRevision = revision;
             Preset active = getActivePreset();
-            visiblePreset = active == null
-                    ? null
-                    : active.withButtons(active.buttons().stream()
-                            .filter(button -> button.islands().includes(island))
-                            .toList());
+            if (active == null) {
+                visiblePreset = null;
+            } else {
+                List<ShortcutButton> buttons = active.buttons();
+                int size = buttons.size();
+                List<ShortcutButton> filtered = null;
+                for (int i = 0; i < size; i++) {
+                    ShortcutButton button = buttons.get(i);
+                    if (!button.islands().includes(island)) {
+                        if (filtered == null) {
+                            filtered = new ArrayList<>(size - 1);
+                            for (int j = 0; j < i; j++) {
+                                filtered.add(buttons.get(j));
+                            }
+                        }
+                    } else if (filtered != null) {
+                        filtered.add(button);
+                    }
+                }
+                visiblePreset = filtered == null ? active : active.withButtons(filtered);
+            }
         }
         return visiblePreset;
     }

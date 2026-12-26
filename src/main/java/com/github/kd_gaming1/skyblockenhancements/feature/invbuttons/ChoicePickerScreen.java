@@ -39,6 +39,7 @@ final class ChoicePickerScreen extends PickerScreen {
 
     private final List<Group> groups;
     private final String key;
+    private final Component cachedInfo;
     private final Consumer<String> onPick;
     private final Runnable onRemoved;
     private final Map<String, UiOptionRow> rows = new LinkedHashMap<>();
@@ -56,6 +57,11 @@ final class ChoicePickerScreen extends PickerScreen {
         super(parent, text(key + ".title"), text(key + ".search"), text("select"));
         this.key = key;
         this.groups = groups;
+        int total = 0;
+        for (int i = 0, n = groups.size(); i < n; i++) {
+            total += groups.get(i).choices().size();
+        }
+        this.cachedInfo = text(key + ".count", total);
         this.selectedId = currentId;
         this.onPick = onPick;
         this.onRemoved = onRemoved;
@@ -128,7 +134,7 @@ final class ChoicePickerScreen extends PickerScreen {
 
     @Override
     Component info() {
-        return text(key + ".count", groups.stream().mapToInt(group -> group.choices().size()).sum());
+        return cachedInfo;
     }
 
     /** False while the current one is missing, so it is not saved again by accident. */

@@ -141,8 +141,8 @@ public final class TooltipScroll {
             double mouseY,
             double horizontalAmount,
             double verticalAmount) {
-        if (isPriorityKeyDown()
-                && canHandleScroll(screen, mouseX, mouseY, horizontalAmount, verticalAmount)) {
+        if (canHandleScroll(screen, mouseX, mouseY, horizontalAmount, verticalAmount)
+                && isPriorityKeyDown()) {
             applyScroll(horizontalAmount, verticalAmount);
             return false;
         }

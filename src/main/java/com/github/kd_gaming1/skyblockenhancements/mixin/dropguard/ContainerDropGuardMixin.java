@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.mixin.dropguard;
 
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.dropguard.DropGuard;
+import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 //? if >=26.4 {
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 //?}
@@ -48,6 +49,11 @@ public abstract class ContainerDropGuardMixin {
             cancellable = true)
     private void sbe$guardRareDrop(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {
     *///?}
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enableRarityDropGuard
+                || !HypixelLocationState.isOnSkyblock()) {
+            return;
+        }
         if (slot == null && slotId >= 0 && slotId < menu.slots.size()) {
             slot = menu.slots.get(slotId);
         }

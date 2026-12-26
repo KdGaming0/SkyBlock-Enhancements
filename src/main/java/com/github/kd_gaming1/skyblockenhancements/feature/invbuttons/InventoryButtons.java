@@ -14,6 +14,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
 import eu.midnightdust.lib.config.MidnightConfigScreen;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -55,7 +56,9 @@ public final class InventoryButtons {
     /** How far the creative inventory's tabs stick out, less a bit so buttons sit closer to them. */
     private static final int CREATIVE_TAB_HEIGHT = 25;
 
+    private static Path configFolder;
     private static ButtonStore store;
+    private static boolean storeLoaded;
     private static KeyMapping openEditorKey;
     private static final ButtonLayout.Cache LAYOUT_CACHE = new ButtonLayout.Cache();
     private static final ClickDebouncer CLICK_DEBOUNCER = new ClickDebouncer(CLICK_DEBOUNCE_NANOS);
@@ -65,19 +68,27 @@ public final class InventoryButtons {
 
     private record Feedback(String buttonId, Component line, long expiresNanos) {}
 
-    private static int cachedEffectsTick = Integer.MIN_VALUE;
     private static int cachedEffectsAvailable = -1;
     private static int cachedEffectsCount = -1;
+    private static long cachedEffectsSignature = Long.MIN_VALUE;
     private static int cachedEffectsClearance;
 
     private InventoryButtons() {}
 
     public static void init() {
-        Path configFolder = FabricLoader.getInstance().getConfigDir();
+        configFolder = FabricLoader.getInstance().getConfigDir();
         Path file = configFolder.resolve(SkyblockEnhancements.MOD_ID).resolve(ButtonStore.FILE_NAME);
         store = new ButtonStore(file);
-        store.load(() -> createFirstLayout(configFolder));
-        HypixelLocationState.onIslandChange(store::setIsland);
+        // Load eagerly only when enabled or when an un-migrated Inventory Buttons mod folder exists.
+        if (SkyblockEnhancementsConfig.enableInventoryButtons
+                || (Files.notExists(file) && Files.isDirectory(configFolder.resolve(InventoryButtonsMod.MOD_ID)))) {
+            ensureStoreLoaded();
+        }
+        HypixelLocationState.onIslandChange(newIsland -> {
+            if (storeLoaded && store != null) {
+                store.setIsland(newIsland);
+            }
+        });
         RecentMenus.init(file.resolveSibling(RecentMenus.FILE_NAME));
         ButtonIcons.init();
 
@@ -88,6 +99,14 @@ public final class InventoryButtons {
         ClientTickEvents.END_CLIENT_TICK.register(InventoryButtons::onEndTick);
         // Fabric can fire this on the network thread, while the render thread uses the caches.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(InventoryButtons::clearTransientState));
+    }
+
+    private static void ensureStoreLoaded() {
+        if (!storeLoaded && store != null) {
+            storeLoaded = true;
+            store.load(() -> createFirstLayout(configFolder));
+            store.setIsland(HypixelLocationState.getIsland());
+        }
     }
 
     /**
@@ -142,6 +161,7 @@ public final class InventoryButtons {
         if (store == null || client.player == null) {
             return;
         }
+        ensureStoreLoaded();
         SkyblockEnhancementsConfig.turnOnInventoryButtons(parent instanceof MidnightConfigScreen);
         closeOpenContainer();
         client.gui.setScreen(new ButtonEditorScreen(parent));
@@ -162,22 +182,31 @@ public final class InventoryButtons {
 
     /** Replaces the whole layout with one from the editor, which was opened with {@code openedPresetId}. */
     static void saveLayout(StoreData layout, String openedPresetId) {
+        ensureStoreLoaded();
         store.saveEdited(layout, openedPresetId);
-        ButtonIcons.clearCache();
+        CustomIcons.release();
         feedback = null;
     }
 
     static boolean isEnabled() {
-        return SkyblockEnhancementsConfig.modEnabled
-                && SkyblockEnhancementsConfig.enableInventoryButtons
-                && store != null;
+        if (!SkyblockEnhancementsConfig.modEnabled
+                || !SkyblockEnhancementsConfig.enableInventoryButtons
+                || store == null) {
+            return false;
+        }
+        if (!storeLoaded) {
+            ensureStoreLoaded();
+        }
+        return true;
     }
 
     public static ButtonStore getStore() {
+        ensureStoreLoaded();
         return store;
     }
 
     public static List<Preset> getPresets() {
+        ensureStoreLoaded();
         return store != null ? store.getPresets() : List.of();
     }
 
@@ -185,6 +214,7 @@ public final class InventoryButtons {
         if (store == null) {
             return null;
         }
+        ensureStoreLoaded();
         Preset switched = store.switchPreset(idOrName);
         if (switched != null) {
             feedback = null;
@@ -195,10 +225,14 @@ public final class InventoryButtons {
     public static void clearTransientState() {
         CLICK_DEBOUNCER.reset();
         feedback = null;
-        cachedEffectsTick = Integer.MIN_VALUE;
+        cachedEffectsAvailable = -1;
+        cachedEffectsCount = -1;
+        cachedEffectsSignature = Long.MIN_VALUE;
         LAYOUT_CACHE.clear();
         ButtonRenderer.clearCache();
-        ButtonIcons.clearCache();
+        CustomIcons.release();
+        MenuRegex.clearCache();
+        SkyblockItemCatalog.releaseIfLoaded();
     }
 
     public static void render(
@@ -326,9 +360,11 @@ public final class InventoryButtons {
             return EFFECTS_GAP + EFFECTS_COMPACT_WIDTH;
         }
 
-        int tick = client.player.tickCount;
         int count = effects.size();
-        if (tick == cachedEffectsTick && available == cachedEffectsAvailable && count == cachedEffectsCount) {
+        long signature = effectsSignature(effects);
+        if (available == cachedEffectsAvailable
+                && count == cachedEffectsCount
+                && signature == cachedEffectsSignature) {
             return cachedEffectsClearance;
         }
 
@@ -344,11 +380,22 @@ public final class InventoryButtons {
             widest = Math.max(widest, boxWidth);
         }
 
-        cachedEffectsTick = tick;
         cachedEffectsAvailable = available;
         cachedEffectsCount = count;
+        cachedEffectsSignature = signature;
         cachedEffectsClearance = EFFECTS_GAP + widest;
         return cachedEffectsClearance;
+    }
+
+    private static long effectsSignature(Collection<MobEffectInstance> effects) {
+        long hash = 17L;
+        for (MobEffectInstance effect : effects) {
+            int secs = effect.isInfiniteDuration() ? -1 : effect.getDuration() / 20;
+            hash = hash * 31L + System.identityHashCode(effect.getEffect().value());
+            hash = hash * 31L + effect.getAmplifier();
+            hash = hash * 31L + secs;
+        }
+        return hash;
     }
 
     private static Component formatEffectName(MobEffectInstance effect) {

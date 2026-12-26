@@ -158,7 +158,7 @@ public final class ButtonRenderer {
         drawIcon(graphics, resolved, ButtonIcons.graphic(resolved.button().icon()));
     }
 
-    private static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
+    static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
         icon.draw(
                 graphics,
                 resolved.x() + (resolved.width() - 16) / 2,

@@ -15,12 +15,22 @@ import java.util.function.IntFunction;
 final class PotionOverlayCache {
 
     static final int CAPACITY = 64;
+    private static final WeakReference<Object> EMPTY_REF = new WeakReference<>(null);
 
-    private WeakReference<Object> cachedScreenRef = new WeakReference<>(null);
+    private WeakReference<Object> cachedScreenRef = EMPTY_REF;
     private int cachedStateId = Integer.MIN_VALUE;
     private long enabledBitset = 0L;
     private long disabledBitset = 0L;
     private final Object[] cachedItems = new Object[CAPACITY];
+
+    /** Releases all strong item references and resets cached state. */
+    void clear() {
+        cachedScreenRef = EMPTY_REF;
+        cachedStateId = Integer.MIN_VALUE;
+        enabledBitset = 0L;
+        disabledBitset = 0L;
+        Arrays.fill(cachedItems, null);
+    }
 
     /**
      * Returns the cached {@link PotionStatus} if {@code screen}, {@code stateId}, and the slot's

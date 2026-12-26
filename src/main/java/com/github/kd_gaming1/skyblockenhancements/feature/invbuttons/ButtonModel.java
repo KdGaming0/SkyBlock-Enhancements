@@ -186,6 +186,11 @@ public final class ButtonModel {
         }
 
         public boolean matches(String title) {
+            return matches(title, null);
+        }
+
+        /** Matches against {@code title}, reusing {@code preStripped} when already computed by the caller. */
+        boolean matches(String title, String preStripped) {
             if (text.isEmpty()) {
                 return false;
             }
@@ -193,12 +198,15 @@ public final class ButtonModel {
                 if (containsIgnoreCase(title, text)) {
                     return true;
                 }
+                if (preStripped != null) {
+                    return preStripped != title && containsIgnoreCase(preStripped, text);
+                }
                 return hasPageCandidate(title) && containsIgnoreCase(withoutPage(title), text);
             }
             return MenuRegex.of(text).matches(title);
         }
 
-        private static boolean hasPageCandidate(String title) {
+        static boolean hasPageCandidate(String title) {
             int open = title.indexOf('(');
             return open >= 0 && title.indexOf('/', open + 1) >= 0;
         }
@@ -246,26 +254,32 @@ public final class ButtonModel {
                     if (name == null) {
                         yield true;
                     }
-                    for (int i = 0, size = menus.size(); i < size; i++) {
-                        if (menus.get(i).matches(name)) {
-                            yield true;
-                        }
-                    }
-                    yield false;
+                    yield matchesAny(name);
                 }
                 case NOT_IN -> {
                     String name = playerInventory ? INVENTORY_TITLE : title;
                     if (name == null) {
                         yield true;
                     }
-                    for (int i = 0, size = menus.size(); i < size; i++) {
-                        if (menus.get(i).matches(name)) {
-                            yield false;
-                        }
-                    }
-                    yield true;
+                    yield !matchesAny(name);
                 }
             };
+        }
+
+        private boolean matchesAny(String name) {
+            String stripped = null;
+            boolean checkedPage = false;
+            for (int i = 0, size = menus.size(); i < size; i++) {
+                MenuTitle menu = menus.get(i);
+                if (!menu.regex() && !checkedPage) {
+                    checkedPage = true;
+                    stripped = MenuTitle.hasPageCandidate(name) ? MenuTitle.withoutPage(name) : name;
+                }
+                if (menu.matches(name, stripped)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public ShowIn without(MenuTitle menu) {

@@ -39,6 +39,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 /** Pre-baked icon cache and held-item icon capture for Inventory Buttons. */
 public final class ButtonIcons {
 
+    private static final int MAX_CACHE_ENTRIES = 256;
     private static final Map<IconSpec, UiGraphic> CACHE = new HashMap<>();
     private static long cacheGeneration;
 
@@ -66,6 +67,9 @@ public final class ButtonIcons {
     static UiGraphic graphic(IconSpec spec) {
         UiGraphic cached = CACHE.get(spec);
         if (cached == null) {
+            if (CACHE.size() >= MAX_CACHE_ENTRIES) {
+                CACHE.clear();
+            }
             cached = createGraphic(spec);
             CACHE.put(spec, cached);
         }

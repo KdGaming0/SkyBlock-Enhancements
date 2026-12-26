@@ -18,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
 public final class GuiContext {
 
     private static final WeakHashMap<Screen, String> TITLE_CACHE = new WeakHashMap<>();
-    private static WeakReference<Screen> lastScreenRef = new WeakReference<>(null);
+    private static final WeakReference<Screen> EMPTY_REF = new WeakReference<>(null);
+    private static WeakReference<Screen> lastScreenRef = EMPTY_REF;
     private static String lastTitle;
 
     private GuiContext() {}
@@ -81,7 +82,7 @@ public final class GuiContext {
     public static void invalidate(Screen screen) {
         if (screen != null) {
             if (lastScreenRef.get() == screen) {
-                lastScreenRef = new WeakReference<>(null);
+                lastScreenRef = EMPTY_REF;
                 lastTitle = null;
             }
             TITLE_CACHE.remove(screen);
@@ -90,7 +91,7 @@ public final class GuiContext {
 
     /** Clears all cached screen titles to release references immediately. */
     public static void clear() {
-        lastScreenRef = new WeakReference<>(null);
+        lastScreenRef = EMPTY_REF;
         lastTitle = null;
         TITLE_CACHE.clear();
     }

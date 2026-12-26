@@ -4,7 +4,7 @@ import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
@@ -60,9 +60,10 @@ final class EnchantDataLoader {
                 .resolve("data/constants/enchants.json");
         registeredPublish = publish;
 
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+        // Defer disk I/O and GitHub refresh until the player actually joins Hypixel.
+        HypixelLocationState.onEnterHypixel(() -> {
             if (isFeatureEnabled()) {
-                startAsyncLoad(client);
+                startAsyncLoad(Minecraft.getInstance());
             }
         });
     }

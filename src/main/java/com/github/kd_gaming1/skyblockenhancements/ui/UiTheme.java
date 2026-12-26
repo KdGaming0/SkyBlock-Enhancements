@@ -213,7 +213,12 @@ public final class UiTheme {
 
     public void drawCenteredText(
             GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int w, int h, int color) {
-        Component fitted = UiDraw.fitText(font, text, w);
+        int textW = font.width(text);
+        if (textW <= w) {
+            drawText(graphics, font, text, x + (w - textW + 1) / 2, UiDraw.textY(y, h), color);
+            return;
+        }
+        Component fitted = UiDraw.truncateText(font, text, w);
         drawText(graphics, font, fitted, UiDraw.centeredX(font, fitted, x, w), UiDraw.textY(y, h), color);
     }
 

@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -48,7 +49,7 @@ public final class ProfileIdRequester {
         ClientReceiveMessageEvents.ALLOW_GAME.register(
                 (message, overlay) -> overlay || onGameMessage(message));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(ProfileIdRequester::reset));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ProfileIdRequester::reset));
     }
 
     public static void reset() {
@@ -128,7 +129,10 @@ public final class ProfileIdRequester {
         }
         if (client.player == null
                 || client.getConnection() == null
-                || !HypixelLocationState.isOnSkyblock()) {
+                || !HypixelLocationState.isOnSkyblock()
+                || !SkyblockEnhancementsConfig.modEnabled
+                || (!SkyblockEnhancementsConfig.enableSlotLocking
+                        && !SkyblockEnhancementsConfig.enableSlotBinding)) {
             phaseTicks = 0;
             return;
         }

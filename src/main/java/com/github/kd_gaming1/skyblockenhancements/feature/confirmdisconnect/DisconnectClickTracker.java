@@ -57,8 +57,11 @@ final class DisconnectClickTracker {
      * @return {@code true} if an active pending sequence just expired
      */
     boolean checkExpired() {
+        if (clicks <= 0) {
+            return false;
+        }
         long elapsed = clockMs.getAsLong() - lastClickMs;
-        if (clicks > 0 && (elapsed < 0L || elapsed > CONFIRM_WINDOW_MS)) {
+        if (elapsed < 0L || elapsed > CONFIRM_WINDOW_MS) {
             reset();
             return true;
         }

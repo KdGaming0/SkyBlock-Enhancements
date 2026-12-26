@@ -8,10 +8,12 @@ import net.minecraft.client.gui.screens.Screen;
 /** The only class that uses Mod Menu, which is optional: check {@link #isLoaded()} before anything else. */
 public final class ModMenuCompat {
 
+    private static final boolean LOADED = FabricLoader.getInstance().isModLoaded("modmenu");
+
     private ModMenuCompat() {}
 
     public static boolean isLoaded() {
-        return FabricLoader.getInstance().isModLoaded("modmenu");
+        return LOADED;
     }
 
     public static boolean hasConfigScreen(String modId) {

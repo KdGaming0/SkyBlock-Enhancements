@@ -279,9 +279,12 @@ public final class UiColorPicker {
             }
         }
         graphics.fill(x, y, x + SQUARE_W, y + SQUARE_H, BLACK);
+        // Isolate the 122 vertical gradient slices on their own stratum to avoid O(N^2) overlap checks.
+        graphics.nextStratum();
         for (int i = 0; i < squareColors.length; i++) {
             graphics.fillGradient(x + 1 + i, y + 1, x + 2 + i, y + SQUARE_H - 1, squareColors[i], BLACK);
         }
+        graphics.nextStratum();
         int markerX = x + 1 + Math.round(hsv.saturation() * (SQUARE_W - 3));
         int markerY = y + 1 + Math.round((1 - hsv.brightness()) * (SQUARE_H - 3));
         graphics.fill(markerX - 3, markerY - 3, markerX + 4, markerY + 4, BLACK);
@@ -313,12 +316,14 @@ public final class UiColorPicker {
         int top = opacityY();
         graphics.fill(x, top, x + CONTENT_W, top + OPACITY_H, BLACK);
         renderChecker(graphics, x + 1, top + 1, CONTENT_W - 2, OPACITY_H - 2);
+        graphics.nextStratum();
         int length = CONTENT_W - 2;
         int rgb = hsv.toRgb();
         for (int i = 0; i < length; i++) {
             int alpha = Math.round(i * 255f / (length - 1));
             graphics.fill(x + 1 + i, top + 1, x + 2 + i, top + OPACITY_H - 1, alpha << 24 | rgb);
         }
+        graphics.nextStratum();
         int markerX = x + 1 + Math.round(opacity * (length - 1));
         graphics.fill(markerX - 2, top - 1, markerX + 3, top + OPACITY_H + 1, BLACK);
         graphics.fill(markerX - 1, top, markerX + 2, top + OPACITY_H, WHITE);

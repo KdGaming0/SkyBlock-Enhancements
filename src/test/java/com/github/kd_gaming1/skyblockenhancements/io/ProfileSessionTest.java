@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -96,5 +98,47 @@ class ProfileSessionTest {
         assertEquals(
                 null,
                 ProfileIdRequester.extractProfileId("profile id: ------------------------------------"));
+    }
+
+    @Test
+    void isLoadingUntilTheStoresAreRead(@TempDir Path root) {
+        Queue<Runnable> tasks = new ArrayDeque<>();
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1", tasks::add, tasks::add);
+        session.register(store);
+        assertFalse(session.isLoading());
+
+        // Without a last profile there is nothing to wait for.
+        session.onEnterSkyblock();
+        assertTrue(session.isLoading());
+        runAll(tasks);
+        assertFalse(session.isLoading());
+        assertFalse(session.isLoaded());
+
+        session.onProfileSeen("profile-a");
+        assertTrue(session.isLoading());
+        assertFalse(store.isLoaded());
+        tasks.remove().run();
+        assertTrue(session.isLoading());
+
+        // A result that is outdated by now does not end the next load.
+        session.onProfileSeen("profile-b");
+        tasks.remove().run();
+        assertTrue(session.isLoading());
+        assertFalse(store.isLoaded());
+        runAll(tasks);
+        assertFalse(session.isLoading());
+        assertTrue(store.isLoaded());
+
+        session.onProfileSeen("profile-a");
+        session.onDisconnect();
+        assertFalse(session.isLoading());
+        AtomicFiles.awaitWrites();
+    }
+
+    private static void runAll(Queue<Runnable> tasks) {
+        while (!tasks.isEmpty()) {
+            tasks.remove().run();
+        }
     }
 }

@@ -1,29 +1,37 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes;
 
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
-import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.client.renderer.entity.state.ItemFrameRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 
 /**
  * Hides the item frame block model (leaving the displayed item visible) when an item frame
- * contains an item, using a 10-tick per-level entity-ID cache for empty frames sharing a block
- * space with a filled frame.
+ * contains an item, using a staggered per-entity TTL cache for empty frames sharing a block space
+ * with a filled frame.
  */
 public final class ItemFrameHider {
 
     private static final long CACHE_TTL_TICKS = 10L;
-    private static final byte CACHE_MISS = -1;
+    private static final long CACHE_MISS = Long.MIN_VALUE;
+    private static final int MAX_CACHE_ENTRIES = 2048;
+    private static final int TRIM_CAPACITY = 64;
+    private static final WeakReference<Level> EMPTY_LEVEL_REF = new WeakReference<>(null);
+    private static final EntityTypeTest<Entity, ItemFrame> ITEM_FRAME_TYPE =
+            EntityTypeTest.forClass(ItemFrame.class);
     private static final Predicate<ItemFrame> HAS_ITEM = frame -> !frame.getItem().isEmpty();
 
-    private static final Int2ByteOpenHashMap emptyFrameHideCache = new Int2ByteOpenHashMap();
-    private static WeakReference<Level> lastLevel = new WeakReference<>(null);
-    private static long lastGameTime = -1L;
+    // Stores ((expireTick << 1) | hideBit) per entity ID so expirations stagger instead of spiking.
+    private static final Int2LongOpenHashMap emptyFrameHideCache = new Int2LongOpenHashMap();
+    private static final List<ItemFrame> scratchFrames = new ArrayList<>(1);
+    private static WeakReference<Level> lastLevel = EMPTY_LEVEL_REF;
 
     static {
         emptyFrameHideCache.defaultReturnValue(CACHE_MISS);
@@ -37,47 +45,53 @@ public final class ItemFrameHider {
             emptyFrameHideCache.clear();
         }
         emptyFrameHideCache.trim();
-        lastLevel = new WeakReference<>(null);
-        lastGameTime = -1L;
+        lastLevel = EMPTY_LEVEL_REF;
     }
 
-    public static void maybeHideFrame(ItemFrame entity, ItemFrameRenderState state) {
+    /** Returns {@code true} if the item frame's wooden/glow frame model should be hidden. */
+    public static boolean shouldHideFrame(ItemFrame entity) {
         if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.hideItemFrames) {
-            return;
+            return false;
         }
         // Fast path: a frame holding an item is always hidden with zero cache/map overhead.
         if (!entity.getItem().isEmpty()) {
-            state.frameModel.clear();
-            return;
+            return true;
         }
 
         Level level = entity.level();
-        long gameTime = level.getGameTime();
-        boolean levelChanged = lastLevel.get() != level;
-        if (levelChanged || Math.abs(gameTime - lastGameTime) > CACHE_TTL_TICKS) {
+        if (lastLevel.get() != level) {
             if (!emptyFrameHideCache.isEmpty()) {
                 emptyFrameHideCache.clear();
+                emptyFrameHideCache.trim(TRIM_CAPACITY);
             }
-            if (levelChanged) {
-                lastLevel = new WeakReference<>(level);
-            }
-            lastGameTime = gameTime;
+            lastLevel = new WeakReference<>(level);
         }
 
+        long gameTime = level.getGameTime();
         int key = entity.getId();
-        byte cached = emptyFrameHideCache.get(key);
-        boolean hide;
-        if (cached != CACHE_MISS) {
-            hide = cached != 0;
-        } else {
-            AABB box = entity.getBoundingBox().inflate(0.1);
-            List<ItemFrame> filledFrames = level.getEntitiesOfClass(ItemFrame.class, box, HAS_ITEM);
-            hide = !filledFrames.isEmpty();
-            emptyFrameHideCache.put(key, (byte) (hide ? 1 : 0));
+        long entry = emptyFrameHideCache.get(key);
+        if (entry != CACHE_MISS) {
+            long expireTick = entry >> 1;
+            if (gameTime <= expireTick && expireTick - gameTime <= CACHE_TTL_TICKS + 7L) {
+                return (entry & 1L) != 0L;
+            }
         }
 
-        if (hide) {
-            state.frameModel.clear();
+        if (emptyFrameHideCache.size() >= MAX_CACHE_ENTRIES) {
+            emptyFrameHideCache.clear();
+            emptyFrameHideCache.trim(TRIM_CAPACITY);
         }
+
+        AABB box = entity.getBoundingBox().inflate(0.1);
+        boolean hide;
+        try {
+            level.getEntities(ITEM_FRAME_TYPE, box, HAS_ITEM, scratchFrames, 1);
+            hide = !scratchFrames.isEmpty();
+        } finally {
+            scratchFrames.clear();
+        }
+        long expireTick = gameTime + CACHE_TTL_TICKS + (key & 7);
+        emptyFrameHideCache.put(key, (expireTick << 1) | (hide ? 1L : 0L));
+        return hide;
     }
 }

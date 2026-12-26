@@ -25,9 +25,12 @@ public final class UiTextField extends EditBox {
     private static final int TEXT_INSET = 4;
 
     private static final int CLEAR_W = 12;
+    private static final Component CLEAR = Component.literal("×");
 
     private final Font font;
     private Component placeholder;
+    private Component fittedPlaceholder;
+    private int fittedPlaceholderWidth = -1;
     private final boolean clearable;
 
     public UiTextField(
@@ -43,6 +46,8 @@ public final class UiTextField extends EditBox {
 
     public void setPlaceholder(Component placeholder) {
         this.placeholder = placeholder;
+        this.fittedPlaceholder = null;
+        this.fittedPlaceholderWidth = -1;
     }
 
     /** The field is not public in every Minecraft version. */
@@ -84,10 +89,15 @@ public final class UiTextField extends EditBox {
         UiDraw.sprite(graphics, BOX.get(isActive(), isFocused()), getX(), getY(), getWidth(), getHeight());
         int textY = UiDraw.textY(getY(), getHeight());
         if (getValue().isEmpty()) {
+            int innerW = getInnerWidth();
+            if (fittedPlaceholder == null || fittedPlaceholderWidth != innerW) {
+                fittedPlaceholder = UiDraw.fitText(font, placeholder, innerW);
+                fittedPlaceholderWidth = innerW;
+            }
             UiDraw.text(
                     graphics,
                     font,
-                    UiDraw.fitText(font, placeholder, getInnerWidth()),
+                    fittedPlaceholder,
                     getX() + TEXT_INSET,
                     textY,
                     UiTheme.ON_DARK.textFaint());
@@ -96,7 +106,7 @@ public final class UiTextField extends EditBox {
             UiDraw.text(
                     graphics,
                     font,
-                    Component.literal("×"),
+                    CLEAR,
                     getX() + getWidth() - CLEAR_W + 2,
                     textY,
                     hovered ? UiTheme.ON_DARK.textStrong() : UiTheme.ON_DARK.textMuted());

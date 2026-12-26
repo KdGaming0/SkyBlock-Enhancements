@@ -48,7 +48,12 @@ public final class UiDraw {
 
     public static void centeredText(
             GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int w, int h, int color) {
-        Component fitted = fitText(font, text, w);
+        int textW = font.width(text);
+        if (textW <= w) {
+            text(graphics, font, text, x + (w - textW + 1) / 2, textY(y, h), color);
+            return;
+        }
+        Component fitted = truncateText(font, text, w);
         text(graphics, font, fitted, centeredX(font, fitted, x, w), textY(y, h), color);
     }
 
@@ -61,6 +66,10 @@ public final class UiDraw {
         if (font.width(text) <= maxWidth) {
             return text;
         }
+        return truncateText(font, text, maxWidth);
+    }
+
+    static Component truncateText(Font font, Component text, int maxWidth) {
         int room = Math.max(0, maxWidth - font.width(ELLIPSIS));
         return Component.literal(font.plainSubstrByWidth(text.getString(), room) + ELLIPSIS)
                 .withStyle(text.getStyle());

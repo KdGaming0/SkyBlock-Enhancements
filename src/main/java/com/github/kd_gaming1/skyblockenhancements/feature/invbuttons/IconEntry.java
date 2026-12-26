@@ -5,7 +5,10 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import java.util.Locale;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /** One icon to choose in the icon picker. Its picture is only made once it is scrolled into view. */
 final class IconEntry {
@@ -78,7 +81,17 @@ final class IconEntry {
 
     Component displayName() {
         if (itemName == null) {
-            itemName = name != null ? Component.literal(name) : ButtonIcons.bakeStack(icon).getHoverName();
+            if (name != null) {
+                itemName = Component.literal(name);
+            } else if (icon instanceof VanillaIcon(var itemId, _, _)) {
+                Identifier parsed = Identifier.tryParse(itemId);
+                Component fromItem = parsed != null && BuiltInRegistries.ITEM.containsKey(parsed)
+                        ? BuiltInRegistries.ITEM.getValue(parsed).components().get(DataComponents.ITEM_NAME)
+                        : null;
+                itemName = fromItem != null ? fromItem : ButtonIcons.bakeStack(icon).getHoverName();
+            } else {
+                itemName = ButtonIcons.bakeStack(icon).getHoverName();
+            }
         }
         return itemName;
     }

@@ -5,22 +5,31 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.FetchResult;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StreamResult;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Version;
 import com.github.kd_gaming1.skyblockenhancements.util.LegacyItemNames;
 import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import com.google.gson.stream.JsonWriter;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +47,8 @@ import net.minecraft.resources.Identifier;
  * Every SkyBlock item with what is needed to draw it, from Hypixel's public item list. Nothing is
  * loaded before {@link #ensureLoaded}, since saved buttons keep a copy of their own icon.
  *
- * <p>Use it on the client thread only. Files and downloads are handled in the background.
+ * <p>Use it on the client thread only. Files and downloads are handled in the background using
+ * streaming JSON so the full Hypixel payload is never buffered into a DOM tree.
  */
 final class SkyblockItemCatalog {
 
@@ -48,11 +58,6 @@ final class SkyblockItemCatalog {
     private static final String URL = "https://api.hypixel.net/v2/resources/skyblock/items";
     private static final String UNKNOWN_ITEM = "minecraft:barrier";
     private static final String HEAD_MATERIAL = "SKULL_ITEM";
-    /** The fields that are kept in the saved copy, which is otherwise the same as Hypixel's list. */
-    private static final List<String> SAVED_FIELDS =
-            List.of(
-                    "id", "name", "material", "durability", "color", "glowing", "item_model", "category", "tier",
-                    "generator", "furniture");
     /** Goes up when a field is added, so that older copies are replaced. They still work offline. */
     private static final int SAVED_FORMAT = 2;
     /** Hypixel's placeholders for colors, such as {@code %%green%%}. */
@@ -79,6 +84,7 @@ final class SkyblockItemCatalog {
 
     private final Path file;
     private final Function<Version, FetchResult> download;
+    private final boolean useStreamingHttp;
     private final Predicate<String> itemExists;
     private final Executor background;
     private final Executor clientThread;
@@ -87,6 +93,8 @@ final class SkyblockItemCatalog {
     private List<Entry> items = List.of();
     private Status status = Status.LOADING;
     private boolean started;
+    private boolean checkedNetworkThisSession;
+    private int loadGeneration;
     private long checkedAt;
     private long refreshAllowedAt;
 
@@ -97,8 +105,20 @@ final class SkyblockItemCatalog {
             Executor background,
             Executor clientThread,
             LongSupplier clock) {
+        this(file, download, false, itemExists, background, clientThread, clock);
+    }
+
+    private SkyblockItemCatalog(
+            Path file,
+            Function<Version, FetchResult> download,
+            boolean useStreamingHttp,
+            Predicate<String> itemExists,
+            Executor background,
+            Executor clientThread,
+            LongSupplier clock) {
         this.file = file;
         this.download = download;
+        this.useStreamingHttp = useStreamingHttp;
         this.itemExists = itemExists;
         this.background = background;
         this.clientThread = clientThread;
@@ -113,13 +133,21 @@ final class SkyblockItemCatalog {
                             .resolve(SkyblockEnhancements.MOD_ID)
                             .resolve("data")
                             .resolve(FILE_NAME),
-                    saved -> HttpFetcher.getIfChanged(URL, saved),
+                    null,
+                    true,
                     SkyblockItemCatalog::isMinecraftItem,
                     CompletableFuture::runAsync,
                     Minecraft.getInstance(),
                     System::currentTimeMillis);
         }
         return instance;
+    }
+
+    /** Releases the in-memory catalog entries (if loaded) so idle gameplay keeps zero catalog RAM. */
+    static void releaseIfLoaded() {
+        if (instance != null) {
+            instance.releaseMemory();
+        }
     }
 
     /** False if it is not even a valid id, so that one odd item does not make the whole list unreadable. */
@@ -150,8 +178,19 @@ final class SkyblockItemCatalog {
     void ensureLoaded() {
         if (!started) {
             started = true;
-            background.execute(this::load);
+            status = Status.LOADING;
+            int gen = ++loadGeneration;
+            boolean skipNetwork = checkedNetworkThisSession;
+            background.execute(() -> load(gen, skipNetwork));
         }
+    }
+
+    /** Drops the 6,000+ in-memory entries; reopening reloads fast from the local saved copy. */
+    void releaseMemory() {
+        loadGeneration++;
+        items = List.of();
+        started = false;
+        status = Status.LOADING;
     }
 
     /** Downloads the whole list again, even if nothing seems to have changed. */
@@ -160,38 +199,91 @@ final class SkyblockItemCatalog {
             return;
         }
         status = Status.LOADING;
+        int gen = loadGeneration;
         background.execute(() -> {
             Loaded loaded = downloadList(Version.NONE);
             clientThread.execute(() -> {
+                if (gen != loadGeneration) {
+                    return;
+                }
                 refreshAllowedAt = clock.getAsLong() + REFRESH_COOLDOWN_MILLIS;
                 if (loaded == null) {
                     status = Status.FAILED;
                     return;
                 }
+                checkedNetworkThisSession = true;
                 boolean changed = !loaded.items().equals(items);
                 publish(loaded.items(), changed ? Status.UPDATED : Status.UP_TO_DATE);
             });
         });
     }
 
-    private void load() {
+    private void load(int gen, boolean skipNetworkIfSaved) {
         Loaded saved = readSaved();
         if (saved != null) {
             long savedAt = lastChecked();
             clientThread.execute(() -> {
+                if (gen != loadGeneration) {
+                    return;
+                }
                 items = saved.items();
-                checkedAt = savedAt;
+                if (checkedAt == 0) {
+                    checkedAt = savedAt;
+                }
             });
+            if (skipNetworkIfSaved) {
+                clientThread.execute(() -> {
+                    if (gen != loadGeneration) {
+                        return;
+                    }
+                    status = Status.READY;
+                });
+                return;
+            }
         }
-        FetchResult result = fetch(saved != null ? saved.version() : Version.NONE);
+        Version version = saved != null ? saved.version() : Version.NONE;
+        if (useStreamingHttp) {
+            StreamResult<Loaded> result = HttpFetcher.getIfChangedStream(
+                    URL, version, (reader, fetchedVersion) -> parseAndSaveStream(reader, fetchedVersion));
+            if (saved != null && result != null && result.notModified()) {
+                markChecked();
+                clientThread.execute(() -> {
+                    if (gen != loadGeneration) {
+                        return;
+                    }
+                    checkedNetworkThisSession = true;
+                    publish(saved.items(), Status.READY);
+                });
+                return;
+            }
+            Loaded loaded = result != null ? result.value() : null;
+            finishLoad(gen, saved, loaded);
+            return;
+        }
+
+        FetchResult result = fetch(version);
         if (saved != null && result != null && result.notModified()) {
             markChecked();
-            clientThread.execute(() -> publish(saved.items(), Status.READY));
+            clientThread.execute(() -> {
+                if (gen != loadGeneration) {
+                    return;
+                }
+                checkedNetworkThisSession = true;
+                publish(saved.items(), Status.READY);
+            });
             return;
         }
         Loaded loaded = parseAndSave(result);
+        finishLoad(gen, saved, loaded);
+    }
+
+    private void finishLoad(int gen, Loaded saved, Loaded loaded) {
         clientThread.execute(() -> {
+            if (gen != loadGeneration) {
+                return;
+            }
             if (loaded != null) {
+                checkedNetworkThisSession = true;
                 publish(loaded.items(), Status.READY);
             } else {
                 status = saved != null ? Status.READY : Status.FAILED;
@@ -210,6 +302,11 @@ final class SkyblockItemCatalog {
     // ── Background ─────────────────────────────────────────────────────────────
 
     private Loaded downloadList(Version saved) {
+        if (useStreamingHttp) {
+            StreamResult<Loaded> result = HttpFetcher.getIfChangedStream(
+                    URL, saved, (reader, fetchedVersion) -> parseAndSaveStream(reader, fetchedVersion));
+            return result != null ? result.value() : null;
+        }
         return parseAndSave(fetch(saved));
     }
 
@@ -228,13 +325,150 @@ final class SkyblockItemCatalog {
             return null;
         }
         try {
-            JsonObject json = JsonParser.parseString(result.body()).getAsJsonObject();
-            List<Entry> parsed = parse(json, itemExists);
-            save(json, result.version());
-            return new Loaded(parsed, result.version());
-        } catch (RuntimeException e) {
+            return parseAndSaveStream(new StringReader(result.body()), result.version());
+        } catch (IOException | RuntimeException e) {
             SkyblockEnhancements.LOGGER.warn("Hypixel's SkyBlock item list could not be read", e);
             return null;
+        }
+    }
+
+    /**
+     * Parses Hypixel's JSON directly from {@code reader} while streaming the stripped copy to a
+     * temp file, replacing {@link #file} atomically only after parsing succeeds. The items are
+     * still returned if they cannot be saved.
+     */
+    private Loaded parseAndSaveStream(Reader reader, Version version) throws IOException {
+        SavedCopy copy = new SavedCopy(file);
+        try {
+            List<Entry> parsed;
+            try (JsonWriter out = new JsonWriter(copy)) {
+                out.beginObject();
+                out.name("format").value(SAVED_FORMAT);
+                writeIfNotNull(out, "etag", version.etag());
+                writeIfNotNull(out, "last_modified", version.lastModified());
+                out.name("items");
+                out.beginArray();
+                parsed = parseStream(reader, itemExists, out).items();
+                out.endArray();
+                out.endObject();
+            }
+            copy.moveIntoPlace();
+            return new Loaded(parsed, version);
+        } finally {
+            copy.deleteTemp();
+        }
+    }
+
+    /**
+     * Writes to a temp file beside the target. Never throws: after the first problem it ignores everything,
+     * so that a full disk or a read-only folder does not stop the download that is written to it.
+     */
+    private static final class SavedCopy extends Writer {
+        private final Path target;
+        private Path temp;
+        /** Null if there was a problem. */
+        private Writer out;
+
+        SavedCopy(Path target) {
+            this.target = target;
+            try {
+                Path folder = target.toAbsolutePath().getParent();
+                Files.createDirectories(folder);
+                temp = Files.createTempFile(folder, target.getFileName() + ".", ".tmp");
+                out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                fail(e);
+            }
+        }
+
+        private void fail(IOException e) {
+            SkyblockEnhancements.LOGGER.warn("Could not save the SkyBlock item list", e);
+            Writer failed = out;
+            out = null;
+            if (failed != null) {
+                try {
+                    failed.close();
+                } catch (IOException ignored) {
+                    // Already reported.
+                }
+            }
+        }
+
+        @Override
+        public void write(char[] buffer, int offset, int length) {
+            if (out != null) {
+                try {
+                    out.write(buffer, offset, length);
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        @Override
+        public void write(String text, int offset, int length) {
+            if (out != null) {
+                try {
+                    out.write(text, offset, length);
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        @Override
+        public void write(int c) {
+            if (out != null) {
+                try {
+                    out.write(c);
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        @Override
+        public void flush() {
+            if (out != null) {
+                try {
+                    out.flush();
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        @Override
+        public void close() {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        /** Call this after closing it. */
+        void moveIntoPlace() {
+            if (out != null) {
+                try {
+                    AtomicFiles.moveIntoPlace(temp, target);
+                    temp = null;
+                } catch (IOException e) {
+                    fail(e);
+                }
+            }
+        }
+
+        void deleteTemp() {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException e) {
+                    SkyblockEnhancements.LOGGER.debug("Could not delete {}", temp, e);
+                }
+            }
         }
     }
 
@@ -242,51 +476,12 @@ final class SkyblockItemCatalog {
         if (!Files.exists(file)) {
             return null;
         }
-        try {
-            JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-            Version version = integer(json, "format") == SAVED_FORMAT
-                    ? new Version(string(json, "etag"), string(json, "last_modified"))
-                    : Version.NONE;
-            return new Loaded(parse(json, itemExists), version);
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            return parseStream(reader, itemExists, null);
         } catch (IOException | RuntimeException e) {
             SkyblockEnhancements.LOGGER.warn("The saved SkyBlock item list could not be read", e);
             return null;
         }
-    }
-
-    private void save(JsonObject json, Version version) {
-        JsonObject saved = new JsonObject();
-        saved.addProperty("format", SAVED_FORMAT);
-        saved.addProperty("etag", version.etag());
-        saved.addProperty("last_modified", version.lastModified());
-        JsonArray savedItems = new JsonArray();
-        for (JsonElement element : json.getAsJsonArray("items")) {
-            if (element instanceof JsonObject item) {
-                savedItems.add(withSavedFields(item));
-            }
-        }
-        saved.add("items", savedItems);
-        try {
-            AtomicFiles.writeString(file, saved.toString());
-        } catch (IOException e) {
-            SkyblockEnhancements.LOGGER.warn("Could not save the SkyBlock item list", e);
-        }
-    }
-
-    private static JsonObject withSavedFields(JsonObject item) {
-        JsonObject saved = new JsonObject();
-        for (String field : SAVED_FIELDS) {
-            if (item.has(field)) {
-                saved.add(field, item.get(field));
-            }
-        }
-        String texture = headTexture(item);
-        if (texture != null) {
-            JsonObject skin = new JsonObject();
-            skin.addProperty("value", texture);
-            saved.add("skin", skin);
-        }
-        return saved;
     }
 
     /** The time of the file is when it was last known to be current. */
@@ -309,6 +504,222 @@ final class SkyblockItemCatalog {
     // ── Parsing ────────────────────────────────────────────────────────────────
 
     /**
+     * Reads Hypixel's list, or the saved copy of it, directly from a {@link JsonReader}.
+     * When {@code saveItemsOut} is non-null, writes the stripped item objects into the open array.
+     */
+    private static Loaded parseStream(
+            Reader source, Predicate<String> itemExists, JsonWriter saveItemsOut) throws IOException {
+        List<Entry> entries = new ArrayList<>(6_000);
+        Set<String> unknown = new TreeSet<>();
+        Map<String, String> itemIdPool = HashMap.newHashMap(256);
+        int format = 0;
+        String etag = null;
+        String lastModified = null;
+        boolean sawItems = false;
+
+        try (JsonReader in = new JsonReader(source)) {
+            in.beginObject();
+            while (in.hasNext()) {
+                String topKey = in.nextName();
+                switch (topKey) {
+                    case "format" -> format = nextIntOrZero(in);
+                    case "etag" -> etag = nextStringOrNull(in);
+                    case "last_modified" -> lastModified = nextStringOrNull(in);
+                    case "items" -> {
+                        sawItems = true;
+                        in.beginArray();
+                        while (in.hasNext()) {
+                            if (in.peek() == JsonToken.BEGIN_OBJECT) {
+                                Entry entry = readItemObject(in, itemExists, unknown, itemIdPool, saveItemsOut);
+                                if (entry != null) {
+                                    entries.add(entry);
+                                }
+                            } else {
+                                in.skipValue();
+                            }
+                        }
+                        in.endArray();
+                    }
+                    default -> in.skipValue();
+                }
+            }
+            in.endObject();
+        }
+
+        if (!sawItems || entries.isEmpty()) {
+            throw new IllegalArgumentException("No items");
+        }
+        if (!unknown.isEmpty()) {
+            SkyblockEnhancements.LOGGER.warn("SkyBlock items with an unknown material: {}", unknown);
+        }
+        entries.sort(Comparator.comparing((Entry entry) -> entry.name().toLowerCase(Locale.ROOT))
+                .thenComparing(entry -> entry.icon().skyblockId()));
+        Version version = format == SAVED_FORMAT ? new Version(etag, lastModified) : Version.NONE;
+        return new Loaded(List.copyOf(entries), version);
+    }
+
+    private static Entry readItemObject(
+            JsonReader in,
+            Predicate<String> itemExists,
+            Set<String> unknown,
+            Map<String, String> itemIdPool,
+            JsonWriter saveOut) throws IOException {
+        String id = null;
+        String name = null;
+        String material = null;
+        int durability = 0;
+        boolean hasDurability = false;
+        String color = null;
+        boolean glowing = false;
+        boolean hasGlowing = false;
+        String itemModel = null;
+        String category = null;
+        String tier = null;
+        String generator = null;
+        boolean hasGenerator = false;
+        String furniture = null;
+        boolean hasFurniture = false;
+        String skinValue = null;
+
+        in.beginObject();
+        while (in.hasNext()) {
+            String key = in.nextName();
+            switch (key) {
+                case "id" -> id = nextStringOrNull(in);
+                case "name" -> name = nextStringOrNull(in);
+                case "material" -> material = nextStringOrNull(in);
+                case "durability" -> {
+                    if (in.peek() == JsonToken.NUMBER) {
+                        durability = nextIntOrZero(in);
+                        hasDurability = true;
+                    } else {
+                        in.skipValue();
+                    }
+                }
+                case "color" -> color = nextStringOrNull(in);
+                case "glowing" -> {
+                    if (in.peek() == JsonToken.BOOLEAN) {
+                        glowing = in.nextBoolean();
+                        hasGlowing = true;
+                    } else {
+                        in.skipValue();
+                    }
+                }
+                case "item_model" -> itemModel = nextStringOrNull(in);
+                case "category" -> category = nextStringOrNull(in);
+                case "tier" -> tier = nextStringOrNull(in);
+                case "generator" -> {
+                    hasGenerator = true;
+                    generator = nextStringOrNull(in);
+                }
+                case "furniture" -> {
+                    hasFurniture = true;
+                    furniture = nextStringOrNull(in);
+                }
+                case "skin" -> skinValue = readSkinValue(in);
+                default -> in.skipValue();
+            }
+        }
+        in.endObject();
+
+        String headTexture = HEAD_MATERIAL.equals(material) ? skinValue : null;
+
+        if (saveOut != null) {
+            saveOut.beginObject();
+            writeIfNotNull(saveOut, "id", id);
+            writeIfNotNull(saveOut, "name", name);
+            writeIfNotNull(saveOut, "material", material);
+            if (hasDurability) {
+                saveOut.name("durability").value(durability);
+            }
+            writeIfNotNull(saveOut, "color", color);
+            if (hasGlowing) {
+                saveOut.name("glowing").value(glowing);
+            }
+            writeIfNotNull(saveOut, "item_model", itemModel);
+            writeIfNotNull(saveOut, "category", category);
+            writeIfNotNull(saveOut, "tier", tier);
+            if (hasGenerator) {
+                if (generator != null) {
+                    saveOut.name("generator").value(generator);
+                } else {
+                    saveOut.name("generator").value(true);
+                }
+            }
+            if (hasFurniture) {
+                if (furniture != null) {
+                    saveOut.name("furniture").value(furniture);
+                } else {
+                    saveOut.name("furniture").value(true);
+                }
+            }
+            if (headTexture != null) {
+                saveOut.name("skin").beginObject().name("value").value(headTexture).endObject();
+            }
+            saveOut.endObject();
+        }
+
+        return buildEntry(
+                id,
+                material,
+                durability,
+                name,
+                itemModel,
+                headTexture,
+                color,
+                glowing,
+                category,
+                tier,
+                hasGenerator,
+                hasFurniture,
+                itemExists,
+                unknown,
+                itemIdPool);
+    }
+
+    private static String readSkinValue(JsonReader in) throws IOException {
+        if (in.peek() != JsonToken.BEGIN_OBJECT) {
+            in.skipValue();
+            return null;
+        }
+        String value = null;
+        in.beginObject();
+        while (in.hasNext()) {
+            if ("value".equals(in.nextName())) {
+                value = nextStringOrNull(in);
+            } else {
+                in.skipValue();
+            }
+        }
+        in.endObject();
+        return value;
+    }
+
+    private static String nextStringOrNull(JsonReader in) throws IOException {
+        JsonToken token = in.peek();
+        if (token == JsonToken.STRING || token == JsonToken.NUMBER || token == JsonToken.BOOLEAN) {
+            return in.nextString();
+        }
+        in.skipValue();
+        return null;
+    }
+
+    /** Also takes fractions and numbers that are too large, which {@link JsonReader#nextInt} throws for. */
+    private static int nextIntOrZero(JsonReader in) throws IOException {
+        if (in.peek() == JsonToken.NUMBER) {
+            return (int) Double.parseDouble(in.nextString());
+        }
+        in.skipValue();
+        return 0;
+    }
+
+    private static void writeIfNotNull(JsonWriter out, String name, String value) throws IOException {
+        if (value != null) {
+            out.name(name).value(value);
+        }
+    }
+
+    /**
      * Reads Hypixel's list, or the saved copy of it. Items that cannot be read are left out.
      *
      * @throws RuntimeException if there are no items at all
@@ -316,8 +727,11 @@ final class SkyblockItemCatalog {
     static List<Entry> parse(JsonObject json, Predicate<String> itemExists) {
         List<Entry> entries = new ArrayList<>();
         Set<String> unknown = new TreeSet<>();
+        Map<String, String> itemIdPool = HashMap.newHashMap(256);
         for (JsonElement element : json.getAsJsonArray("items")) {
-            Entry entry = element instanceof JsonObject item ? parseItem(item, itemExists, unknown) : null;
+            Entry entry = element instanceof JsonObject item
+                    ? parseItem(item, itemExists, unknown, itemIdPool)
+                    : null;
             if (entry != null) {
                 entries.add(entry);
             }
@@ -333,60 +747,139 @@ final class SkyblockItemCatalog {
         return List.copyOf(entries);
     }
 
-    private static Entry parseItem(JsonObject item, Predicate<String> itemExists, Set<String> unknown) {
-        String id = string(item, "id");
+    private static Entry parseItem(
+            JsonObject item,
+            Predicate<String> itemExists,
+            Set<String> unknown,
+            Map<String, String> itemIdPool) {
         String material = string(item, "material");
+        return buildEntry(
+                string(item, "id"),
+                material,
+                integer(item, "durability"),
+                string(item, "name"),
+                string(item, "item_model"),
+                headTexture(item, material),
+                string(item, "color"),
+                item.get("glowing") instanceof JsonPrimitive glowing && glowing.getAsBoolean(),
+                string(item, "category"),
+                string(item, "tier"),
+                item.has("generator"),
+                item.has("furniture"),
+                itemExists,
+                unknown,
+                itemIdPool);
+    }
+
+    private static Entry buildEntry(
+            String id,
+            String material,
+            int durability,
+            String rawName,
+            String itemModel,
+            String headTexture,
+            String rawColor,
+            boolean glowing,
+            String category,
+            String tier,
+            boolean hasGenerator,
+            boolean hasFurniture,
+            Predicate<String> itemExists,
+            Set<String> unknown,
+            Map<String, String> itemIdPool) {
         if (id == null || material == null) {
             return null;
         }
-        String itemId = LegacyItemNames.toItemId(material, integer(item, "durability"));
-        if (!itemExists.test(itemId)) {
+        String rawItemId = LegacyItemNames.toItemId(material, durability);
+        String itemId = itemIdPool.get(rawItemId);
+        if (itemId == null) {
+            if (!itemExists.test(rawItemId)) {
+                unknown.add(material);
+                itemId = UNKNOWN_ITEM;
+            } else {
+                itemId = rawItemId;
+            }
+            itemIdPool.put(rawItemId, itemId);
+        } else if (UNKNOWN_ITEM.equals(itemId) && !UNKNOWN_ITEM.equals(rawItemId)) {
             unknown.add(material);
-            itemId = UNKNOWN_ITEM;
         }
-        String name = cleanName(string(item, "name"));
+        String name = cleanName(rawName);
         if (name.isEmpty()) {
             name = id;
         }
         SkyblockIcon icon = new SkyblockIcon(
                 id,
                 itemId,
-                string(item, "item_model"),
+                itemModel,
                 null,
-                headTexture(item),
-                parseColor(string(item, "color")),
-                item.get("glowing") instanceof JsonPrimitive glowing && glowing.getAsBoolean());
-        String tier = string(item, "tier");
-        SkyblockGroup group =
-                SkyblockGroup.of(id, string(item, "category"), tier, item.has("generator"), item.has("furniture"));
+                headTexture,
+                parseColor(rawColor),
+                glowing);
+        SkyblockGroup group = SkyblockGroup.of(id, category, tier, hasGenerator, hasFurniture);
         return new Entry(
                 name, (name + " " + id).toLowerCase(Locale.ROOT), icon, group, SkyblockGroup.rarityRank(tier));
     }
 
     private static String cleanName(String raw) {
-        return COLOR_PLACEHOLDER.matcher(TextUtil.stripColorCodes(raw)).replaceAll("").strip();
+        String stripped = TextUtil.stripColorCodes(raw);
+        if (stripped.indexOf("%%") >= 0) {
+            stripped = COLOR_PLACEHOLDER.matcher(stripped).replaceAll("");
+        }
+        return stripped.strip();
     }
 
     /** A few items that are not heads have a texture as well, which the game does not use. */
-    private static String headTexture(JsonObject item) {
-        return HEAD_MATERIAL.equals(string(item, "material")) && item.get("skin") instanceof JsonObject skin
+    private static String headTexture(JsonObject item, String material) {
+        return HEAD_MATERIAL.equals(material) && item.get("skin") instanceof JsonObject skin
                 ? string(skin, "value")
                 : null;
     }
 
-    /** From {@code "139,0,0"}, or null if it is not a color. */
+    /** From {@code "139,0,0"}, or null if it is not a color. Zero-allocation parsing. */
     static Integer parseColor(String raw) {
-        String[] parts = raw != null ? raw.split(",") : new String[0];
-        if (parts.length != 3) {
+        if (raw == null || raw.isEmpty()) {
             return null;
         }
+        int len = raw.length();
+        int idx = 0;
         int color = 0;
-        for (String part : parts) {
-            try {
-                color = color << 8 | Math.clamp(Integer.parseInt(part.strip()), 0, 255);
-            } catch (NumberFormatException e) {
+        for (int part = 0; part < 3; part++) {
+            while (idx < len && Character.isWhitespace(raw.charAt(idx))) {
+                idx++;
+            }
+            boolean neg = false;
+            if (idx < len && (raw.charAt(idx) == '-' || raw.charAt(idx) == '+')) {
+                neg = raw.charAt(idx) == '-';
+                idx++;
+            }
+            int digitsStart = idx;
+            int val = 0;
+            while (idx < len) {
+                char c = raw.charAt(idx);
+                if (c < '0' || c > '9') {
+                    break;
+                }
+                if (val < 1_000_000) {
+                    val = val * 10 + (c - '0');
+                }
+                idx++;
+            }
+            if (idx == digitsStart) {
                 return null;
             }
+            while (idx < len && Character.isWhitespace(raw.charAt(idx))) {
+                idx++;
+            }
+            if (part < 2) {
+                if (idx >= len || raw.charAt(idx) != ',') {
+                    return null;
+                }
+                idx++;
+            } else if (idx != len) {
+                return null;
+            }
+            int signed = neg ? -val : val;
+            color = (color << 8) | Math.clamp(signed, 0, 255);
         }
         return color;
     }

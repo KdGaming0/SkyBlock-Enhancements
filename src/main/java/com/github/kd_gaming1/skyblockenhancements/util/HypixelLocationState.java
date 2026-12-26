@@ -33,6 +33,7 @@ public final class HypixelLocationState {
     private static String island;
 
     private static final List<Consumer<String>> islandListeners = new ArrayList<>();
+    private static final List<Runnable> hypixelEnterListeners = new ArrayList<>();
     private static final List<Runnable> skyblockEnterListeners = new ArrayList<>();
     private static final List<Runnable> skyblockLeaveListeners = new ArrayList<>();
 
@@ -45,13 +46,13 @@ public final class HypixelLocationState {
         events.put(LocationUpdateS2CPacket.ID, 1);
         HypixelNetworking.registerToEvents(events);
 
-        HypixelPacketEvents.HELLO.register(packet -> onHypixel = true);
+        HypixelPacketEvents.HELLO.register(packet -> markOnHypixel());
 
         HypixelPacketEvents.LOCATION_UPDATE.register(packet -> {
             if (!(packet instanceof LocationUpdateS2CPacket location)) {
                 return;
             }
-            onHypixel = true;
+            markOnHypixel();
             boolean wasOnSkyblock = onSkyblock;
             onSkyblock = location.serverType()
                     .map(SKYBLOCK_SERVER::equalsIgnoreCase)
@@ -78,9 +79,26 @@ public final class HypixelLocationState {
         ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> onDisconnect(client));
     }
 
+    private static void markOnHypixel() {
+        if (!onHypixel) {
+            onHypixel = true;
+            for (int i = 0, size = hypixelEnterListeners.size(); i < size; i++) {
+                hypixelEnterListeners.get(i).run();
+            }
+        }
+    }
+
     private static void onDisconnect(Minecraft client) {
-        reset();
-        client.execute(() -> setIsland(null)); // Fabric can fire this on the network thread.
+        // Fabric can fire DISCONNECT on the network thread; marshal all state resets to client thread.
+        client.execute(() -> {
+            reset();
+            setIsland(null);
+        });
+    }
+
+    /** Registers a callback invoked on the client thread whenever the player joins Hypixel. */
+    public static void onEnterHypixel(Runnable listener) {
+        hypixelEnterListeners.add(listener);
     }
 
     /** Registers a callback invoked on the client thread whenever the player enters SkyBlock. */

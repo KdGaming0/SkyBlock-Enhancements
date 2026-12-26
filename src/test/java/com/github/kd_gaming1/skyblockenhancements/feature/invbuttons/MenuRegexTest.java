@@ -76,4 +76,30 @@ class MenuRegexTest {
         assertFalse(new MenuRegex("^bank", runner).matches("Bank"));
         assertTrue(bank.matches("Bank"));
     }
+
+    @Test
+    void shortExpressionsFromPresetsCannotFreezeTheGame() {
+        for (String text : new String[] {"." + "$?".repeat(40) + "^", "(^){2147483647}".repeat(4) + "x"}) {
+            MenuRegex slow = new MenuRegex(text, new Runner(100, 3));
+            assertTrue(slow.isValid());
+            assertTimeoutPreemptively(LIMIT, () -> assertFalse(slow.matches("Bazaar")), text);
+        }
+    }
+
+    @Test
+    void titlesAskedForDuringASlowSearchAreSearchedLater() {
+        // Finds "Bank" at once, but needs a while to give up on anything else.
+        MenuRegex regex = new MenuRegex("^bank|" + "(|)".repeat(22) + "(?!)", new Runner(20, 3));
+
+        assertTimeoutPreemptively(LIMIT, () -> {
+            assertFalse(regex.matches("Bazaar"));
+            assertFalse(regex.matches("Bank"));
+            assertFalse(regex.matches("Bank"));
+            while (!regex.matches("Bank (1/2)")) {
+                Thread.sleep(10);
+                regex.matches("Bank");
+            }
+            assertTrue(regex.matches("Bank"));
+        });
+    }
 }

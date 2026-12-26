@@ -6,6 +6,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
@@ -63,6 +64,8 @@ public final class MissingEnchants {
         EnchantDataLoader.register(feature::publishData);
         // Fabric can fire this on the network thread, while the render thread uses the caches.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(feature::clearCache));
+        ScreenEvents.BEFORE_INIT.register((client, screen, w, h) ->
+                ScreenEvents.remove(screen).register(removed -> feature.clearCache()));
     }
 
     /** Releases the cached hovered item copy and tooltip block. */
@@ -184,12 +187,15 @@ public final class MissingEnchants {
     }
 
     private static boolean matchesCachedStack(ItemStack stack, CachedItem item) {
-        if (stack.getItem() == item.item
-                && stack.get(DataComponents.LORE) == item.lore
-                && stack.get(DataComponents.CUSTOM_DATA) == item.customData) {
-            return true;
+        if (stack.getItem() != item.item) {
+            return false;
         }
-        return ItemStack.isSameItemSameComponents(stack, item.stack);
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != item.lore && !Objects.equals(lore, item.lore)) {
+            return false;
+        }
+        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        return customData == item.customData || Objects.equals(customData, item.customData);
     }
 
     private static List<Component> buildCollapsedBlock(int missingCount, int notMaxedCount) {
@@ -300,9 +306,8 @@ public final class MissingEnchants {
         int lastRomanLine = -1;
         int lastEnchantLine = -1;
 
-        for (int i = 0; i < tooltipLines.size(); i++) {
+        for (int i = 0, size = tooltipLines.size(); i < size; i++) {
             String raw = TextUtil.stripColorCodes(tooltipLines.get(i).getString());
-            String line = raw.toLowerCase(Locale.ROOT);
 
             String trimmed = raw.stripTrailing();
             int spaceIdx = trimmed.lastIndexOf(' ');
@@ -311,10 +316,11 @@ public final class MissingEnchants {
                 continue;
             }
 
+            String line = raw.toLowerCase(Locale.ROOT);
             boolean isEnchantLine = line.contains("enchant");
             if (!isEnchantLine) {
-                for (String token : tokens) {
-                    if (line.contains(token)) {
+                for (int t = 0, tokenCount = tokens.size(); t < tokenCount; t++) {
+                    if (line.contains(tokens.get(t))) {
                         isEnchantLine = true;
                         break;
                     }
@@ -363,21 +369,37 @@ public final class MissingEnchants {
 
         Set<String> resolve(List<String> raw) {
             if (raw == null || raw.isEmpty()) {
-                lastRaw = List.of();
-                normalized = Set.of();
+                if (!lastRaw.isEmpty()) {
+                    lastRaw = List.of();
+                    normalized = Set.of();
+                }
                 return Set.of();
             }
-            if (!raw.equals(lastRaw)) {
+            if (!sameStringList(raw, lastRaw)) {
                 lastRaw = new ArrayList<>(raw);
                 normalized = MissingEnchantResolver.normalizeExclusions(lastRaw);
             }
             return normalized;
         }
+
+        private static boolean sameStringList(List<String> a, List<String> b) {
+            int size = a.size();
+            if (size != b.size()) {
+                return false;
+            }
+            for (int i = 0; i < size; i++) {
+                String x = a.get(i);
+                String y = b.get(i);
+                if (x != y && !Objects.equals(x, y)) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     /** Owns cached analysis and rendered lines for the currently hovered stack. */
     private static final class CachedItem {
-        final ItemStack stack;
         final Item item;
         final ItemLore lore;
         final CustomData customData;
@@ -399,7 +421,6 @@ public final class MissingEnchants {
                 Map<String, Integer> currentEnchants,
                 List<String> missing,
                 List<String> notMaxed) {
-            this.stack = sourceStack.copy();
             this.item = sourceStack.getItem();
             this.lore = sourceStack.get(DataComponents.LORE);
             this.customData = sourceStack.get(DataComponents.CUSTOM_DATA);

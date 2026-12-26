@@ -23,6 +23,8 @@ final class RecentMenus {
     static final String FILE_NAME = "recent_menus.json";
     static final int MAX = 30;
 
+    private static Path savedFile;
+    private static boolean loaded;
     private static RecentMenus instance = new RecentMenus();
 
     /** The last full title for each one without its page number, oldest first. */
@@ -30,7 +32,8 @@ final class RecentMenus {
     private String newestKey;
 
     static void init(Path file) {
-        instance = load(file);
+        savedFile = file;
+        loaded = false;
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!InventoryButtons.isEnabled()
                     || screen instanceof InventoryScreen
@@ -38,14 +41,25 @@ final class RecentMenus {
                 return;
             }
             String title = GuiContext.getTitleOrNull(screen);
-            // Reordering alone is not worth writing to disk every time a menu opens.
-            if (title != null && instance.add(title)) {
-                AtomicFiles.writeStringAsync(file, instance.toJson());
+            if (title != null) {
+                ensureLoaded();
+                // Reordering alone is not worth writing to disk every time a menu opens.
+                if (instance.add(title)) {
+                    AtomicFiles.writeStringAsync(file, instance.toJson());
+                }
             }
         });
     }
 
+    private static void ensureLoaded() {
+        if (!loaded && savedFile != null) {
+            loaded = true;
+            instance = load(savedFile);
+        }
+    }
+
     static List<String> recent() {
+        ensureLoaded();
         return instance.newestFirst();
     }
 
@@ -55,7 +69,7 @@ final class RecentMenus {
             return menus;
         }
         try {
-            String[] saved = AtomicFiles.PRETTY_GSON.fromJson(
+            String[] saved = AtomicFiles.prettyGson().fromJson(
                     Files.readString(file, StandardCharsets.UTF_8), String[].class);
             for (String title : saved != null ? saved : new String[0]) {
                 if (title != null) {
@@ -92,6 +106,6 @@ final class RecentMenus {
     }
 
     String toJson() {
-        return AtomicFiles.PRETTY_GSON.toJson(titles.values());
+        return AtomicFiles.prettyGson().toJson(titles.values());
     }
 }

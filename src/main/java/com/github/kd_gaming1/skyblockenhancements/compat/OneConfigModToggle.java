@@ -5,8 +5,10 @@ import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsCon
 import com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes.ItemFrameHider;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
+import com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay.PotionOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import org.polyfrost.oneconfig.api.toggle.v1.ModToggle;
@@ -24,6 +26,8 @@ public final class OneConfigModToggle implements ModToggle {
         SkyblockEnhancementsConfig.write(SkyblockEnhancements.MOD_ID);
         if (!enabled) {
             SlotManager.clearTransientUiState();
+            SlotOverlayRenderer.clearCache();
+            PotionOverlayRenderer.clearCache();
             TooltipScroll.reset();
             SaveCursorPosition.clear();
             InventoryButtons.clearTransientState();

@@ -136,9 +136,17 @@ final class MenuPickerScreen extends PickerScreen {
         }
     }
 
+    private int cachedInfoCount = -1;
+    private Component cachedInfo = Component.empty();
+
     @Override
     Component info() {
-        return text("menus.count", chosen.size());
+        int count = chosen.size();
+        if (count != cachedInfoCount) {
+            cachedInfoCount = count;
+            cachedInfo = text("menus.count", count);
+        }
+        return cachedInfo;
     }
 
     @Override

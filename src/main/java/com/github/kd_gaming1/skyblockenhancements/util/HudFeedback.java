@@ -73,7 +73,9 @@ public final class HudFeedback {
     /** Used by {@code HudOverlayMixin} to apply a custom tick duration, or {@code -1} for vanilla default. */
     public static int consumePendingOverlayTicks() {
         int ticks = pendingOverlayTicks;
-        pendingOverlayTicks = -1;
+        if (ticks >= 0) {
+            pendingOverlayTicks = -1;
+        }
         return ticks;
     }
 

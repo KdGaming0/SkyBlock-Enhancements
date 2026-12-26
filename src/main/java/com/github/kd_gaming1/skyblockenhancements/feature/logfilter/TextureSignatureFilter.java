@@ -32,8 +32,16 @@ public final class TextureSignatureFilter extends AbstractFilter {
                 || event == null) {
             return Result.NEUTRAL;
         }
+        Level level = event.getLevel();
+        if (level != Level.ERROR && level != Level.WARN) {
+            return Result.NEUTRAL;
+        }
+        String loggerName = event.getLoggerName();
+        if (loggerName == null || !isTextureLogger(loggerName)) {
+            return Result.NEUTRAL;
+        }
         Message msg = event.getMessage();
-        return msg != null && shouldDeny(event.getLoggerName(), event.getLevel(), msg.getFormattedMessage())
+        return msg != null && containsTextureMessage(msg.getFormattedMessage())
                 ? Result.DENY
                 : Result.NEUTRAL;
     }

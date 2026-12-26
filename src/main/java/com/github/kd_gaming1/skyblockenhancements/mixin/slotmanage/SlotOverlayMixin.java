@@ -43,8 +43,10 @@ public abstract class SlotOverlayMixin {
         }
         SlotWidget hoveredWidget = getHoveredSlot();
         Slot hovered = hoveredWidget != null ? hoveredWidget.slot() : null;
-        for (SlotGroup group : this.slotGroups) {
-            for (SlotWidget widget : group.children()) {
+        for (int g = 0, groupCount = this.slotGroups.size(); g < groupCount; g++) {
+            List<SlotWidget> children = this.slotGroups.get(g).children();
+            for (int w = 0, childCount = children.size(); w < childCount; w++) {
+                SlotWidget widget = children.get(w);
                 Slot slot = widget.slot();
                 if (!slot.isActive()) {
                     continue;
@@ -89,6 +91,9 @@ public abstract class SlotOverlayMixin {
 
     @Inject(method = "extractContents", at = @At("TAIL"))
     private void sbe$renderLines(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+        if (!SlotManager.isEnabled()) {
+            return;
+        }
         SlotManager.setHoveredSlot(this.hoveredSlot);
         if ((Object) this instanceof InventoryScreen) {
             SlotOverlayRenderer.renderLines(graphics, leftPos, topPos, mouseX, mouseY, this.hoveredSlot, menu.slots);

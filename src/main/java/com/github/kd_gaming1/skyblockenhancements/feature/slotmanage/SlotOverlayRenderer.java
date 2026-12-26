@@ -50,11 +50,13 @@ public final class SlotOverlayRenderer {
     // Reusable per-frame containerSlot -> Slot lookup table (cleared after renderLines).
     private static final Slot[] INVENTORY_SLOTS = new Slot[INVENTORY_SLOT_COUNT];
 
-    // Direct-mapped identity cache from immutable ItemLore -> rarity RGB (-1 = none).
-    private static final int RARITY_CACHE_MASK = 63;
+    // 2-way set-associative identity cache (64 sets x 2 ways = 128 entries) from ItemLore -> rarity RGB (-1 = none).
+    private static final int RARITY_CACHE_SET_MASK = 63;
+    private static final int RARITY_CACHE_SIZE = (RARITY_CACHE_SET_MASK + 1) * 2;
     @SuppressWarnings("unchecked")
-    private static final WeakReference<ItemLore>[] LORE_REFS = new WeakReference[RARITY_CACHE_MASK + 1];
-    private static final int[] LORE_RARITY_RGB = new int[RARITY_CACHE_MASK + 1];
+    private static final WeakReference<ItemLore>[] LORE_REFS = new WeakReference[RARITY_CACHE_SIZE];
+    private static final int[] LORE_RARITY_RGB = new int[RARITY_CACHE_SIZE];
+    private static final byte[] LORE_SET_NEXT_WAY = new byte[RARITY_CACHE_SET_MASK + 1];
 
     // Cached parsed config colors (re-parsed only when the config string changes).
     private static String cachedLockTintHex;
@@ -77,6 +79,11 @@ public final class SlotOverlayRenderer {
     private static boolean frameShowBoundOutlines;
 
     private SlotOverlayRenderer() {}
+
+    /** Clears cached lore rarity references (e.g. on disconnect). */
+    public static void clearCache() {
+        Arrays.fill(LORE_REFS, null);
+    }
 
     /**
      * Computes frame-invariant state once before iterating slots in {@code extractSlots}.
@@ -168,7 +175,9 @@ public final class SlotOverlayRenderer {
         if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.enableSlotLocking) {
             return;
         }
-        if (!(slot.container instanceof Inventory) || !SlotManager.isLocked(slot.getContainerSlot())) {
+        if (!(slot.container instanceof Inventory)
+                || !SlotManager.isReady()
+                || !SlotManager.isLockedUnchecked(slot.getContainerSlot())) {
             return;
         }
         graphics.blitSprite(GuiPipeline.TEXTURED, lockSprite(), x, y, 16, 16);
@@ -237,8 +246,10 @@ public final class SlotOverlayRenderer {
         }
 
         boolean showSavedLines = SlotManager.hasAnyBindingsUnchecked() && shouldRenderSavedLines(hoveredSlot);
-        Integer activeAnchor = (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress())
-                ? SlotManager.getActiveBindAnchorSlot()
+        Integer rawAnchor = SlotManager.getActiveBindAnchorSlot();
+        Integer activeAnchor = (rawAnchor != null
+                        && (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress()))
+                ? rawAnchor
                 : null;
         if (!showSavedLines && activeAnchor == null) {
             return;
@@ -262,7 +273,6 @@ public final class SlotOverlayRenderer {
     }
 
     private static void populateInventorySlots(List<Slot> slots) {
-        Arrays.fill(INVENTORY_SLOTS, null);
         for (int i = 0, size = slots.size(); i < size; i++) {
             Slot slot = slots.get(i);
             if (slot.container instanceof Inventory) {
@@ -385,14 +395,31 @@ public final class SlotOverlayRenderer {
         if (lore == null) {
             return -1;
         }
-        int bucket = System.identityHashCode(lore) & RARITY_CACHE_MASK;
-        WeakReference<ItemLore> ref = LORE_REFS[bucket];
-        if (ref != null && ref.get() == lore) {
-            return LORE_RARITY_RGB[bucket];
+        int set = System.identityHashCode(lore) & RARITY_CACHE_SET_MASK;
+        int way0 = set << 1;
+        WeakReference<ItemLore> ref0 = LORE_REFS[way0];
+        if (ref0 != null && ref0.get() == lore) {
+            return LORE_RARITY_RGB[way0];
         }
-        int rgb = SkyblockItemUtil.getRarity(stack).map(ItemRarity::rgb).orElse(-1);
-        LORE_REFS[bucket] = new WeakReference<>(lore);
-        LORE_RARITY_RGB[bucket] = rgb;
+        int way1 = way0 + 1;
+        WeakReference<ItemLore> ref1 = LORE_REFS[way1];
+        if (ref1 != null && ref1.get() == lore) {
+            return LORE_RARITY_RGB[way1];
+        }
+        ItemRarity rarity = SkyblockItemUtil.getRarityOrNull(stack);
+        int rgb = rarity != null ? rarity.rgb() : -1;
+        int slot;
+        if (ref0 == null || ref0.get() == null) {
+            slot = way0;
+        } else if (ref1 == null || ref1.get() == null) {
+            slot = way1;
+        } else {
+            int nextWay = LORE_SET_NEXT_WAY[set] & 1;
+            LORE_SET_NEXT_WAY[set] = (byte) (nextWay ^ 1);
+            slot = way0 + nextWay;
+        }
+        LORE_REFS[slot] = new WeakReference<>(lore);
+        LORE_RARITY_RGB[slot] = rgb;
         return rgb;
     }
 

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.CustomIconFolder.Problem;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.CustomIconFolder.Refused;
@@ -170,5 +171,18 @@ class CustomIconFolderTest {
 
         Files.delete(folder.resolve("fine.png"));
         assertEquals(List.of(), icons.list().names());
+    }
+
+    @Test
+    void aBrokenLinkDoesNotHideTheOtherIcons() throws IOException {
+        icons.open();
+        Files.write(folder.resolve("fine.png"), png(16, 16, 1));
+        try {
+            Files.createSymbolicLink(folder.resolve("broken.png"), downloads.resolve("deleted.png"));
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "Links are not allowed here");
+        }
+        assertEquals(List.of("fine.png"), icons.list().names());
+        assertEquals(List.of(), icons.list().refused());
     }
 }

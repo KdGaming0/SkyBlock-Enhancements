@@ -4,12 +4,14 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImpor
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.Problem;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.Result;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.SkyblockItemCatalog.Status;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiOptionRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
@@ -55,6 +57,11 @@ final class ImportScreen extends PickerScreen {
     /** The SkyBlock items that {@link #result} was read with. */
     private List<SkyblockItemCatalog.Entry> items = List.of();
     private Map<String, SkyblockIcon> iconsById = Map.of();
+    /** Only for {@link #iconGeneration}, since the textures of older ones may be gone. */
+    private final Map<IconSpec, UiGraphic> localIcons = new HashMap<>();
+    private long iconGeneration = ButtonIcons.getCacheGeneration();
+    private Component cachedInfo = Component.empty();
+    private Result cachedInfoResult;
     private boolean waiting;
 
     /** Reads the clipboard if {@code layout} is null. */
@@ -76,6 +83,13 @@ final class ImportScreen extends PickerScreen {
             read();
             query = layout.name();
         }
+    }
+
+    /** The items were released if the screen was closed before, so they may have to load again. */
+    @Override
+    protected void init() {
+        updateWaiting();
+        super.init();
     }
 
     // ── Reading ────────────────────────────────────────────────────────────────
@@ -160,6 +174,8 @@ final class ImportScreen extends PickerScreen {
         } else if (waiting != isLoadingItems()) {
             waiting = !waiting;
             rebuildList(true);
+        } else if (iconGeneration != ButtonIcons.getCacheGeneration()) {
+            rebuildList(true);
         }
     }
 
@@ -188,6 +204,10 @@ final class ImportScreen extends PickerScreen {
 
     @Override
     void addRows() {
+        if (iconGeneration != ButtonIcons.getCacheGeneration()) {
+            iconGeneration = ButtonIcons.getCacheGeneration();
+            localIcons.clear();
+        }
         if (result == null) {
             addHint(text("import.problem." + problem.name().toLowerCase(Locale.ROOT)));
             if (fromClipboard) {
@@ -227,7 +247,8 @@ final class ImportScreen extends PickerScreen {
     }
 
     private void addButtonRow(ShortcutButton button, Component action) {
-        UiListRow row = addRow(newListRow(ButtonIcons.graphic(button.icon()), action, iconInfo(button)));
+        UiGraphic icon = localIcons.computeIfAbsent(button.icon(), ButtonIcons::createGraphic);
+        UiListRow row = addRow(newListRow(icon, action, iconInfo(button)));
         MutableComponent tip = Component.empty();
         String label = ButtonRenderer.shortLabel(button);
         if (!label.isEmpty()) {
@@ -248,7 +269,24 @@ final class ImportScreen extends PickerScreen {
 
     @Override
     Component info() {
-        return result == null ? Component.empty() : describe(result);
+        if (result == null) {
+            cachedInfoResult = null;
+            cachedInfo = Component.empty();
+        } else if (result != cachedInfoResult) {
+            cachedInfoResult = result;
+            cachedInfo = describe(result);
+        }
+        return cachedInfo;
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        localIcons.clear();
+        iconsById = Map.of();
+        items = List.of();
+        CustomIcons.release();
+        SkyblockItemCatalog.releaseIfLoaded();
     }
 
     private static Component describe(Result result) {

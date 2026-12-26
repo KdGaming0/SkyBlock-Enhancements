@@ -66,6 +66,12 @@ public final class IconPickerScreen extends UiScreen {
     private static final IconFilter VANILLA_FILTER = new IconFilter(true);
 
     private static final Component DYE_LABEL = text("dye");
+    private static final Component[] MSG_DROP_FILES = {text("drop_files"), text("drop_files.limits")};
+    private static final Component[] MSG_LOAD_FAILED = {text("load_failed"), text("load_failed.hint")};
+    private static final Component[] MSG_LOADING_LIST = {text("loading_list")};
+    private static final Component[] MSG_NO_MATCHES = {text("no_matches")};
+    private static final Component[] MSG_NO_MATCHES_HIDDEN = {text("no_matches"), text("no_matches.hidden")};
+    private static final Component NEEDS_PACK_LINE = text("needs_pack").copy().withStyle(ChatFormatting.GRAY);
 
     private enum Tab {
         SKYBLOCK,
@@ -116,6 +122,11 @@ public final class IconPickerScreen extends UiScreen {
     private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("dye"));
     private UiButton selectButton;
     private Component refreshTip;
+    private long lastRefreshCheckedAt = Long.MIN_VALUE;
+    private long lastRefreshMinutes = Long.MIN_VALUE;
+    private IconEntry cachedTooltipEntry;
+    private long cachedTooltipGeneration = -1L;
+    private List<Component> cachedTooltipLines = List.of();
     private int dyeLabelX;
     private int footerY;
 
@@ -359,8 +370,15 @@ public final class IconPickerScreen extends UiScreen {
 
     private void updateRefreshButton() {
         refreshButton.active = catalog.canRefresh();
-        Component when = catalog.checkedAt() > 0
-                ? text("checked", timeAgo(System.currentTimeMillis() - catalog.checkedAt()))
+        long checkedAt = catalog.checkedAt();
+        long minutes = checkedAt > 0 ? Math.max(0L, (System.currentTimeMillis() - checkedAt) / 60_000L) : -1L;
+        if (checkedAt == lastRefreshCheckedAt && minutes == lastRefreshMinutes && refreshTip != null) {
+            return;
+        }
+        lastRefreshCheckedAt = checkedAt;
+        lastRefreshMinutes = minutes;
+        Component when = checkedAt > 0
+                ? text("checked", timeAgoMinutes(minutes))
                 : text("never_checked");
         Component tip = text("tip.refresh").copy().append("\n").append(when.copy().withStyle(ChatFormatting.GRAY));
         if (!tip.equals(refreshTip)) {
@@ -369,8 +387,7 @@ public final class IconPickerScreen extends UiScreen {
         }
     }
 
-    private static Component timeAgo(long millis) {
-        long minutes = Math.max(0, millis / 60_000);
+    private static Component timeAgoMinutes(long minutes) {
         if (minutes == 0) {
             return text("ago.now");
         }
@@ -481,7 +498,7 @@ public final class IconPickerScreen extends UiScreen {
     }
 
     private void refreshPreview() {
-        preview = ButtonIcons.graphic(chosenIcon());
+        preview = ButtonIcons.createGraphic(chosenIcon());
     }
 
     private boolean isDyeable() {
@@ -550,20 +567,16 @@ public final class IconPickerScreen extends UiScreen {
     @Override
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (tab == Tab.CUSTOM && customTab.entries().isEmpty()) {
-            renderMessage(graphics, text("drop_files"), text("drop_files.limits"));
+            renderMessage(graphics, MSG_DROP_FILES);
         }
         if (tab == Tab.SKYBLOCK && catalog.items().isEmpty()) {
             if (catalog.status() == SkyblockItemCatalog.Status.FAILED) {
-                renderMessage(graphics, text("load_failed"), text("load_failed.hint"));
+                renderMessage(graphics, MSG_LOAD_FAILED);
             } else {
-                renderMessage(graphics, text("loading_list"));
+                renderMessage(graphics, MSG_LOADING_LIST);
             }
         } else if (tab != Tab.CUSTOM && matches == 0) {
-            if (filter().showsAll()) {
-                renderMessage(graphics, text("no_matches"));
-            } else {
-                renderMessage(graphics, text("no_matches"), text("no_matches.hidden"));
-            }
+            renderMessage(graphics, filter().showsAll() ? MSG_NO_MATCHES : MSG_NO_MATCHES_HIDDEN);
         }
         if (colorPicker.isOpen()) {
             colorPicker.render(graphics, mouseX, mouseY);
@@ -624,18 +637,24 @@ public final class IconPickerScreen extends UiScreen {
         if (hovered == null) {
             return;
         }
-        List<Component> lines = new ArrayList<>(3);
-        lines.add(hovered.displayName().copy().withStyle(ChatFormatting.WHITE));
-        Component problem = hovered.problem();
-        if (problem != null) {
-            lines.add(problem.copy().withStyle(ChatFormatting.RED));
-        } else if (!hovered.id.equals(hovered.name)) {
-            lines.add(Component.literal(hovered.id).withStyle(ChatFormatting.DARK_GRAY));
+        long gen = ButtonIcons.getCacheGeneration();
+        if (hovered != cachedTooltipEntry || gen != cachedTooltipGeneration) {
+            List<Component> lines = new ArrayList<>(3);
+            lines.add(hovered.displayName().copy().withStyle(ChatFormatting.WHITE));
+            Component problem = hovered.problem();
+            if (problem != null) {
+                lines.add(problem.copy().withStyle(ChatFormatting.RED));
+            } else if (!hovered.id.equals(hovered.name)) {
+                lines.add(Component.literal(hovered.id).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            if (hovered.icon instanceof SkyblockIcon icon && ButtonIcons.isModelMissing(icon)) {
+                lines.add(NEEDS_PACK_LINE);
+            }
+            cachedTooltipEntry = hovered;
+            cachedTooltipGeneration = gen;
+            cachedTooltipLines = lines;
         }
-        if (hovered.icon instanceof SkyblockIcon icon && ButtonIcons.isModelMissing(icon)) {
-            lines.add(text("needs_pack").copy().withStyle(ChatFormatting.GRAY));
-        }
-        graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
+        graphics.setTooltipForNextFrame(font, cachedTooltipLines, Optional.empty(), mouseX, mouseY);
     }
 
     // ── Input ──────────────────────────────────────────────────────────────────
@@ -752,13 +771,21 @@ public final class IconPickerScreen extends UiScreen {
         updateControls();
     }
 
-    /** Only the icons still in use load again. */
+    /** Only the icons still in use load again; heavy picker lists are released from RAM. */
     @Override
     public void removed() {
         super.removed();
         CustomIcons.release();
         SKYBLOCK_FILTER.clearIcons();
         VANILLA_FILTER.clearIcons();
+        vanilla = null;
+        skyblockEntries = List.of();
+        shownCatalogItems = List.of();
+        shownStatus = null;
+        preview = null;
+        cachedTooltipEntry = null;
+        cachedTooltipLines = List.of();
+        catalog.releaseMemory();
     }
 
     @Override

@@ -32,8 +32,10 @@ public abstract class PotionOverlayMixin {
         if (!PotionOverlayRenderer.shouldRender(screen)) {
             return;
         }
-        for (SlotGroup group : this.slotGroups) {
-            for (SlotWidget widget : group.children()) {
+        for (int g = 0, groupCount = this.slotGroups.size(); g < groupCount; g++) {
+            List<SlotWidget> children = this.slotGroups.get(g).children();
+            for (int w = 0, childCount = children.size(); w < childCount; w++) {
+                SlotWidget widget = children.get(w);
                 Slot slot = widget.slot();
                 if (!slot.isActive()) {
                     continue;

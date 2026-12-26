@@ -174,12 +174,16 @@ public final class UiButton extends UiWidget {
             return;
         }
 
-        boolean itemOnly = getMessage().getString().isEmpty();
+        Component msg = getMessage();
+        boolean itemOnly = msg == Component.empty()
+                || (msg.getSiblings().isEmpty()
+                        && msg.getContents() instanceof net.minecraft.network.chat.contents.PlainTextContents plain
+                        && plain.text().isEmpty());
         int itemX = itemOnly ? x + (w - ITEM_SIZE) / 2 : x + 3;
         int itemY = y + (h - ITEM_SIZE) / 2;
         item.draw(graphics, itemX, itemY);
         if (!itemOnly) {
-            theme.drawCenteredText(graphics, font, getMessage(), x + 20, y, w - 24, h, color);
+            theme.drawCenteredText(graphics, font, msg, x + 20, y, w - 24, h, color);
         } else if (selected) {
             graphics.fill(x + 5, y + h - 3, x + w - 5, y + h - 2, theme.colors().accent());
         }

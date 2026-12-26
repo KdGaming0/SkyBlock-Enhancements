@@ -66,7 +66,8 @@ public final class SlotManager {
                 KeybindCategories.GENERAL));
 
         ClientTickEvents.END_CLIENT_TICK.register(SlotManager::onClientTick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clearTransientUiState());
+        ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> client.execute(SlotManager::clearTransientUiState));
     }
 
     // ── Key/input state ─────────────────────────────────────────────────────────
@@ -125,8 +126,11 @@ public final class SlotManager {
         return ensureReady(false);
     }
 
+    /** Every slot counts as locked for the moment in which a profile loads, since any of them could be. */
     public static boolean isLocked(int containerSlot) {
-        return ensureReady(false) && STORE.isLocked(containerSlot);
+        return ensureReady(false)
+                ? STORE.isLocked(containerSlot)
+                : ProfileSession.getInstance().isLoading();
     }
 
     static boolean isLockedUnchecked(int containerSlot) {
@@ -305,8 +309,17 @@ public final class SlotManager {
         if (!SkyblockEnhancementsConfig.modEnabled
                 || (!SkyblockEnhancementsConfig.enableSlotLocking
                         && !SkyblockEnhancementsConfig.enableSlotBinding)) {
-            clearTransientUiState();
+            if (pendingBindSlot != null
+                    || pressAnchorSlot != null
+                    || swallowedEditPress
+                    || contextHoveredSlot != null
+                    || editKeyWasDown) {
+                clearTransientUiState();
+            }
             return;
+        }
+        if (client.player != null) {
+            ensureReady(false); // Loads outside SkyBlock before the first key press or click needs it.
         }
         if (!(client.gui.screen() instanceof AbstractContainerScreen<?>)) {
             if (pendingBindSlot != null

@@ -7,22 +7,23 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * A regular expression for menu titles, and its last result, since a layout asks about the same title for
- * many buttons. Imported presets bring expressions from other people, and some of those would take forever.
- * They count as not matching once they are over a limit.
+ * A regular expression for menu titles, with a small recent-title cache so switching between menus
+ * does not re-evaluate patterns. Imported presets bring expressions from other people, and some of
+ * those would take forever; they count as not matching once they exceed the step or time limit.
  */
 final class MenuRegex {
 
     private static final int CACHE_MAX = 512;
+    private static final int TITLE_CACHE_SIZE = 16;
     /** Far more characters read than any useful expression needs for a title. */
     private static final int MAX_STEPS = 50_000;
 
@@ -33,10 +34,16 @@ final class MenuRegex {
     private final Pattern pattern;
     private final Runner runner;
 
-    private String lastTitle;
-    private boolean lastFound;
-    /** The last search, which goes on in the background if it took too long. */
+    // Small ring buffer of recent title -> match results so alternating menus stay O(1) zero-alloc.
+    private final String[] cachedTitles = new String[TITLE_CACHE_SIZE];
+    private final boolean[] cachedResults = new boolean[TITLE_CACHE_SIZE];
+    private int cachedCount;
+    private int nextCacheSlot;
+    /** The last search, which goes on in the background if it took too long. Null once its result is saved. */
     private Future<Boolean> search;
+    private String searchTitle;
+    /** Has no result yet, and counts as not matching until another title is asked for. */
+    private String unfinishedTitle;
 
     MenuRegex(String text, Runner runner) {
         this.pattern = compile(text);
@@ -55,6 +62,11 @@ final class MenuRegex {
         return cached;
     }
 
+    /** Clears cached compiled patterns and their recent-title caches (e.g. on disconnect). */
+    static void clearCache() {
+        CACHE.clear();
+    }
+
     private static Pattern compile(String text) {
         try {
             return Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -67,23 +79,51 @@ final class MenuRegex {
         return pattern != null;
     }
 
-    /** The answer for a title stays the same until another one is asked for, which a layout relies on. */
+    /**
+     * Whether it is found in {@code title}. Only the results of finished searches are kept. The answer for a
+     * title still stays the same until another one is asked for, which a layout relies on.
+     */
     synchronized boolean matches(String title) {
         if (pattern == null) {
             return false;
         }
-        if (!title.equals(lastTitle)) {
-            boolean busy = search != null && !search.isDone();
-            lastFound = !busy && find(title);
-            lastTitle = title;
+        saveFinishedSearch();
+        if (title.equals(unfinishedTitle)) {
+            return false;
         }
-        return lastFound;
+        unfinishedTitle = null;
+        for (int i = 0; i < cachedCount; i++) {
+            if (cachedTitles[i].equals(title)) {
+                return cachedResults[i];
+            }
+        }
+        if (search == null) {
+            search = runner.run(() -> pattern.matcher(new LimitedText(title)).find(), pattern.pattern());
+            if (search == null) {
+                return false; // No more searches until the game restarts.
+            }
+            searchTitle = title;
+            if (search.isDone()) {
+                return saveFinishedSearch();
+            }
+        }
+        unfinishedTitle = title;
+        return false;
     }
 
-    private boolean find(String title) {
-        search = runner.run(
-                () -> pattern.matcher(new LimitedText(title, new int[] {MAX_STEPS})).find(), pattern.pattern());
-        return search != null && search.state() == Future.State.SUCCESS && search.resultNow();
+    /** Returns whether the search found something. One that failed counts as not matching. */
+    private boolean saveFinishedSearch() {
+        if (search == null || !search.isDone()) {
+            return false;
+        }
+        boolean found = search.state() == Future.State.SUCCESS && search.resultNow();
+        cachedTitles[nextCacheSlot] = searchTitle;
+        cachedResults[nextCacheSlot] = found;
+        nextCacheSlot = (nextCacheSlot + 1) % TITLE_CACHE_SIZE;
+        cachedCount = Math.min(cachedCount + 1, TITLE_CACHE_SIZE);
+        search = null;
+        searchTitle = null;
+        return found;
     }
 
     /**
@@ -99,11 +139,12 @@ final class MenuRegex {
                 THREADS.isThreadCpuTimeSupported() && THREADS.isThreadCpuTimeEnabled();
         /** How often to wait for a search that has hardly worked yet. */
         private static final int MAX_WAITS = 10;
+        private static final long IDLE_TIMEOUT_SECONDS = 30L;
 
         private final long limitMillis;
         private final int maxTimeouts;
         private int timeouts;
-        private ExecutorService worker;
+        private ThreadPoolExecutor worker;
         private Thread thread;
 
         Runner(long limitMillis, int maxTimeouts) {
@@ -117,10 +158,18 @@ final class MenuRegex {
                 return null;
             }
             if (worker == null) {
-                worker = Executors.newSingleThreadExecutor(task ->
-                        thread = Thread.ofPlatform().name("SBE menu regex").daemon().unstarted(task));
+                ThreadPoolExecutor exec = new ThreadPoolExecutor(
+                        1,
+                        1,
+                        IDLE_TIMEOUT_SECONDS,
+                        TimeUnit.SECONDS,
+                        new LinkedBlockingQueue<>(),
+                        task -> thread = Thread.ofPlatform().name("SBE menu regex").daemon().unstarted(task));
+                exec.allowCoreThreadTimeOut(true);
+                worker = exec;
             }
-            long cpuBefore = thread != null ? cpuNanos() : 0;
+            Thread currentThread = thread;
+            long cpuBefore = (currentThread != null && currentThread.isAlive()) ? cpuNanos(currentThread) : 0;
             Future<Boolean> result = worker.submit(search);
             try {
                 await(result, cpuBefore);
@@ -149,8 +198,11 @@ final class MenuRegex {
                     return;
                 } catch (TimeoutException e) {
                     // Half of it, since a busy thread never gets quite all of the time.
+                    Thread currentThread = thread;
                     boolean worked = !HAS_CPU_TIME
-                            || cpuNanos() - cpuBefore >= TimeUnit.MILLISECONDS.toNanos(limitMillis) / 2;
+                            || currentThread == null
+                            || cpuNanos(currentThread) - cpuBefore
+                                    >= TimeUnit.MILLISECONDS.toNanos(limitMillis) / 2;
                     if (worked || waits >= MAX_WAITS) {
                         throw e;
                     }
@@ -159,8 +211,8 @@ final class MenuRegex {
         }
 
         /** Of all searches on the current thread. */
-        private long cpuNanos() {
-            return HAS_CPU_TIME ? Math.max(0, THREADS.getThreadCpuTime(thread.threadId())) : 0;
+        private long cpuNanos(Thread currentThread) {
+            return HAS_CPU_TIME ? Math.max(0, THREADS.getThreadCpuTime(currentThread.threadId())) : 0;
         }
     }
 
@@ -170,11 +222,23 @@ final class MenuRegex {
         }
     }
 
-    /** Stops a search that has read more than {@code stepsLeft[0]} characters. */
-    private record LimitedText(CharSequence text, int[] stepsLeft) implements CharSequence {
+    /** Stops a search that has read more than {@link #MAX_STEPS} characters. */
+    private static final class LimitedText implements CharSequence {
+        private final CharSequence text;
+        private int stepsLeft;
+
+        LimitedText(CharSequence text) {
+            this(text, MAX_STEPS);
+        }
+
+        private LimitedText(CharSequence text, int stepsLeft) {
+            this.text = text;
+            this.stepsLeft = stepsLeft;
+        }
+
         @Override
         public char charAt(int index) {
-            if (--stepsLeft[0] < 0) {
+            if (--stepsLeft < 0) {
                 throw new TooManyStepsException();
             }
             return text.charAt(index);

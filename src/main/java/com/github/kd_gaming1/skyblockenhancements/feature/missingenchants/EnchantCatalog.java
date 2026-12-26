@@ -17,7 +17,6 @@ import java.util.Map;
  */
 final class EnchantCatalog {
 
-    private static final Gson GSON = new Gson();
     private static final Map<String, String> ITEM_TYPE_FALLBACKS = Map.of(
             "SLAYER SWORD", "SWORD"
     );
@@ -62,7 +61,8 @@ final class EnchantCatalog {
     }
 
     static EnchantCatalog parse(String json) {
-        EnchantData data = GSON.fromJson(json, EnchantData.class);
+        // Local Gson instance so adapter caches are GC'd after the one-time parse.
+        EnchantData data = new Gson().fromJson(json, EnchantData.class);
         if (data == null
                 || data.enchants == null || data.enchants.isEmpty()
                 || data.enchant_pools == null

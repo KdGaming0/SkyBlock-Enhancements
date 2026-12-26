@@ -2,30 +2,26 @@ package com.github.kd_gaming1.skyblockenhancements.io;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 
 /**
  * Owns the active SkyBlock profile identity and coordinates loading/saving all registered
  * {@link ProfileScopedStore} instances.
  *
- * <p>On entering SkyBlock, the last-known profile for the current account is loaded tentatively
- * ({@link State#GUESSED}) so features display immediately without flashing. Writes are held back
- * until the profile UUID is confirmed ({@link State#CONFIRMED}) via Hypixel's {@code Profile ID:}
- * chat message, preventing accidental overwrites if the player switched profiles.
- *
- * <p>Outside SkyBlock (singleplayer or other servers), a per-account {@code default} directory is
- * loaded on demand and immediately confirmed.
+ * <p>Disk reads are scheduled onto {@link AtomicFiles#executeAsync(Runnable)} (the same FIFO
+ * single-threaded executor used for writes) and applied back on the client thread, so profile
+ * transitions never block the render thread waiting on disk I/O.
  */
 public final class ProfileSession {
 
@@ -41,17 +37,31 @@ public final class ProfileSession {
 
     private final Path rootDir;
     private final Supplier<String> accountIdSupplier;
+    private final Executor ioExecutor;
+    private final Executor clientExecutor;
     private final List<ProfileScopedStore> stores = new ArrayList<>();
     private final List<Runnable> profileChangeListeners = new ArrayList<>();
 
     private State state = State.UNKNOWN;
     private String profileId;
     private boolean skyblockMode;
+    private long sessionEpoch;
+    private boolean loading;
 
-    /** Package-private constructor for unit testing with custom root directory and account ID. */
+    /** Package-private constructor for unit testing (synchronous I/O & callbacks). */
     ProfileSession(Path rootDir, Supplier<String> accountIdSupplier) {
+        this(rootDir, accountIdSupplier, Runnable::run, Runnable::run);
+    }
+
+    ProfileSession(
+            Path rootDir,
+            Supplier<String> accountIdSupplier,
+            Executor ioExecutor,
+            Executor clientExecutor) {
         this.rootDir = rootDir;
         this.accountIdSupplier = accountIdSupplier;
+        this.ioExecutor = ioExecutor;
+        this.clientExecutor = clientExecutor;
     }
 
     public static ProfileSession getInstance() {
@@ -59,7 +69,11 @@ public final class ProfileSession {
             Path configRoot = FabricLoader.getInstance()
                     .getConfigDir()
                     .resolve(SkyblockEnhancements.MOD_ID);
-            instance = new ProfileSession(configRoot, ProfileSession::minecraftAccountId);
+            instance = new ProfileSession(
+                    configRoot,
+                    ProfileSession::minecraftAccountId,
+                    AtomicFiles::executeAsync,
+                    task -> Minecraft.getInstance().execute(task));
         }
         return instance;
     }
@@ -72,7 +86,7 @@ public final class ProfileSession {
                 client.execute(session::onJoin));
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-                session.onDisconnect());
+                client.execute(session::onDisconnect));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> session.onStopping());
 
@@ -100,6 +114,11 @@ public final class ProfileSession {
         return profileId != null;
     }
 
+    /** Whether a profile is being read from disk, so that the stores are empty but may not stay so. */
+    public boolean isLoading() {
+        return loading;
+    }
+
     public Optional<String> currentProfileId() {
         return Optional.ofNullable(profileId);
     }
@@ -111,7 +130,7 @@ public final class ProfileSession {
 
     /**
      * Called when the player enters SkyBlock. Tentatively loads the last-known profile for this
-     * account ({@link State#GUESSED}) so data is visible right away.
+     * account ({@link State#GUESSED}) off-thread so data appears without blocking the render thread.
      */
     public void onEnterSkyblock() {
         if (skyblockMode && profileId != null) {
@@ -123,13 +142,25 @@ public final class ProfileSession {
         profileId = null;
         state = State.UNKNOWN;
 
-        Optional<String> lastProfile = readLastProfilePointer();
-        if (lastProfile.isPresent()) {
-            profileId = lastProfile.get();
-            state = State.GUESSED;
-            reloadAll();
-            fireProfileChanged();
-        }
+        String acct = accountId();
+        Path pointer = pointerFile(acct);
+        List<ProfileScopedStore> storeSnapshot = List.copyOf(stores);
+
+        loadAsync(() -> {
+            Optional<String> lastProfile = readLastProfilePointer(pointer);
+            if (lastProfile.isEmpty()) {
+                return () -> {};
+            }
+            String guessedId = lastProfile.get();
+            Path dir = profileDir(acct, guessedId);
+            List<ProfileScopedStore.DiskSnapshot> snapshots = readStores(storeSnapshot, dir);
+            return () -> {
+                profileId = guessedId;
+                state = State.GUESSED;
+                applyStores(storeSnapshot, snapshots);
+                fireProfileChanged();
+            };
+        });
     }
 
     /** Called when the player leaves SkyBlock without disconnecting (e.g. {@code /lobby}). */
@@ -151,7 +182,7 @@ public final class ProfileSession {
         }
         profileId = DEFAULT_PROFILE;
         state = State.CONFIRMED;
-        reloadAll();
+        reloadAllAsync();
     }
 
     /**
@@ -179,7 +210,7 @@ public final class ProfileSession {
         profileId = id;
         state = State.CONFIRMED;
         writeLastProfilePointer(id);
-        reloadAll();
+        reloadAllAsync();
         fireProfileChanged();
     }
 
@@ -188,9 +219,9 @@ public final class ProfileSession {
         if (state != State.CONFIRMED || profileId == null) {
             return;
         }
-        Path dir = profileDir();
-        for (ProfileScopedStore store : stores) {
-            store.save(dir);
+        Path dir = profileDir(accountId(), profileId);
+        for (int i = 0, size = stores.size(); i < size; i++) {
+            stores.get(i).save(dir);
         }
     }
 
@@ -206,6 +237,8 @@ public final class ProfileSession {
     // ── Internals ───────────────────────────────────────────────────────────────
 
     private void resetSession() {
+        sessionEpoch++;
+        loading = false;
         saveIfConfirmed();
         unloadAll();
         state = State.UNKNOWN;
@@ -219,47 +252,91 @@ public final class ProfileSession {
         }
     }
 
-    private void reloadAll() {
-        AtomicFiles.awaitWrites();
-        Path dir = profileDir();
-        for (ProfileScopedStore store : stores) {
-            store.load(dir);
+    private void reloadAllAsync() {
+        // Unload immediately so callers don't observe the previous profile's data while loading.
+        unloadAll();
+        Path dir = profileDir(accountId(), profileId);
+        List<ProfileScopedStore> storeSnapshot = List.copyOf(stores);
+        loadAsync(() -> {
+            List<ProfileScopedStore.DiskSnapshot> snapshots = readStores(storeSnapshot, dir);
+            return () -> applyStores(storeSnapshot, snapshots);
+        });
+    }
+
+    /**
+     * Runs {@code read} on the I/O thread and what it returns on the client thread, unless another
+     * load or a reset came in between. {@link #isLoading} always ends, even if reading fails.
+     */
+    private void loadAsync(Supplier<Runnable> read) {
+        long epoch = ++sessionEpoch;
+        loading = true;
+        ioExecutor.execute(() -> {
+            Runnable apply;
+            try {
+                apply = read.get();
+            } catch (RuntimeException e) {
+                SkyblockEnhancements.LOGGER.error("Failed to load the profile data", e);
+                apply = () -> {};
+            }
+            Runnable result = apply;
+            clientExecutor.execute(() -> {
+                if (epoch == sessionEpoch) {
+                    loading = false;
+                    result.run();
+                }
+            });
+        });
+    }
+
+    private static List<ProfileScopedStore.DiskSnapshot> readStores(
+            List<ProfileScopedStore> storeList, Path dir) {
+        List<ProfileScopedStore.DiskSnapshot> snapshots = new ArrayList<>(storeList.size());
+        for (int i = 0, size = storeList.size(); i < size; i++) {
+            snapshots.add(storeList.get(i).readFromDisk(dir));
+        }
+        return snapshots;
+    }
+
+    private static void applyStores(
+            List<ProfileScopedStore> storeList,
+            List<ProfileScopedStore.DiskSnapshot> snapshots) {
+        for (int i = 0, size = storeList.size(); i < size; i++) {
+            storeList.get(i).applySnapshot(snapshots.get(i));
         }
     }
 
     private void unloadAll() {
-        for (ProfileScopedStore store : stores) {
-            store.unload();
+        for (int i = 0, size = stores.size(); i < size; i++) {
+            stores.get(i).unload();
         }
     }
 
     private void fireProfileChanged() {
-        for (Runnable listener : profileChangeListeners) {
-            listener.run();
+        for (int i = 0, size = profileChangeListeners.size(); i < size; i++) {
+            profileChangeListeners.get(i).run();
         }
     }
 
-    private Path profileDir() {
-        String folder = AtomicFiles.isSafePathSegment(profileId) ? profileId : DEFAULT_PROFILE;
+    private Path profileDir(String acct, String id) {
+        String folder = AtomicFiles.isSafePathSegment(id) ? id : DEFAULT_PROFILE;
         Path base = rootDir.resolve("profiles").normalize();
-        Path resolved = base.resolve(accountId()).resolve(folder).normalize();
+        Path resolved = base.resolve(acct).resolve(folder).normalize();
         if (!resolved.startsWith(base)) {
             throw new IllegalStateException("Resolved profile directory escapes profiles root: " + resolved);
         }
         return resolved;
     }
 
-    private Path pointerFile() {
+    private Path pointerFile(String acct) {
         Path base = rootDir.resolve("accounts").normalize();
-        Path resolved = base.resolve(accountId()).resolve("last_profile.txt").normalize();
+        Path resolved = base.resolve(acct).resolve("last_profile.txt").normalize();
         if (!resolved.startsWith(base)) {
             throw new IllegalStateException("Resolved pointer path escapes accounts root: " + resolved);
         }
         return resolved;
     }
 
-    private Optional<String> readLastProfilePointer() {
-        Path file = pointerFile();
+    private static Optional<String> readLastProfilePointer(Path file) {
         if (!Files.exists(file)) {
             return Optional.empty();
         }
@@ -273,7 +350,7 @@ public final class ProfileSession {
     }
 
     private void writeLastProfilePointer(String id) {
-        AtomicFiles.writeStringAsync(pointerFile(), id);
+        AtomicFiles.writeStringAsync(pointerFile(accountId()), id);
     }
 
     private String accountId() {

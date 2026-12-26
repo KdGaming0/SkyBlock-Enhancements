@@ -7,8 +7,10 @@ import com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes.ItemFra
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
+import com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay.PotionOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileIdRequester;
@@ -52,6 +54,9 @@ public class SkyblockEnhancements implements ClientModInitializer {
         // Fabric can fire this on the network thread, while the render thread uses the caches.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             ItemFrameHider.clearCache();
+            PotionOverlayRenderer.clearCache();
+            SlotOverlayRenderer.clearCache();
+            SaveCursorPosition.clear();
             GuiContext.clear();
         }));
         if (devEnv) {

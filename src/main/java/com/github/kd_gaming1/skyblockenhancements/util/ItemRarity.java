@@ -55,14 +55,50 @@ public enum ItemRarity {
 
     /**
      * Parses a rarity keyword from a single stripped lore line using whole-word boundaries (so
+     * words like {@code "Commonly"} do not falsely match {@code COMMON}), or returns {@code null}.
+     */
+    public static ItemRarity fromStrippedLineOrNull(String strippedLine) {
+        if (strippedLine == null || strippedLine.isEmpty()) {
+            return null;
+        }
+        long packed = scanRarity(strippedLine);
+        return packed < 0L ? null : VALUES[(int) (packed >>> 32)];
+    }
+
+    /**
+     * Parses a rarity keyword from a single stripped lore line using whole-word boundaries (so
      * words like {@code "Commonly"} do not falsely match {@code COMMON}).
      */
     public static Optional<ItemRarity> fromStrippedLine(String strippedLine) {
+        return Optional.ofNullable(fromStrippedLineOrNull(strippedLine));
+    }
+
+    /**
+     * Extracts both the rarity and any trailing item-type text (e.g. {@code "DUNGEON SWORD"}) from
+     * a stripped lore line, or returns {@code null} if no rarity keyword is present.
+     */
+    public static RarityLine parseRarityLineOrNull(String strippedLine) {
         if (strippedLine == null || strippedLine.isEmpty()) {
-            return Optional.empty();
+            return null;
         }
         long packed = scanRarity(strippedLine);
-        return packed < 0L ? Optional.empty() : Optional.of(VALUES[(int) (packed >>> 32)]);
+        if (packed < 0L) {
+            return null;
+        }
+        ItemRarity found = VALUES[(int) (packed >>> 32)];
+        int afterKeyword = (int) packed;
+        String trailing;
+        if (afterKeyword >= strippedLine.length()) {
+            trailing = "";
+        } else {
+            // Strip trailing obfuscated recombobulator markers BEFORE uppercasing so already-uppercase
+            // SkyBlock item types (e.g. "DUNGEON SWORD") avoid a throwaway uppercase allocation.
+            trailing = stripRecombMarker(strippedLine.substring(afterKeyword).trim());
+            if (!trailing.isEmpty()) {
+                trailing = toUpperAsciiFast(trailing);
+            }
+        }
+        return new RarityLine(found, trailing);
     }
 
     /**
@@ -70,21 +106,17 @@ public enum ItemRarity {
      * a stripped lore line.
      */
     public static Optional<RarityLine> parseRarityLine(String strippedLine) {
-        if (strippedLine == null || strippedLine.isEmpty()) {
-            return Optional.empty();
+        return Optional.ofNullable(parseRarityLineOrNull(strippedLine));
+    }
+
+    private static String toUpperAsciiFast(String s) {
+        for (int i = 0, len = s.length(); i < len; i++) {
+            char c = s.charAt(i);
+            if ((c >= 'a' && c <= 'z') || c > 0x7F) {
+                return s.toUpperCase(Locale.ROOT);
+            }
         }
-        long packed = scanRarity(strippedLine);
-        if (packed < 0L) {
-            return Optional.empty();
-        }
-        ItemRarity found = VALUES[(int) (packed >>> 32)];
-        int afterKeyword = (int) packed;
-        String trailing = afterKeyword >= strippedLine.length()
-                ? ""
-                : strippedLine.substring(afterKeyword).trim().toUpperCase(Locale.ROOT);
-        // Strip trailing obfuscated recombobulator markers (e.g. "a" / symbols left after §k)
-        trailing = stripRecombMarker(trailing);
-        return Optional.of(new RarityLine(found, trailing));
+        return s;
     }
 
     /**

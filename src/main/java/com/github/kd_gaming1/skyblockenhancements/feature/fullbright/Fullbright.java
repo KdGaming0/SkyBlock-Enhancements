@@ -50,7 +50,11 @@ public final class Fullbright {
     }
 
     private static void onEndTick(Minecraft client) {
-        IrisCompat.tick();
+        if (SkyblockEnhancementsConfig.modEnabled
+                && SkyblockEnhancementsConfig.enableFullbright
+                && !SkyblockEnhancementsConfig.fullbrightUseGamma) {
+            IrisCompat.tick();
+        }
         if (toggleKey == null) {
             return;
         }

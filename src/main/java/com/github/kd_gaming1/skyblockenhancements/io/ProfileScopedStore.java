@@ -64,37 +64,53 @@ public abstract class ProfileScopedStore {
         clearMemory();
     }
 
+    /** Snapshot produced off-thread by {@link #readFromDisk(Path)} and applied on the client thread. */
+    record DiskSnapshot(JsonObject root, boolean loadedWhenNoRoot) {}
+
     /**
-     * Loads this store from {@code profileDir}. If the file is missing, starts empty and marks
-     * loaded. If the file is corrupt, quarantines it to {@code .corrupt} and starts empty. If that
-     * fails or {@link #readFrom} throws, stays unloaded so a later save cannot overwrite real data.
+     * Loads this store synchronously from {@code profileDir}. If the file is missing, starts empty
+     * and marks loaded. If the file is corrupt, quarantines it to {@code .corrupt} and starts
+     * empty. If that fails or {@link #readFrom} throws, stays unloaded so a later save cannot
+     * overwrite real data.
      */
     public final void load(Path profileDir) {
-        loadGeneration++;
-        loaded = false;
-        dirty = false;
-        clearMemory();
+        applySnapshot(readFromDisk(profileDir));
+    }
 
+    /** Reads and parses the store JSON from disk (safe to run on the serialized I/O thread). */
+    final DiskSnapshot readFromDisk(Path profileDir) {
         Path file = profileDir.resolve(fileName);
         if (!Files.exists(file)) {
-            loaded = true;
-            return;
+            return new DiskSnapshot(null, true);
         }
 
-        JsonObject root;
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonElement parsed = JsonParser.parseReader(reader);
             if (!parsed.isJsonObject()) {
                 throw new IllegalStateException("Expected JSON object in " + fileName);
             }
-            root = parsed.getAsJsonObject();
+            return new DiskSnapshot(parsed.getAsJsonObject(), true);
         } catch (Exception e) {
             SkyblockEnhancements.LOGGER.error("Could not read {}; quarantining and starting fresh", file, e);
-            loaded = AtomicFiles.quarantine(file);
-            if (!loaded) {
+            boolean quarantined = AtomicFiles.quarantine(file);
+            if (!quarantined) {
                 SkyblockEnhancements.LOGGER.error(
                         "Saving {} is disabled until the next load, to keep the broken file", fileName);
             }
+            return new DiskSnapshot(null, quarantined);
+        }
+    }
+
+    /** Applies a snapshot read by {@link #readFromDisk(Path)} on the client thread. */
+    final void applySnapshot(DiskSnapshot snapshot) {
+        loadGeneration++;
+        loaded = false;
+        dirty = false;
+        clearMemory();
+
+        JsonObject root = snapshot.root();
+        if (root == null) {
+            loaded = snapshot.loadedWhenNoRoot();
             return;
         }
 
@@ -134,7 +150,7 @@ public abstract class ProfileScopedStore {
         String json;
         try {
             writeTo(root);
-            json = AtomicFiles.PRETTY_GSON.toJson(root);
+            json = AtomicFiles.prettyGson().toJson(root);
         } catch (RuntimeException e) {
             dirty = true;
             SkyblockEnhancements.LOGGER.error("Failed to serialize {}", fileName, e);

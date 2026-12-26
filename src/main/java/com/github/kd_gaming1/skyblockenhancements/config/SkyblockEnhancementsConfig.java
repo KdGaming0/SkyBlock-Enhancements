@@ -254,13 +254,15 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
      */
     public static void keepInventoryButtonsOn() {
         Path file = configInstances.get(SkyblockEnhancements.MOD_ID).getJsonFilePath();
-        try {
-            JsonObject saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-            saved.addProperty("enableInventoryButtons", true);
-            AtomicFiles.writeJson(file, saved);
-        } catch (IOException | RuntimeException e) {
-            SkyblockEnhancements.LOGGER.warn("Could not save that the inventory buttons are on", e);
-        }
+        AtomicFiles.executeAsync(() -> {
+            try {
+                JsonObject saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+                saved.addProperty("enableInventoryButtons", true);
+                AtomicFiles.writeJson(file, saved);
+            } catch (IOException | RuntimeException e) {
+                SkyblockEnhancements.LOGGER.warn("Could not save that the inventory buttons are on", e);
+            }
+        });
     }
 
     /**
