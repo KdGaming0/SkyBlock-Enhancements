@@ -92,6 +92,9 @@ final class EditorCanvas {
     private int bottom;
     private int previewLeft;
     private int previewTop;
+    /** Space above and below the preview that the docked rows need. */
+    private int topRoom = PREVIEW_MARGIN;
+    private int bottomRoom = PREVIEW_MARGIN;
 
     // Drag state
     private String draggingButtonId;
@@ -189,6 +192,22 @@ final class EditorCanvas {
         return chest ? CHEST_H : INVENTORY_H;
     }
 
+    /**
+     * Height that fits the preview and all docked rows. It stays the same during a drag, which would
+     * otherwise move the preview away from under the mouse.
+     */
+    int neededHeight() {
+        if (!isHoldingButton()) {
+            topRoom = roomFor(DockEdge.TOP);
+            bottomRoom = roomFor(DockEdge.BOTTOM);
+        }
+        return topRoom + previewHeight() + bottomRoom;
+    }
+
+    private int roomFor(DockEdge edge) {
+        return Math.max(PREVIEW_MARGIN, ButtonLayout.dockDepth(buttons(), edge, geometry()));
+    }
+
     void layout(int canvasWidth, int canvasTop, int canvasBottom) {
         width = canvasWidth;
         top = canvasTop;
@@ -197,7 +216,10 @@ final class EditorCanvas {
             effects = false; // The window got smaller.
         }
         previewLeft = showsRecipeBook() ? previewLeftWithRecipeBook() : (width - PREVIEW_W) / 2;
-        previewTop = top + Math.max(PREVIEW_MARGIN, (bottom - top - previewHeight()) / 2);
+        int centered = top + Math.max(PREVIEW_MARGIN, (bottom - top - previewHeight()) / 2);
+        int highest = top + topRoom;
+        int lowest = bottom - bottomRoom - previewHeight();
+        previewTop = highest <= lowest ? Math.clamp(centered, highest, lowest) : centered;
     }
 
     /**
@@ -227,7 +249,9 @@ final class EditorCanvas {
                 previewHeight(),
                 showsRecipeBook() ? InventoryButtons.RECIPE_BOOK_CLEARANCE : 0,
                 effectsWidth > 0 ? InventoryButtons.EFFECTS_GAP + effectsWidth : 0,
-                playerInventory);
+                playerInventory)
+                // Buttons keep a margin to the edge of the screen, but may touch the edge of the canvas.
+                .withScreenTop(top - ButtonLayout.SCREEN_MARGIN);
     }
 
     /** Like vanilla: full width if it fits (here with buttons beside it), else icons only, else nothing. */
@@ -603,7 +627,7 @@ final class EditorCanvas {
                 : ButtonLayout.findDockTarget(rawX + size / 2.0, rawY + size / 2.0, size, others, geometry);
         if (dockTarget != null) {
             int x = ButtonLayout.clampToScreen((int) Math.round(rawX), size, geometry.screenWidth());
-            int y = ButtonLayout.clampToScreen((int) Math.round(rawY), size, geometry.screenHeight());
+            int y = ButtonLayout.clampY((int) Math.round(rawY), size, geometry);
             activeGuides = List.of();
             session.previewDrag(draggingButtonId, placementAt(target, x, y, geometry));
             return;

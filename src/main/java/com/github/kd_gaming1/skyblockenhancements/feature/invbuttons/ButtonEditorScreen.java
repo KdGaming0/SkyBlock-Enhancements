@@ -94,10 +94,13 @@ public final class ButtonEditorScreen extends Screen {
         sidebarX = width - SIDEBAR_W;
         compact = sidebarX < EditorCanvas.PREVIEW_W + 2 * EditorCanvas.PREVIEW_MARGIN;
         canvasW = compact ? width : sidebarX - 6;
-        boolean statusBar = height
-                >= EditorToolbar.HEIGHT + canvas.previewHeight() + 2 * EditorCanvas.PREVIEW_MARGIN + STATUS_BAR_H;
-        canvasBottom = statusBar ? height - STATUS_BAR_H : height;
         canvas.setPreviewOnly(isMakingPreset() ? newPresetPanel.startingButtons() : null);
+        // The hints make way for docked rows, unless those do not fit either way.
+        int canvasH = height - EditorToolbar.HEIGHT;
+        int minCanvasH = canvas.previewHeight() + 2 * EditorCanvas.PREVIEW_MARGIN;
+        int neededH = canvas.neededHeight();
+        boolean statusBar = canvasH - STATUS_BAR_H >= (neededH <= canvasH ? neededH : minCanvasH);
+        canvasBottom = statusBar ? height - STATUS_BAR_H : height;
         canvas.layout(canvasW, EditorToolbar.HEIGHT, canvasBottom);
 
         ShortcutButton selected = session.selected();

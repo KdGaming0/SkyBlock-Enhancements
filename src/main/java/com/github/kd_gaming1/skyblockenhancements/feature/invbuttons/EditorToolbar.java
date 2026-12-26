@@ -9,6 +9,8 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,8 +29,15 @@ final class EditorToolbar {
     private static final int MARGIN = 6;
     private static final int GAP = 1;
     private static final int GROUP_GAP = 6;
+    private static final int ACTION_GAP = 2;
     private static final int MIN_PRESET_W = 60;
     private static final int MAX_PRESET_W = 128;
+    private static final int PAIR_W = 2 * SIZE + GAP;
+    /** Inventory, chest and grid; the side panels are left out when space is short. */
+    private static final int MIN_PREVIEW_W = PAIR_W + GROUP_GAP + SIZE;
+    /** Everything left of Cancel at its smallest, but without the theme button. */
+    private static final int MIN_LEFT_W =
+            MARGIN + MIN_PRESET_W + GAP + SIZE + GROUP_GAP + MIN_PREVIEW_W + GROUP_GAP + PAIR_W + MARGIN;
     private static final int[] GRID_STEPS = {0, 2, 4, 8, 9, 18};
 
     private final ButtonEditorScreen screen;
@@ -58,21 +67,32 @@ final class EditorToolbar {
     }
 
     void build(int sidebarX) {
-        addCancelAndSave(sidebarX);
-        int undoX = sidebarX - MARGIN - 2 * SIZE - GAP;
+        // Cancel and Save fill the space above the sidebar, but shrink when the rest needs some of it.
+        int right = sidebarX + SidebarBuilder.CARD_W;
+        int themeW = GROUP_GAP + SIZE;
+        int actionW = actionWidth(right - MIN_LEFT_W - themeW);
+        boolean showTheme = right - actionsWidth(actionW) >= MIN_LEFT_W + themeW;
+        if (!showTheme) {
+            actionW = actionWidth(right - MIN_LEFT_W); // The theme can also be changed in the config.
+        }
+        int actionsX = right - actionsWidth(actionW);
+        addCancelAndSave(actionsX, actionW);
+        int undoX = actionsX - MARGIN - PAIR_W;
         addHistory(undoX);
-        int rightX = undoX - GROUP_GAP - SIZE;
-        addThemeButton(rightX);
+        int rightX = undoX; // Where the space for the presets and preview options ends.
+        if (showTheme) {
+            rightX -= themeW;
+            addThemeButton(rightX);
+        }
 
-        int pairW = 2 * SIZE + GAP;
-        int previewW = 2 * (pairW + GROUP_GAP) + SIZE;
+        int previewW = MIN_PREVIEW_W + PAIR_W + GROUP_GAP;
         int room = rightX - MARGIN - 2 * GROUP_GAP - previewW - GAP - SIZE;
         boolean sidePanels = room >= MIN_PRESET_W;
         if (!sidePanels) {
-            previewW -= pairW + GROUP_GAP;
+            previewW = MIN_PREVIEW_W;
             room = rightX - MARGIN - 2 * GROUP_GAP - previewW - GAP - SIZE;
         }
-        int presetW = Math.clamp(room, MIN_PRESET_W, MAX_PRESET_W);
+        int presetW = Math.clamp(room, SIZE, MAX_PRESET_W);
         presetButton = addButton(
                         Variant.NEUTRAL,
                         presetName(),
@@ -92,10 +112,21 @@ final class EditorToolbar {
         addPreviewOptions(presetEnd + Math.max(GROUP_GAP, (rightX - presetEnd - previewW) / 2), sidePanels);
     }
 
-    private void addCancelAndSave(int x) {
-        int w = (SidebarBuilder.CARD_W - 2) / 2;
-        addButton(Variant.NEUTRAL, Component.translatable("gui.cancel"), x, w, screen::onClose);
-        saveButton = addButton(Variant.PRIMARY, text("save"), x + w + 2, w, screen::saveAndClose);
+    /** How wide Cancel and Save can each be with this much space for both, but never too small for their text. */
+    private int actionWidth(int space) {
+        Font font = screen.getFont();
+        int min = Math.max(font.width(CommonComponents.GUI_CANCEL), font.width(text("save"))) + 10;
+        int max = (SidebarBuilder.CARD_W - ACTION_GAP) / 2;
+        return Math.clamp((space - ACTION_GAP) / 2, Math.min(min, max), max);
+    }
+
+    private static int actionsWidth(int actionW) {
+        return 2 * actionW + ACTION_GAP;
+    }
+
+    private void addCancelAndSave(int x, int w) {
+        addButton(Variant.NEUTRAL, CommonComponents.GUI_CANCEL, x, w, screen::onClose);
+        saveButton = addButton(Variant.PRIMARY, text("save"), x + w + ACTION_GAP, w, screen::saveAndClose);
         saveButton.setSilent(); // These three play their own sounds.
     }
 

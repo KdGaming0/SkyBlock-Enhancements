@@ -392,6 +392,111 @@ class ButtonLayoutTest {
         assertEquals(landed.height(), target.markerH());
     }
 
+    // 1080p at GUI scale 4 with a double chest, which leaves room for one row above it.
+    private static final ScreenGeometry SHORT_CHEST = new ScreenGeometry(480, 270, 152, 24, 176, 222, 0, 0, false);
+
+    @Test
+    void rowsWithoutRoomOutwardContinueTheLastRow() {
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.TOP, 0, 8);
+        buttons.addAll(dockedRow("b", DockEdge.TOP, 1, 3));
+        List<ResolvedButton> resolved = ButtonLayout.resolve(buttons, SHORT_CHEST);
+
+        assertNoOverlap(resolved);
+        assertEquals(152, resolved.getFirst().x());
+        assertEquals(resolved.getFirst().y(), resolved.get(8).y());
+        assertEquals(152 + 8 * 22, resolved.get(8).x());
+    }
+
+    @Test
+    void aFullLineMovesBackInsteadOfPilingUpAtTheScreenEdge() {
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.TOP, 0, 8);
+        buttons.addAll(dockedRow("b", DockEdge.TOP, 1, 8));
+        buttons.addAll(dockedRow("c", DockEdge.TOP, 2, 3));
+        List<ResolvedButton> resolved = ButtonLayout.resolve(buttons, SHORT_CHEST);
+
+        assertNoOverlap(resolved);
+        assertEquals(480 - ButtonLayout.SCREEN_MARGIN - 20, resolved.getLast().x());
+    }
+
+    @Test
+    void longColumnsContinueInANewOneFurtherOut() {
+        for (DockEdge edge : List.of(DockEdge.LEFT, DockEdge.RIGHT)) {
+            List<ResolvedButton> resolved = ButtonLayout.resolve(dockedRow("a", edge, 0, 14), SHORT_CHEST);
+            assertNoOverlap(resolved);
+            // 11 buttons fit between y = 24 and the bottom margin.
+            assertEquals(resolved.getFirst().x(), resolved.get(10).x());
+            assertEquals(edge == DockEdge.LEFT ? 106 : 354, resolved.get(11).x());
+            assertEquals(24, resolved.get(11).y());
+        }
+    }
+
+    @Test
+    void movedRowsCanStillBeDroppedOnAndAddedTo() {
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.TOP, 0, 8);
+        buttons.addAll(dockedRow("b", DockEdge.TOP, 1, 2));
+
+        // Row 1 continues at x = 328, so its buttons are centered at 338 and 360.
+        assertDocks(DockEdge.TOP, 0, 3, ButtonLayout.findDockTarget(220, 12, 20, buttons, SHORT_CHEST));
+        assertDocks(DockEdge.TOP, 1, 0, ButtonLayout.findDockTarget(330, 12, 20, buttons, SHORT_CHEST));
+        assertDocks(DockEdge.TOP, 1, 2, ButtonLayout.findDockTarget(370, 12, 20, buttons, SHORT_CHEST));
+
+        // The + adds to the unfinished row instead of starting another one.
+        assertEquals(
+                new DockSlot(DockEdge.TOP, 1, 372, 2, 20),
+                ButtonLayout.nextSlot(DockEdge.TOP, buttons, 20, SHORT_CHEST));
+    }
+
+    @Test
+    void dropPositionInAContinuedColumnCountsTheWholeRow() {
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.RIGHT, 0, 13);
+        assertDocks(DockEdge.RIGHT, 0, 12, ButtonLayout.findDockTarget(364, 50, 20, buttons, SHORT_CHEST));
+    }
+
+    @Test
+    void screenTopKeepsButtonsBelowTheToolbar() {
+        ScreenGeometry editor = STANDARD_INVENTORY.withScreenTop(26);
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.TOP, 0, 8);
+        for (int row = 1; row < 5; row++) {
+            buttons.addAll(dockedRow("r" + row, DockEdge.TOP, row, 2));
+        }
+        buttons.add(anchored("free", Anchor.TOP_LEFT, -60, -500, ScreenScope.ALL_CONTAINERS));
+        List<ResolvedButton> resolved = ButtonLayout.resolve(buttons, editor);
+
+        assertNoOverlap(resolved);
+        assertTrue(resolved.stream().allMatch(button -> button.y() >= 28));
+        assertEquals(28, ButtonLayout.computeSnap(300, 5, 20, editor, List.of(), 0, 0).y());
+    }
+
+    @Test
+    void dockDepthIsTheSpaceTheRowsTakeUp() {
+        assertEquals(2, ButtonLayout.dockDepth(List.of(), DockEdge.TOP, STANDARD_INVENTORY));
+        List<ShortcutButton> buttons = dockedRow("a", DockEdge.TOP, 0, 3);
+        assertEquals(24, ButtonLayout.dockDepth(buttons, DockEdge.TOP, STANDARD_INVENTORY));
+        buttons.add(docked("big", DockEdge.TOP, 4, 0, 32));
+        assertEquals(58, ButtonLayout.dockDepth(buttons, DockEdge.TOP, STANDARD_INVENTORY));
+    }
+
+    private static List<ShortcutButton> dockedRow(String id, DockEdge edge, int group, int count) {
+        List<ShortcutButton> row = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            row.add(docked(id + i, edge, group, i, 20));
+        }
+        return row;
+    }
+
+    private static void assertNoOverlap(List<ResolvedButton> buttons) {
+        for (int i = 0; i < buttons.size(); i++) {
+            for (int j = i + 1; j < buttons.size(); j++) {
+                ResolvedButton a = buttons.get(i);
+                ResolvedButton b = buttons.get(j);
+                assertTrue(
+                        a.x() + a.width() <= b.x() || b.x() + b.width() <= a.x()
+                                || a.y() + a.height() <= b.y() || b.y() + b.height() <= a.y(),
+                        () -> a + " overlaps " + b);
+            }
+        }
+    }
+
     @Test
     void reanchorKeepsTheOnScreenPosition() {
         Anchored original = new Anchored(Anchor.TOP_LEFT, 12, -24);

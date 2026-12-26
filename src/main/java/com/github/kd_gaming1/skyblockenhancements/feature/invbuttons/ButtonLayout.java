@@ -8,8 +8,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -43,7 +41,10 @@ public final class ButtonLayout {
 
     public record SnapResult(int x, int y, List<SnapGuide> guides) {}
 
-    /** {@code tabHeight} is how far tabs stick out above and below the container, as in the creative inventory. */
+    /**
+     * {@code tabHeight} is how far tabs stick out above and below the container, as in the creative
+     * inventory. Buttons stay between {@code screenTop}, which is 0 in the game, and {@code screenHeight}.
+     */
     public record ScreenGeometry(
             int screenWidth,
             int screenHeight,
@@ -54,7 +55,23 @@ public final class ButtonLayout {
             int recipeBookWidth,
             int effectsColumnWidth,
             int tabHeight,
-            boolean playerInventory) {
+            boolean playerInventory,
+            int screenTop) {
+
+        public ScreenGeometry(
+                int screenWidth,
+                int screenHeight,
+                int leftPos,
+                int topPos,
+                int imageWidth,
+                int imageHeight,
+                int recipeBookWidth,
+                int effectsColumnWidth,
+                int tabHeight,
+                boolean playerInventory) {
+            this(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight, recipeBookWidth,
+                    effectsColumnWidth, tabHeight, playerInventory, 0);
+        }
 
         /** A container without tabs. */
         public ScreenGeometry(
@@ -69,6 +86,11 @@ public final class ButtonLayout {
                 boolean playerInventory) {
             this(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight, recipeBookWidth,
                     effectsColumnWidth, 0, playerInventory);
+        }
+
+        ScreenGeometry withScreenTop(int screenTop) {
+            return new ScreenGeometry(screenWidth, screenHeight, leftPos, topPos, imageWidth, imageHeight,
+                    recipeBookWidth, effectsColumnWidth, tabHeight, playerInventory, screenTop);
         }
     }
 
@@ -101,6 +123,34 @@ public final class ButtonLayout {
             Comparator.comparingInt((IndexedDocked item) -> item.docked().order())
                     .thenComparingInt(IndexedDocked::index);
 
+    /** {@code cursor} is the distance from the start of the line, and {@code index} the place in the row. */
+    private record LineItem(int row, int index, IndexedDocked docked, int cursor) {}
+
+    /**
+     * One line of docked buttons as drawn. That is usually one row, but a row that is too long takes up
+     * several lines, and rows that have no room further out share the last line.
+     */
+    private static final class DockLine {
+
+        /** Screen position of the line's top or left side. */
+        final int across;
+
+        final int thickness;
+        final List<LineItem> items = new ArrayList<>();
+        /** Includes the gap after the last button. */
+        int length;
+        /** Screen position of the first button. */
+        int start;
+
+        DockLine(int across, int thickness) {
+            this.across = across;
+            this.thickness = thickness;
+        }
+    }
+
+    /** {@code depth} is how far the lines reach out, including the gap after the last one. */
+    private record EdgeLayout(List<DockLine> lines, int depth) {}
+
     /**
      * Resolves all visible buttons for {@code geometry}, preserving the input draw order so
      * overlapping buttons hit-test deterministically.
@@ -111,7 +161,7 @@ public final class ButtonLayout {
         }
 
         ResolvedButton[] slots = new ResolvedButton[buttons.size()];
-        Map<DockEdge, TreeMap<Integer, List<IndexedDocked>>> dockedGroups = null;
+        boolean anyDocked = false;
 
         for (int i = 0; i < buttons.size(); i++) {
             ShortcutButton button = buttons.get(i);
@@ -120,21 +170,17 @@ public final class ButtonLayout {
             }
             switch (button.placement()) {
                 case Anchored anchored -> slots[i] = resolveAnchored(button, anchored, geometry);
-                case Docked docked -> {
-                    if (dockedGroups == null) {
-                        dockedGroups = new EnumMap<>(DockEdge.class);
-                    }
-                    dockedGroups
-                            .computeIfAbsent(docked.edge(), _ -> new TreeMap<>())
-                            .computeIfAbsent(docked.group(), _ -> new ArrayList<>())
-                            .add(new IndexedDocked(i, button, docked));
-                }
+                case Docked _ -> anyDocked = true;
             }
         }
 
-        if (dockedGroups != null) {
-            for (var edgeEntry : dockedGroups.entrySet()) {
-                resolveDockedEdge(edgeEntry.getKey(), edgeEntry.getValue(), geometry, slots);
+        if (anyDocked) {
+            for (DockEdge edge : DockEdge.values()) {
+                for (DockLine line : layoutEdge(edge, buttons, geometry).lines()) {
+                    for (LineItem item : line.items) {
+                        slots[item.docked().index()] = place(edge, line, item, geometry);
+                    }
+                }
             }
         }
 
@@ -182,72 +228,119 @@ public final class ButtonLayout {
                 && y < geometry.topPos() + geometry.imageHeight() + SIDE_PANEL_VERTICAL_PADDING;
     }
 
-    private static void resolveDockedEdge(
-            DockEdge edge,
-            TreeMap<Integer, List<IndexedDocked>> groups,
-            ScreenGeometry geometry,
-            ResolvedButton[] slots) {
-        int stackOffset = 0;
+    /**
+     * Stacks the rows docked to {@code edge} outward. What has no room is moved instead of pushed on top
+     * of other buttons: a long row continues on a new line further out, and a row that would leave the
+     * screen continues at the end of the last line that fits.
+     */
+    private static EdgeLayout layoutEdge(DockEdge edge, List<ShortcutButton> buttons, ScreenGeometry geometry) {
+        boolean horizontal = isHorizontal(edge);
+        int start = horizontal ? geometry.leftPos() : geometry.topPos();
+        int min = (horizontal ? 0 : geometry.screenTop()) + SCREEN_MARGIN;
+        int max = (horizontal ? geometry.screenWidth() : geometry.screenHeight()) - SCREEN_MARGIN;
 
-        for (List<IndexedDocked> groupItems : groups.values()) {
-            groupItems.sort(DOCKED_ORDER);
-            int groupThickness = 0;
-            for (IndexedDocked item : groupItems) {
-                groupThickness = Math.max(groupThickness, item.button().size());
+        List<DockLine> lines = new ArrayList<>();
+        int depth = 0;
+        int row = 0;
+        for (List<IndexedDocked> items : groupDocked(buttons, edge, geometry).values()) {
+            int thickness = items.stream().mapToInt(item -> item.button().size()).max().orElse(0);
+            for (int i = 0; i < items.size(); i++) {
+                int size = items.get(i).button().size();
+                if (i == 0 || start + lines.getLast().length + size > max) {
+                    int across = lineAcross(edge, depth, thickness, geometry);
+                    if (lines.isEmpty() || fitsOutward(edge, across, thickness, geometry)) {
+                        lines.add(new DockLine(across, thickness));
+                        depth += thickness + DEFAULT_STRIP_GAP;
+                    }
+                }
+                DockLine line = lines.getLast();
+                line.items.add(new LineItem(row, i, items.get(i), line.length));
+                line.length += size + DEFAULT_STRIP_GAP;
             }
-
-            int cursor = 0;
-            for (IndexedDocked item : groupItems) {
-                ShortcutButton button = item.button();
-                Docked docked = item.docked();
-                int size = button.size();
-
-                int rawX = switch (edge) {
-                    case TOP, BOTTOM -> geometry.leftPos() + cursor + docked.offsetX();
-                    case LEFT -> geometry.leftPos()
-                            - geometry.recipeBookWidth()
-                            - DEFAULT_EDGE_GAP
-                            - stackOffset
-                            - groupThickness
-                            + (groupThickness - size)
-                            + docked.offsetX();
-                    case RIGHT -> geometry.leftPos()
-                            + geometry.imageWidth()
-                            + geometry.effectsColumnWidth()
-                            + DEFAULT_EDGE_GAP
-                            + stackOffset
-                            + docked.offsetX();
-                };
-
-                int rawY = switch (edge) {
-                    case TOP -> geometry.topPos()
-                            - geometry.tabHeight()
-                            - DEFAULT_EDGE_GAP
-                            - stackOffset
-                            - groupThickness
-                            + (groupThickness - size)
-                            + docked.offsetY();
-                    case BOTTOM -> geometry.topPos()
-                            + geometry.imageHeight()
-                            + geometry.tabHeight()
-                            + DEFAULT_EDGE_GAP
-                            + stackOffset
-                            + docked.offsetY();
-                    case LEFT, RIGHT -> geometry.topPos() + cursor + docked.offsetY();
-                };
-
-                slots[item.index()] = placeClamped(button, rawX, rawY, size, geometry);
-                cursor += size + DEFAULT_STRIP_GAP;
-            }
-
-            stackOffset += groupThickness + DEFAULT_STRIP_GAP;
+            row++;
         }
+
+        for (DockLine line : lines) {
+            int excess = start + line.length - DEFAULT_STRIP_GAP - max;
+            line.start = start - Math.clamp(excess, 0, Math.max(0, start - min));
+        }
+        return new EdgeLayout(lines, depth);
+    }
+
+    /** Buttons docked to {@code edge} by row, in display order. All of them if {@code geometry} is null. */
+    private static TreeMap<Integer, List<IndexedDocked>> groupDocked(
+            List<ShortcutButton> buttons, DockEdge edge, ScreenGeometry geometry) {
+        TreeMap<Integer, List<IndexedDocked>> groups = new TreeMap<>();
+        for (int i = 0; i < buttons.size(); i++) {
+            ShortcutButton button = buttons.get(i);
+            if (button != null
+                    && button.placement() instanceof Docked docked
+                    && docked.edge() == edge
+                    && (geometry == null || isVisibleInScope(button, geometry))) {
+                groups.computeIfAbsent(docked.group(), _ -> new ArrayList<>())
+                        .add(new IndexedDocked(i, button, docked));
+            }
+        }
+        groups.values().forEach(row -> row.sort(DOCKED_ORDER));
+        return groups;
+    }
+
+    private static boolean isHorizontal(DockEdge edge) {
+        return edge == DockEdge.TOP || edge == DockEdge.BOTTOM;
+    }
+
+    /** Screen position of the top or left side of a line that starts {@code depth} away from the first one. */
+    private static int lineAcross(DockEdge edge, int depth, int thickness, ScreenGeometry geometry) {
+        int distance = DEFAULT_EDGE_GAP + depth;
+        return switch (edge) {
+            case TOP -> geometry.topPos() - geometry.tabHeight() - distance - thickness;
+            case BOTTOM -> geometry.topPos() + geometry.imageHeight() + geometry.tabHeight() + distance;
+            case LEFT -> geometry.leftPos() - geometry.recipeBookWidth() - distance - thickness;
+            case RIGHT -> geometry.leftPos() + geometry.imageWidth() + geometry.effectsColumnWidth() + distance;
+        };
+    }
+
+    /** A line may reach into the screen margin: clamping then only uses up the gap to the line before it. */
+    private static boolean fitsOutward(DockEdge edge, int across, int thickness, ScreenGeometry geometry) {
+        return switch (edge) {
+            case TOP -> across >= geometry.screenTop();
+            case BOTTOM -> across + thickness <= geometry.screenHeight();
+            case LEFT -> across >= 0;
+            case RIGHT -> across + thickness <= geometry.screenWidth();
+        };
+    }
+
+    /** Buttons smaller than their line sit on the side closest to the container. */
+    private static ResolvedButton place(DockEdge edge, DockLine line, LineItem item, ScreenGeometry geometry) {
+        ShortcutButton button = item.docked().button();
+        Docked docked = item.docked().docked();
+        int size = button.size();
+        int along = line.start + item.cursor();
+        int across = edge == DockEdge.TOP || edge == DockEdge.LEFT
+                ? line.across + line.thickness - size
+                : line.across;
+        boolean horizontal = isHorizontal(edge);
+        return placeClamped(
+                button,
+                (horizontal ? along : across) + docked.offsetX(),
+                (horizontal ? across : along) + docked.offsetY(),
+                size,
+                geometry);
+    }
+
+    /** How much space the rows on {@code edge} need when none of them has to be moved. */
+    static int dockDepth(List<ShortcutButton> buttons, DockEdge edge, ScreenGeometry geometry) {
+        int depth = DEFAULT_EDGE_GAP - DEFAULT_STRIP_GAP;
+        for (List<IndexedDocked> row : groupDocked(buttons, edge, geometry).values()) {
+            depth += row.stream().mapToInt(item -> item.button().size()).max().orElse(0) + DEFAULT_STRIP_GAP;
+        }
+        return depth;
     }
 
     private static ResolvedButton placeClamped(
             ShortcutButton button, int rawX, int rawY, int size, ScreenGeometry geometry) {
         int clampedX = clampToScreen(rawX, size, geometry.screenWidth());
-        int clampedY = clampToScreen(rawY, size, geometry.screenHeight());
+        int clampedY = clampY(rawY, size, geometry);
         return new ResolvedButton(button, clampedX, clampedY, size, size);
     }
 
@@ -276,13 +369,21 @@ public final class ButtonLayout {
     }
 
     static int clampToScreen(int pos, int size, int screenSpan) {
-        if (screenSpan <= 0) {
-            return Math.max(0, pos);
+        return clampBetween(pos, size, 0, screenSpan);
+    }
+
+    static int clampY(int y, int size, ScreenGeometry geometry) {
+        return clampBetween(y, size, geometry.screenTop(), geometry.screenHeight());
+    }
+
+    private static int clampBetween(int pos, int size, int start, int end) {
+        if (end <= start) {
+            return Math.max(start, pos);
         }
-        if (screenSpan < size + 2 * SCREEN_MARGIN) {
-            return Math.clamp(pos, 0, Math.max(0, screenSpan - size));
+        if (end - start < size + 2 * SCREEN_MARGIN) {
+            return Math.clamp(pos, start, Math.max(start, end - size));
         }
-        return Math.clamp(pos, SCREEN_MARGIN, screenSpan - size - SCREEN_MARGIN);
+        return Math.clamp(pos, start + SCREEN_MARGIN, end - size - SCREEN_MARGIN);
     }
 
     /**
@@ -321,7 +422,7 @@ public final class ButtonLayout {
         }
 
         x = clampToScreen(x, size, geometry.screenWidth());
-        y = clampToScreen(y, size, geometry.screenHeight());
+        y = clampY(y, size, geometry);
         return new SnapResult(x, y, List.copyOf(guides));
     }
 
@@ -389,16 +490,8 @@ public final class ButtonLayout {
 
     /** Buttons docked to {@code edge} as rows from the container outward, each in display order. */
     static List<List<ShortcutButton>> dockRows(List<ShortcutButton> buttons, DockEdge edge) {
-        TreeMap<Integer, List<IndexedDocked>> groups = new TreeMap<>();
-        for (int i = 0; i < buttons.size(); i++) {
-            ShortcutButton button = buttons.get(i);
-            if (button.placement() instanceof Docked docked && docked.edge() == edge) {
-                groups.computeIfAbsent(docked.group(), _ -> new ArrayList<>())
-                        .add(new IndexedDocked(i, button, docked));
-            }
-        }
-        return groups.values().stream()
-                .map(row -> row.stream().sorted(DOCKED_ORDER).map(IndexedDocked::button).toList())
+        return groupDocked(buttons, edge, null).values().stream()
+                .map(row -> row.stream().map(IndexedDocked::button).toList())
                 .toList();
     }
 
@@ -409,38 +502,70 @@ public final class ButtonLayout {
      */
     static DockTarget findDockTarget(
             double centerX, double centerY, int size, List<ShortcutButton> others, ScreenGeometry geometry) {
-        List<ResolvedButton> visible = resolve(others, geometry);
         DockTarget best = null;
         double bestDistance = DOCK_RANGE;
 
         for (DockEdge edge : DockEdge.values()) {
-            boolean horizontal = edge == DockEdge.TOP || edge == DockEdge.BOTTOM;
-            double outward = switch (edge) {
-                case TOP -> geometry.topPos() - centerY;
-                case BOTTOM -> centerY - geometry.topPos() - geometry.imageHeight();
-                case LEFT -> geometry.leftPos() - geometry.recipeBookWidth() - centerX;
-                case RIGHT -> centerX - geometry.leftPos() - geometry.imageWidth() - geometry.effectsColumnWidth();
-            };
-            int start = horizontal ? geometry.leftPos() : geometry.topPos();
-            int containerEnd = start + (horizontal ? geometry.imageWidth() : geometry.imageHeight());
+            boolean horizontal = isHorizontal(edge);
             double along = horizontal ? centerX : centerY;
+            double across = horizontal ? centerY : centerX;
+            int containerEnd = horizontal
+                    ? geometry.leftPos() + geometry.imageWidth()
+                    : geometry.topPos() + geometry.imageHeight();
 
-            List<List<ResolvedButton>> rows = resolvedDockRows(visible, edge);
-            int rowOffset = DEFAULT_EDGE_GAP;
-            for (int row = 0; row <= rows.size(); row++) {
-                List<ResolvedButton> items = row < rows.size() ? rows.get(row) : List.of();
-                int thickness = items.stream().mapToInt(ResolvedButton::width).max().orElse(size);
-                int rowEnd = items.isEmpty() ? containerEnd : Math.max(containerEnd, end(items.getLast(), horizontal));
-                double distance = Math.abs(outward - (rowOffset + thickness / 2.0));
-
-                if (distance <= bestDistance && along >= start - size / 2.0 && along <= rowEnd + size) {
+            for (DockSpan span : dockSpans(edge, others, size, geometry)) {
+                double distance = Math.abs(across - (span.across() + span.thickness() / 2.0));
+                int end = span.items().isEmpty()
+                        ? containerEnd
+                        : Math.max(containerEnd, end(span.items().getLast(), horizontal));
+                if (distance <= bestDistance && along >= span.start() - size / 2.0 && along <= end + size) {
                     bestDistance = distance;
-                    best = dockTargetInRow(edge, row, items, along, start, rowOffset, thickness, size, geometry);
+                    best = dockTargetIn(edge, span, along, size, geometry);
                 }
-                rowOffset += thickness + DEFAULT_STRIP_GAP;
             }
         }
         return best != null ? countingHidden(best, others, geometry) : null;
+    }
+
+    /** The part of one line that belongs to one row, or an empty place for a new row. */
+    private record DockSpan(
+            int row, int firstIndex, int start, int across, int thickness, List<ResolvedButton> items) {}
+
+    /** Every place a button of {@code size} can be dropped on {@code edge}, with rows counted among visible buttons. */
+    private static List<DockSpan> dockSpans(
+            DockEdge edge, List<ShortcutButton> buttons, int size, ScreenGeometry geometry) {
+        boolean horizontal = isHorizontal(edge);
+        EdgeLayout layout = layoutEdge(edge, buttons, geometry);
+        List<DockSpan> spans = new ArrayList<>();
+        int rows = 0;
+        for (DockLine line : layout.lines()) {
+            int across = clampAcross(edge, line.across, line.thickness, geometry);
+            DockSpan span = null;
+            for (LineItem item : line.items) {
+                if (span == null || span.row() != item.row()) {
+                    int start = line.start + item.cursor();
+                    span = new DockSpan(
+                            item.row(), item.index(), start, across, line.thickness, new ArrayList<>());
+                    spans.add(span);
+                }
+                span.items().add(place(edge, line, item, geometry));
+                rows = item.row() + 1;
+            }
+        }
+
+        // Without room for another line, a new row would continue the last one, so it is not offered.
+        int newAcross = lineAcross(edge, layout.depth(), size, geometry);
+        if (rows == 0 || fitsOutward(edge, newAcross, size, geometry)) {
+            int start = horizontal ? geometry.leftPos() : geometry.topPos();
+            spans.add(new DockSpan(rows, 0, start, clampAcross(edge, newAcross, size, geometry), size, List.of()));
+        }
+        return spans;
+    }
+
+    private static int clampAcross(DockEdge edge, int across, int thickness, ScreenGeometry geometry) {
+        return isHorizontal(edge)
+                ? clampY(across, thickness, geometry)
+                : clampToScreen(across, thickness, geometry.screenWidth());
     }
 
     /** Converts a row and index counted among visible buttons to ones counted among all of them. */
@@ -488,21 +613,19 @@ public final class ButtonLayout {
     }
 
     static DockSlot nextSlot(DockEdge edge, List<ShortcutButton> buttons, int size, ScreenGeometry geometry) {
-        boolean horizontal = edge == DockEdge.TOP || edge == DockEdge.BOTTOM;
-        int containerEnd = horizontal
-                ? geometry.leftPos() + geometry.imageWidth()
-                : geometry.topPos() + geometry.imageHeight();
+        int room = isHorizontal(edge) ? geometry.imageWidth() : geometry.imageHeight();
         List<List<ShortcutButton>> rows = dockRows(buttons, edge);
         int newGroup = 0;
         for (int row = 0; row < rows.size(); row++) {
             int group = ((Docked) rows.get(row).getFirst().placement()).group();
             newGroup = group + 1;
-            if (rows.get(row).stream().noneMatch(button -> isVisibleInScope(button, geometry))) {
-                continue;
-            }
-            DockSlot slot = slotAtEnd(edge, row, group, buttons, size, geometry);
-            if ((horizontal ? slot.x() : slot.y()) + size <= containerEnd) {
-                return slot;
+            // Measured instead of taken from the screen, where the row may have been moved.
+            int length = rows.get(row).stream()
+                    .filter(button -> isVisibleInScope(button, geometry))
+                    .mapToInt(button -> button.size() + DEFAULT_STRIP_GAP)
+                    .sum();
+            if (length > 0 && length + size <= room) {
+                return slotAtEnd(edge, row, group, buttons, size, geometry);
             }
         }
         return slotAtEnd(edge, rows.size(), newGroup, buttons, size, geometry);
@@ -518,27 +641,10 @@ public final class ButtonLayout {
         return new DockSlot(edge, row, landed.x(), landed.y(), size);
     }
 
-    private static List<List<ResolvedButton>> resolvedDockRows(List<ResolvedButton> resolved, DockEdge edge) {
-        Map<String, ResolvedButton> byId = new HashMap<>();
-        for (ResolvedButton item : resolved) {
-            byId.put(item.button().id(), item);
-        }
-        return dockRows(resolved.stream().map(ResolvedButton::button).toList(), edge).stream()
-                .map(row -> row.stream().map(button -> byId.get(button.id())).toList())
-                .toList();
-    }
-
-    private static DockTarget dockTargetInRow(
-            DockEdge edge,
-            int row,
-            List<ResolvedButton> items,
-            double along,
-            int start,
-            int rowOffset,
-            int thickness,
-            int size,
-            ScreenGeometry geometry) {
-        boolean horizontal = edge == DockEdge.TOP || edge == DockEdge.BOTTOM;
+    private static DockTarget dockTargetIn(
+            DockEdge edge, DockSpan span, double along, int size, ScreenGeometry geometry) {
+        boolean horizontal = isHorizontal(edge);
+        List<ResolvedButton> items = span.items();
         int index = 0;
         while (index < items.size() && along > center(items.get(index), horizontal)) {
             index++;
@@ -547,25 +653,19 @@ public final class ButtonLayout {
         // An existing row shows a line in the gap; a new row shows the button's outline.
         int markerStart;
         if (items.isEmpty()) {
-            markerStart = start;
+            markerStart = span.start();
         } else if (index < items.size()) {
             markerStart = start(items.get(index), horizontal) - DOCK_MARKER_THICKNESS;
         } else {
             markerStart = end(items.getLast(), horizontal);
         }
         int markerLength = items.isEmpty() ? size : DOCK_MARKER_THICKNESS;
-        int across = switch (edge) {
-            case TOP -> geometry.topPos() - rowOffset - thickness;
-            case BOTTOM -> geometry.topPos() + geometry.imageHeight() + rowOffset;
-            case LEFT -> geometry.leftPos() - geometry.recipeBookWidth() - rowOffset - thickness;
-            case RIGHT -> geometry.leftPos() + geometry.imageWidth() + geometry.effectsColumnWidth() + rowOffset;
-        };
 
-        int w = horizontal ? markerLength : thickness;
-        int h = horizontal ? thickness : markerLength;
-        int x = clampToScreen(horizontal ? markerStart : across, w, geometry.screenWidth());
-        int y = clampToScreen(horizontal ? across : markerStart, h, geometry.screenHeight());
-        return new DockTarget(edge, row, index, x, y, w, h);
+        int w = horizontal ? markerLength : span.thickness();
+        int h = horizontal ? span.thickness() : markerLength;
+        int x = clampToScreen(horizontal ? markerStart : span.across(), w, geometry.screenWidth());
+        int y = clampY(horizontal ? span.across() : markerStart, h, geometry);
+        return new DockTarget(edge, span.row(), span.firstIndex() + index, x, y, w, h);
     }
 
     private static int start(ResolvedButton item, boolean horizontal) {
