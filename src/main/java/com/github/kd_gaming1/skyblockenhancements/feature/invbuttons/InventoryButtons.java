@@ -13,6 +13,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
+import eu.midnightdust.lib.config.MidnightConfigScreen;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -72,12 +73,10 @@ public final class InventoryButtons {
     private InventoryButtons() {}
 
     public static void init() {
-        Path file = FabricLoader.getInstance()
-                .getConfigDir()
-                .resolve(SkyblockEnhancements.MOD_ID)
-                .resolve(ButtonStore.FILE_NAME);
+        Path configFolder = FabricLoader.getInstance().getConfigDir();
+        Path file = configFolder.resolve(SkyblockEnhancements.MOD_ID).resolve(ButtonStore.FILE_NAME);
         store = new ButtonStore(file);
-        store.load();
+        store.load(() -> createFirstLayout(configFolder));
         HypixelLocationState.onIslandChange(store::setIsland);
         RecentMenus.init(file.resolveSibling(RecentMenus.FILE_NAME));
         ButtonIcons.init();
@@ -91,6 +90,39 @@ public final class InventoryButtons {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(InventoryButtons::clearTransientState));
     }
 
+    /**
+     * The layout for the first start: what the player had in the mod Inventory Buttons, shown only if it was
+     * there too, or otherwise the starter preset. That one waits until the player turns the buttons on.
+     */
+    private static StoreData createFirstLayout(Path configFolder) {
+        InventoryButtonsMod.Converted converted = null;
+        try {
+            // SkyBlock items are not loaded yet, and that mod saves their heads instead of their ids.
+            converted = new InventoryButtonsMod(configFolder)
+                    .convert(new ImportedIcons(SkyblockItemCatalog::isMinecraftItem, _ -> null));
+        } catch (RuntimeException e) {
+            SkyblockEnhancements.LOGGER.error("Could not convert the buttons of Inventory Buttons", e);
+        }
+        if (converted == null) {
+            return ButtonStore.createDefaultStoreData();
+        }
+        SkyblockEnhancements.LOGGER.info(
+                "Converted {} button(s) in {} preset(s) from Inventory Buttons",
+                converted.buttons(),
+                converted.presets());
+        if (converted.enabled()) {
+            turnOn();
+        }
+        ConversionMessage.showAfterJoining(
+                converted, FabricLoader.getInstance().isModLoaded(InventoryButtonsMod.MOD_ID));
+        return converted.data();
+    }
+
+    /** They are off until the player asks for them. */
+    public static void turnOn() {
+        SkyblockEnhancementsConfig.turnOnInventoryButtons(false);
+    }
+
     private static void onEndTick(Minecraft client) {
         boolean pressed = false;
         while (openEditorKey.consumeClick()) {
@@ -102,7 +134,7 @@ public final class InventoryButtons {
     }
 
     /**
-     * Opens the editor, or does nothing outside a world: vanilla only binds item components once a
+     * Opens the editor and turns the buttons on, or does nothing outside a world: vanilla only binds item components once a
      * world or server has loaded, so building icon stacks on the title screen would crash.
      */
     public static void openEditor(Screen parent) {
@@ -110,6 +142,7 @@ public final class InventoryButtons {
         if (store == null || client.player == null) {
             return;
         }
+        SkyblockEnhancementsConfig.turnOnInventoryButtons(parent instanceof MidnightConfigScreen);
         closeOpenContainer();
         client.gui.setScreen(new ButtonEditorScreen(parent));
     }

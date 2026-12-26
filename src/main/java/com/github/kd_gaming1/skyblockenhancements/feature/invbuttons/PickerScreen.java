@@ -2,6 +2,8 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiModal;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiOptionRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
@@ -10,6 +12,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
@@ -62,6 +65,11 @@ abstract class PickerScreen extends UiScreen {
 
     void addSearchControls(int x, int y) {}
 
+    /** After {@link #query} changed, which the list usually depends on. */
+    void onTyped() {
+        rebuildList(false);
+    }
+
     /** Enter while typing. */
     void onEnter() {
         confirmAndClose();
@@ -82,7 +90,7 @@ abstract class PickerScreen extends UiScreen {
         searchField.setValue(query);
         searchField.setResponder(value -> {
             query = value;
-            rebuildList(false);
+            onTyped();
         });
         addRenderableWidget(searchField);
         addSearchControls(x + w - extraW, y);
@@ -130,13 +138,18 @@ abstract class PickerScreen extends UiScreen {
         rowY += GROUP_H;
     }
 
-    UiOptionRow addRow(UiOptionRow row) {
+    <T extends AbstractWidget> T addRow(T row) {
         rowY += row.getHeight() + 1;
         return list.add(row);
     }
 
     UiOptionRow newRow(int h, Component name, Component info, boolean infoOn, Consumer<Boolean> onPress) {
         return new UiOptionRow(THEME, list.getX(), rowY, rowWidth(), h, name, info, infoOn, onPress);
+    }
+
+    /** Shows something without being a choice. */
+    UiListRow newListRow(UiGraphic icon, Component name, Component info) {
+        return new UiListRow(THEME, list.getX(), rowY, rowWidth(), icon, name, info, () -> {});
     }
 
     void addGap() {

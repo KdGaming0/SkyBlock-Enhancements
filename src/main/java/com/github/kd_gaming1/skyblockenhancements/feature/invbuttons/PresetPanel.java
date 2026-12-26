@@ -1,21 +1,26 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -26,6 +31,8 @@ final class PresetPanel {
 
     private final ButtonEditorScreen screen;
     private final ButtonEditorSession session;
+    private final List<InventoryButtonsMod.Layout> otherLayouts =
+            new InventoryButtonsMod(FabricLoader.getInstance().getConfigDir()).layouts();
 
     /** Button ids by their row in the list. */
     private final Map<UiListRow, String> rows = new LinkedHashMap<>();
@@ -83,11 +90,11 @@ final class PresetPanel {
         ShowInControls.add(
                 builder, screen, text("scope"), "preset_scope", active.showIn(), session::setPresetShowIn, null);
         IslandControls.addForPreset(builder, screen, session);
-        addPresetActions(builder);
+        addPresetActions(builder, active);
         builder.endCard();
     }
 
-    private void addPresetActions(SidebarBuilder builder) {
+    private void addPresetActions(SidebarBuilder builder, Preset active) {
         int w = (builder.w - 2) / 2;
         builder.button(Variant.NEUTRAL, text("duplicate"), builder.x, w, "preset_action.duplicate", () -> screen.edit(
                 () -> session.duplicateActivePreset(
@@ -96,6 +103,45 @@ final class PresetPanel {
                         screen::deletePreset)
                 .active = session.data().presets().size() > 1;
         builder.nextRow();
+
+        UiButton[] importButton = new UiButton[1];
+        importButton[0] = builder.button(
+                Variant.NEUTRAL, text("import"), builder.x, w, "preset_action.import", () -> openImport(importButton[0]));
+        UiButton[] exportButton = new UiButton[1];
+        exportButton[0] = builder.button(
+                Variant.NEUTRAL, text("export"), builder.x + w + 2, w, "preset_action.export", () -> {
+                    screen.exportPreset();
+                    exportButton[0].setMessage(text("exported"));
+                });
+        exportButton[0].active = !active.buttons().isEmpty();
+        builder.nextRow();
+        if (active.buttons().stream().anyMatch(button -> button.icon() instanceof CustomImageIcon)) {
+            builder.paragraph(text("export_without_pictures"));
+        }
+    }
+
+    /** Asks where from if there are files of Inventory Buttons. */
+    private void openImport(UiButton anchor) {
+        if (otherLayouts.isEmpty()) {
+            screen.openImport(null);
+            return;
+        }
+        screen.openActions(anchor, List.of(
+                Item.action(text("import_clipboard"), () -> screen.openImport(null)),
+                Item.submenu(text("import_mod"), layoutItems())));
+    }
+
+    /** What that mod shows now, and the profiles saved in it. */
+    private List<Item> layoutItems() {
+        List<Item> items = new ArrayList<>();
+        boolean afterCurrent = false;
+        for (InventoryButtonsMod.Layout layout : otherLayouts) {
+            Component name = layout.isCurrent() ? text("import_mod.current") : Component.literal(layout.name());
+            Item item = Item.action(name, () -> screen.openImport(layout));
+            items.add(afterCurrent ? item.withDivider() : item);
+            afterCurrent = layout.isCurrent();
+        }
+        return items;
     }
 
     private void addButtonList(SidebarBuilder builder, Preset active) {
@@ -133,7 +179,7 @@ final class PresetPanel {
 
     private void addRows(SidebarBuilder builder, List<ShortcutButton> buttons) {
         for (ShortcutButton button : buttons) {
-            Component name = button.label().isBlank() ? text("unnamed") : Component.literal(button.label());
+            Component name = button.label().isBlank() ? unnamed(button) : Component.literal(button.label());
             UiListRow row = builder.add("button", new UiListRow(
                     ButtonEditorScreen.THEME,
                     builder.x,
@@ -147,6 +193,12 @@ final class PresetPanel {
             builder.y += UiTheme.SLOT_SIZE + 1;
         }
         builder.y += UiTheme.GAP - 1;
+    }
+
+    /** What the button does, as imported buttons have no names. */
+    private Component unnamed(ShortcutButton button) {
+        List<Component> actions = ButtonRenderer.describeActions(button, session::presetDisplayName);
+        return actions.isEmpty() ? text("unnamed") : actions.getFirst();
     }
 
     /** The edge of a docked button, and whether it is hidden in some menus or on some islands, or everywhere. */

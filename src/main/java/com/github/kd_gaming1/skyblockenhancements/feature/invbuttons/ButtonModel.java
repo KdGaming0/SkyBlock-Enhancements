@@ -9,11 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /** Immutable data model for Inventory Buttons. See {@link ButtonJson} for the saved format. */
 public final class ButtonModel {
@@ -78,10 +75,6 @@ public final class ButtonModel {
      * case, or as a regular expression.
      */
     public record MenuTitle(String text, boolean regex) {
-
-        private static final Pattern INVALID_PATTERN = Pattern.compile("$^");
-        private static final int PATTERN_CACHE_MAX = 64;
-        private static final ConcurrentHashMap<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
 
         public MenuTitle {
             text = text != null ? text.trim() : "";
@@ -189,7 +182,7 @@ public final class ButtonModel {
 
         /** False for a regular expression with a mistake in it, which matches nothing. */
         public boolean isValid() {
-            return !text.isEmpty() && (!regex || compile() != null);
+            return !text.isEmpty() && (!regex || MenuRegex.of(text).isValid());
         }
 
         public boolean matches(String title) {
@@ -202,8 +195,7 @@ public final class ButtonModel {
                 }
                 return hasPageCandidate(title) && containsIgnoreCase(withoutPage(title), text);
             }
-            Pattern pattern = compile();
-            return pattern != null && pattern.matcher(title).find();
+            return MenuRegex.of(text).matches(title);
         }
 
         private static boolean hasPageCandidate(String title) {
@@ -228,24 +220,6 @@ public final class ButtonModel {
                 }
             }
             return false;
-        }
-
-        private Pattern compile() {
-            Pattern cached = PATTERN_CACHE.get(text);
-            if (cached != null) {
-                return cached == INVALID_PATTERN ? null : cached;
-            }
-            Pattern compiled;
-            try {
-                compiled = Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            } catch (PatternSyntaxException e) {
-                compiled = INVALID_PATTERN;
-            }
-            if (PATTERN_CACHE.size() >= PATTERN_CACHE_MAX) {
-                PATTERN_CACHE.clear();
-            }
-            PATTERN_CACHE.put(text, compiled);
-            return compiled == INVALID_PATTERN ? null : compiled;
         }
     }
 

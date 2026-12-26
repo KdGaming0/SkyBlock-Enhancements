@@ -12,12 +12,18 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLin
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.HorizontalScrollMode;
+import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;
 import eu.midnightdust.lib.config.MidnightConfigListWidget;
 import eu.midnightdust.lib.config.MidnightConfigScreen;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -139,7 +145,7 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     public static Comment inventoryButtonsHeader;
 
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
-    public static boolean enableInventoryButtons = true;
+    public static boolean enableInventoryButtons = false;
 
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static UiThemeMode menuTheme = UiThemeMode.TRANSPARENT;
@@ -228,15 +234,43 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
         entries.remove(modId + ":hideTextureErrors");
     }
 
-    /**
-     * Changes the theme from outside the config screen. While that screen is open in the background it
-     * keeps its own copy of every value, so there this is one more change to confirm with Done.
-     */
+    /** Changes the theme from outside the config screen, see {@link #saveValue}. */
     public static void setMenuTheme(UiThemeMode mode, boolean configScreenOpen) {
         menuTheme = mode;
-        EntryInfo entry = entries.get(SkyblockEnhancements.MOD_ID + ":menuTheme");
+        saveValue("menuTheme", mode, configScreenOpen);
+    }
+
+    /** Shows the Inventory Buttons from outside the config screen, see {@link #saveValue}. */
+    public static void turnOnInventoryButtons(boolean configScreenOpen) {
+        if (!enableInventoryButtons) {
+            enableInventoryButtons = true;
+            saveValue("enableInventoryButtons", true, configScreenOpen);
+        }
+    }
+
+    /**
+     * Saves that the Inventory Buttons are on while the config screen is open in the background, which would
+     * otherwise go back to the saved value if it is closed without Done. Its other changes stay unsaved.
+     */
+    public static void keepInventoryButtonsOn() {
+        Path file = configInstances.get(SkyblockEnhancements.MOD_ID).getJsonFilePath();
+        try {
+            JsonObject saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            saved.addProperty("enableInventoryButtons", true);
+            AtomicFiles.writeJson(file, saved);
+        } catch (IOException | RuntimeException e) {
+            SkyblockEnhancements.LOGGER.warn("Could not save that the inventory buttons are on", e);
+        }
+    }
+
+    /**
+     * While the config screen is open in the background it keeps its own copy of every value, so there
+     * this is one more change to confirm with Done.
+     */
+    private static void saveValue(String field, Object value, boolean configScreenOpen) {
+        EntryInfo entry = entries.get(SkyblockEnhancements.MOD_ID + ":" + field);
         if (entry != null) {
-            entry.setValue(mode);
+            entry.setValue(value);
         }
         if (!configScreenOpen) {
             write(SkyblockEnhancements.MOD_ID);

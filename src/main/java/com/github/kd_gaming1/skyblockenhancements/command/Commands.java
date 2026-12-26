@@ -92,6 +92,7 @@ public final class Commands {
                     "skyblock_enhancements.invbuttons.command.preset_not_found", requested));
             return 0;
         }
+        InventoryButtons.turnOn();
         ctx.getSource().sendFeedback(Component.translatable(
                 "skyblock_enhancements.invbuttons.command.preset_switched", switched.name()));
         return 1;

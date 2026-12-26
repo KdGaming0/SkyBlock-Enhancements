@@ -140,9 +140,7 @@ final class CustomIconTab {
         if (current == files) {
             return false;
         }
-        if (files != null) {
-            CustomIcons.release(); // A file may have been replaced by another picture.
-        }
+        CustomIcons.release(); // A file may have been added, or replaced by another picture.
         files = current;
         updateEntries();
         return true;

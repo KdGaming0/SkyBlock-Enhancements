@@ -12,6 +12,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -468,6 +469,42 @@ final class ButtonEditorSession {
         appendAndActivate(new Preset(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX), name, List.of(), buttons));
     }
 
+    /**
+     * Adds and activates a preset from somewhere else. Islands that another preset has stay there. If that
+     * leaves none, it is not activated: it was not made for everywhere, but would become the normal preset.
+     * It keeps its id if that is free, so that presets that switch to each other can be imported one by one.
+     */
+    void importPreset(Preset preset) {
+        Preset imported = withFreeId(preset).withAreas(
+                preset.areas().stream().filter(island -> data().presetFor(island) == null).toList());
+        append(imported, hasOnlyTakenIslands(preset) ? activePreset().id() : imported.id());
+    }
+
+    private Preset withFreeId(Preset preset) {
+        if (data().findById(preset.id()) == null) {
+            return preset;
+        }
+        String id = ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX);
+        SwitchPreset toItself = new SwitchPreset(preset.id());
+        List<ShortcutButton> buttons = new ArrayList<>();
+        for (ShortcutButton button : preset.buttons()) {
+            ShortcutButton updated = button;
+            for (ClickTrigger trigger : button.actions().keySet()) {
+                if (toItself.equals(button.actionFor(trigger))) {
+                    updated = updated.withAction(trigger, new SwitchPreset(id));
+                }
+            }
+            buttons.add(updated);
+        }
+        return preset.withId(id).withButtons(buttons);
+    }
+
+    /** Whether the preset is only for islands that other presets already have. */
+    boolean hasOnlyTakenIslands(Preset preset) {
+        return !preset.areas().isEmpty()
+                && preset.areas().stream().allMatch(island -> data().presetFor(island) != null);
+    }
+
     /** Can be called for every typed character: a run of renames is one undo step. */
     void renameActivePreset(String name) {
         String trimmed = name.trim();
@@ -535,9 +572,13 @@ final class ButtonEditorSession {
     }
 
     private void appendAndActivate(Preset preset) {
+        append(preset, preset.id());
+    }
+
+    private void append(Preset preset, String activePresetId) {
         List<Preset> presets = new ArrayList<>(data().presets());
         presets.add(preset);
-        push(data().withPresets(preset.id(), presets));
+        push(data().withPresets(activePresetId, presets));
         clearSelection();
     }
 

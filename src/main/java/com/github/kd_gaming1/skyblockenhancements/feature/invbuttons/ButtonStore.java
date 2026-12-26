@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Global JSON persistence for Inventory Buttons backed by {@link AtomicFiles}.
@@ -157,9 +158,14 @@ public final class ButtonStore {
      * that cannot be read is kept, and nothing is saved over it.
      */
     public void load() {
+        load(ButtonStore::createDefaultStoreData);
+    }
+
+    /** {@code firstLayout} is only asked for if nothing was ever saved. */
+    void load(Supplier<StoreData> firstLayout) {
         unreadable = false;
         if (Files.notExists(file)) {
-            setData(createDefaultStoreData());
+            setData(firstLayout.get());
             return;
         }
         try {

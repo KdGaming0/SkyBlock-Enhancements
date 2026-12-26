@@ -1,0 +1,271 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.ImportException;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.Problem;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.Result;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.SkyblockItemCatalog.Status;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiOptionRow;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+/**
+ * Shows what a share code or a layout of Inventory Buttons contains before it is added as a new preset.
+ * Every action is listed in full, since a code can come from anyone. If the clipboard has several presets,
+ * they are listed first, to choose one.
+ */
+final class ImportScreen extends PickerScreen {
+
+    private static final int PASTE_W = 38;
+
+    @FunctionalInterface
+    private interface Reader {
+        List<Result> read(ImportedIcons icons) throws ImportException;
+    }
+
+    private final boolean fromClipboard;
+    private final UnaryOperator<String> presetName;
+    private final Predicate<Preset> hasOnlyTakenIslands;
+    private final Consumer<Preset> onImport;
+
+    private Reader reader;
+    /** Empty if there is a {@link #problem}. */
+    private List<Result> results = List.of();
+    /** The chosen one of {@link #results}, or null if there are none. */
+    private Result result;
+    private Problem problem;
+
+    /** The SkyBlock items that {@link #result} was read with. */
+    private List<SkyblockItemCatalog.Entry> items = List.of();
+    private Map<String, SkyblockIcon> iconsById = Map.of();
+    private boolean waiting;
+
+    /** Reads the clipboard if {@code layout} is null. */
+    ImportScreen(
+            Screen parent,
+            InventoryButtonsMod.Layout layout,
+            UnaryOperator<String> presetName,
+            Predicate<Preset> hasOnlyTakenIslands,
+            Consumer<Preset> onImport) {
+        super(parent, text("import.title"), text("import.name"), text("import.confirm"));
+        this.fromClipboard = layout == null;
+        this.presetName = presetName;
+        this.hasOnlyTakenIslands = hasOnlyTakenIslands;
+        this.onImport = onImport;
+        if (layout == null) {
+            readClipboard();
+        } else {
+            reader = icons -> List.of(InventoryButtonsMod.read(layout, icons));
+            read();
+            query = layout.name();
+        }
+    }
+
+    // ── Reading ────────────────────────────────────────────────────────────────
+
+    private void readClipboard() {
+        CustomIcons.release(); // Missing pictures may have been added since the last time.
+        String text = Minecraft.getInstance().keyboardHandler.getClipboard();
+        reader = icons -> ButtonImportExport.parseAll(text, icons);
+        result = null;
+        read();
+        query = nameOf(result);
+    }
+
+    private void paste() {
+        readClipboard();
+        searchField.setValue(query);
+        rebuildList(false);
+    }
+
+    /** What the preset is called unless the player types something else. */
+    private String nameOf(Result of) {
+        if (of != null && of.name() != null) {
+            return of.name();
+        }
+        List<Result> unnamed = results.stream().filter(other -> other.name() == null).toList();
+        return unnamed.size() > 1
+                ? text("import.default_name.numbered", unnamed.indexOf(of) + 1).getString()
+                : text("import.default_name").getString();
+    }
+
+    private void choose(Result chosen) {
+        result = chosen;
+        updateWaiting();
+        searchField.setValue(nameOf(chosen));
+        rebuildList(true);
+    }
+
+    private void read() {
+        SkyblockItemCatalog catalog = SkyblockItemCatalog.get();
+        if (catalog.items() != items) {
+            items = catalog.items();
+            iconsById = new HashMap<>();
+            items.forEach(item -> iconsById.put(item.icon().skyblockId(), item.icon()));
+        }
+        // The same text gives the same presets again. An immutable list cannot be searched for null.
+        int chosen = result != null ? Math.max(0, results.indexOf(result)) : 0;
+        problem = null;
+        try {
+            results = reader.read(new ImportedIcons(SkyblockItemCatalog::isMinecraftItem, iconsById::get));
+            result = results.get(Math.min(chosen, results.size() - 1));
+        } catch (ImportException e) {
+            results = List.of();
+            result = null;
+            problem = e.problem();
+        }
+        updateWaiting();
+    }
+
+    private void updateWaiting() {
+        if (maybeHasSkyblockIcons()) {
+            SkyblockItemCatalog.get().ensureLoaded();
+        }
+        waiting = isLoadingItems();
+    }
+
+    private boolean maybeHasSkyblockIcons() {
+        return result != null && result.maybeSkyblockIcons();
+    }
+
+    /** The saved items are good enough while it checks for newer ones. */
+    private boolean isLoadingItems() {
+        SkyblockItemCatalog catalog = SkyblockItemCatalog.get();
+        return maybeHasSkyblockIcons() && catalog.items().isEmpty() && catalog.status() == Status.LOADING;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (maybeHasSkyblockIcons() && SkyblockItemCatalog.get().items() != items) {
+            read();
+            rebuildList(true);
+        } else if (waiting != isLoadingItems()) {
+            waiting = !waiting;
+            rebuildList(true);
+        }
+    }
+
+    // ── List ───────────────────────────────────────────────────────────────────
+
+    @Override
+    int searchControlsWidth() {
+        return fromClipboard ? PASTE_W : 0;
+    }
+
+    @Override
+    void addSearchControls(int x, int y) {
+        if (fromClipboard) {
+            UiButton paste = addRenderableWidget(new UiButton(
+                    THEME, Variant.NEUTRAL, x, y, PASTE_W, UiTheme.CONTROL_H, text("import.paste"),
+                    this::paste));
+            paste.setTooltip(Tooltip.create(text("import.paste_tip")));
+        }
+    }
+
+    /** The list does not depend on the name. */
+    @Override
+    void onTyped() {
+        updateConfirm();
+    }
+
+    @Override
+    void addRows() {
+        if (result == null) {
+            addHint(text("import.problem." + problem.name().toLowerCase(Locale.ROOT)));
+            if (fromClipboard) {
+                addHint(text("import.help"));
+            }
+            return;
+        }
+        if (results.size() > 1) {
+            addGroup(text("import.found", results.size()));
+            for (Result found : results) {
+                UiOptionRow row = addRow(newRow(
+                        UiOptionRow.HEIGHT, Component.literal(nameOf(found)), describe(found), false,
+                        _ -> choose(found)));
+                row.setSelected(found == result);
+            }
+            addGap();
+            addGroup(text("import.content"));
+        }
+        if (waiting) {
+            addHint(text("import.loading"));
+        }
+        if (hasOnlyTakenIslands.test(result.preset())) {
+            addHint(text("import.islands_taken"));
+        }
+        for (ShortcutButton button : result.preset().buttons()) {
+            List<Component> actions = ButtonRenderer.describeActions(button, this::presetNameOf);
+            if (actions.isEmpty()) {
+                addButtonRow(button, text("import.no_action"));
+            }
+            actions.forEach(action -> addButtonRow(button, action));
+        }
+    }
+
+    /** The imported preset is not in the editor yet, but its buttons can switch to it. */
+    private String presetNameOf(String presetId) {
+        return result.preset().id().equals(presetId) ? nameOf(result) : presetName.apply(presetId);
+    }
+
+    private void addButtonRow(ShortcutButton button, Component action) {
+        UiListRow row = addRow(newListRow(ButtonIcons.graphic(button.icon()), action, iconInfo(button)));
+        MutableComponent tip = Component.empty();
+        String label = ButtonRenderer.shortLabel(button);
+        if (!label.isEmpty()) {
+            tip.append(label).append("\n");
+        }
+        row.setTooltip(Tooltip.create(tip.append(action)));
+        row.active = false; // Only there to read.
+    }
+
+    private Component iconInfo(ShortcutButton button) {
+        if (button.icon() instanceof CustomImageIcon(var fileName) && CustomIcons.get(fileName) == null) {
+            return text("import.picture_missing");
+        }
+        return !waiting && result.replacedIcons().contains(button.id())
+                ? text("import.icon_replaced")
+                : Component.empty();
+    }
+
+    @Override
+    Component info() {
+        return result == null ? Component.empty() : describe(result);
+    }
+
+    private static Component describe(Result result) {
+        return text(
+                "import.info",
+                text("import.source." + result.source().name().toLowerCase(Locale.ROOT)),
+                result.preset().buttons().size());
+    }
+
+    @Override
+    boolean canConfirm() {
+        return result != null && !waiting;
+    }
+
+    @Override
+    void confirm() {
+        String name = query.isBlank() ? text("import.default_name").getString() : query.strip();
+        onImport.accept(result.preset().withName(name));
+    }
+}

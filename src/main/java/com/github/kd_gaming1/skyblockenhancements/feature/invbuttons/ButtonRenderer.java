@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
@@ -245,7 +246,7 @@ public final class ButtonRenderer {
             if (action == null) {
                 continue;
             }
-            Component summary = describeAction(action, presetName);
+            Component summary = describeAction(action, presetName, ButtonRenderer::truncate);
             if (summary == null) {
                 continue;
             }
@@ -263,24 +264,49 @@ public final class ButtonRenderer {
         return List.copyOf(lines);
     }
 
+    /** What the button does, in full and without colors. Actions that are not filled in are left out. */
+    static List<Component> describeActions(ShortcutButton button, UnaryOperator<String> presetName) {
+        boolean leftOnly = button.actions().keySet().equals(Set.of(ClickTrigger.LEFT));
+        List<Component> lines = new ArrayList<>();
+        button.actions().forEach((trigger, action) -> {
+            Component summary = describeAction(action, presetName, UnaryOperator.identity());
+            if (summary != null) {
+                String prefix = leftOnly ? "" : Component.translatable(triggerKey(trigger)).getString() + ": ";
+                lines.add(Component.literal(prefix + summary.getString()));
+            }
+        });
+        return lines;
+    }
+
+    /** The label on one short line, so that a shared one cannot push the actions out of a tooltip. */
+    static String shortLabel(ShortcutButton button) {
+        return truncate(ButtonActions.toReadable(button.label()).replace('\n', ' ').strip());
+    }
+
     /** Why the button cannot do something. */
     static Component problem(String key, Object... args) {
         return Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key, args)
                 .withStyle(ChatFormatting.RED);
     }
 
-    private static Component describeAction(ButtonAction action, UnaryOperator<String> presetName) {
+    private static Component describeAction(
+            ButtonAction action, UnaryOperator<String> presetName, UnaryOperator<String> shorten) {
         return switch (action) {
-            case RunCommand(var cmd) -> cmd.isBlank()
-                    ? null
-                    : Component.literal(truncate(cmd)).withStyle(ChatFormatting.GRAY);
+            case RunCommand(var command) -> {
+                String cmd = ButtonActions.toReadableCommand(command);
+                yield cmd.isEmpty() ? null : Component.literal(shorten.apply(cmd)).withStyle(ChatFormatting.GRAY);
+            }
             case CopyText(var text) -> text.isBlank()
                     ? null
-                    : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.copy", truncate(text))
+                    : Component.translatable(
+                                    "skyblock_enhancements.invbuttons.tooltip.action.copy",
+                                    shorten.apply(ButtonActions.toReadable(text)))
                             .withStyle(ChatFormatting.GRAY);
             case OpenUrl(var url) -> url.isBlank()
                     ? null
-                    : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.url", truncate(url))
+                    : Component.translatable(
+                                    "skyblock_enhancements.invbuttons.tooltip.action.url",
+                                    shorten.apply(ButtonActions.toReadable(url)))
                             .withStyle(ChatFormatting.AQUA);
             case SwitchPreset(var presetId) -> {
                 String name = presetName.apply(presetId);

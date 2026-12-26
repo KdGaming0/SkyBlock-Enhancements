@@ -172,6 +172,23 @@ public final class ButtonActions {
         return StringUtil.trimChatMessage(StringUtil.filterText(firstLine(raw)).trim());
     }
 
+    /**
+     * {@code raw} for showing it to the player, without what would hide or reorder a part of it: the font
+     * leaves out color codes with the letter after them, but only the {@code §} is removed when sending.
+     */
+    static String toReadable(String raw) {
+        return StringUtil.filterText(raw, true)
+                .codePoints()
+                .filter(c -> Character.getType(c) != Character.FORMAT)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString();
+    }
+
+    /** Like {@link #toReadable}, for a command or chat message, which ends at the first line break. */
+    static String toReadableCommand(String raw) {
+        return toReadable(firstLine(raw)).trim();
+    }
+
     private static String firstLine(String input) {
         if (input.isEmpty()) {
             return "";

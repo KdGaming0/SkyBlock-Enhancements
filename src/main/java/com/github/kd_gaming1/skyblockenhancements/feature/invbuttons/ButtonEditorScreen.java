@@ -740,6 +740,15 @@ public final class ButtonEditorScreen extends UiScreen {
         refresh();
     }
 
+    /** From the clipboard, or from a layout of Inventory Buttons. */
+    void openImport(InventoryButtonsMod.Layout layout) {
+        minecraft.gui.setScreen(new ImportScreen(
+                this, layout, session::presetDisplayName, session::hasOnlyTakenIslands, preset -> {
+                    session.importPreset(preset);
+                    presetPanelOpen = true;
+                }));
+    }
+
     /** Asks first, since a preset can be a lot of work and Undo is gone once the editor closes. */
     void deletePreset() {
         minecraft.gui.setScreen(new ConfirmScreen(
@@ -753,6 +762,11 @@ public final class ButtonEditorScreen extends UiScreen {
                 text("delete_preset_message"),
                 text("delete"),
                 CommonComponents.GUI_CANCEL));
+    }
+
+    void exportPreset() {
+        minecraft.keyboardHandler.setClipboard(ButtonImportExport.export(session.activePreset()));
+        HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
     }
 
     void switchTheme() {
@@ -829,6 +843,9 @@ public final class ButtonEditorScreen extends UiScreen {
 
     void saveAndClose() {
         InventoryButtons.saveLayout(session.data(), session.openedPresetId());
+        if (parent instanceof MidnightConfigScreen) {
+            SkyblockEnhancementsConfig.keepInventoryButtonsOn();
+        }
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
         minecraft.gui.setScreen(parent);
     }

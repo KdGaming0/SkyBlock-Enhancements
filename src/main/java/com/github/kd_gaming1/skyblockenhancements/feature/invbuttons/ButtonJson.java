@@ -474,7 +474,7 @@ public final class ButtonJson {
         return values;
     }
 
-    private static String getString(JsonObject obj, String key, String fallback) {
+    static String getString(JsonObject obj, String key, String fallback) {
         JsonElement el = obj.get(key);
         if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
             return el.getAsString();
@@ -482,7 +482,7 @@ public final class ButtonJson {
         return fallback;
     }
 
-    private static int getInt(JsonObject obj, String key, int fallback) {
+    static int getInt(JsonObject obj, String key, int fallback) {
         Integer value = getNullableInt(obj, key);
         return value != null ? value : fallback;
     }
@@ -499,7 +499,7 @@ public final class ButtonJson {
         return null;
     }
 
-    private static boolean getBoolean(JsonObject obj, String key, boolean fallback) {
+    static boolean getBoolean(JsonObject obj, String key, boolean fallback) {
         JsonElement el = obj.get(key);
         if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean()) {
             return el.getAsBoolean();
