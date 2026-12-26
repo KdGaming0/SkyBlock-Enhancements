@@ -55,4 +55,20 @@ class InventoryButtonsTest {
         assertNull(ButtonActions.parseSafeHttpUri(""));
         assertNull(ButtonActions.parseSafeHttpUri(null));
     }
+
+    @Test
+    void linksWithoutASchemeUseHttps() {
+        assertEquals("https://wiki.hypixel.net/Main_Page",
+                ButtonActions.parseSafeHttpUri("wiki.hypixel.net/Main_Page").toString());
+        assertTrue(ButtonActions.isUsableLink("sky.shiiyu.moe/stats/{player}"));
+        assertFalse(ButtonActions.isUsableLink("mailto:someone@example.com"));
+        assertFalse(ButtonActions.isUsableLink("/Main_Page"));
+    }
+
+    @Test
+    void chatMessagesAreOneCleanLineOfAtMost256Characters() {
+        assertEquals("/warp hub", ButtonActions.toChatMessage("  /warp hub \n/warp home"));
+        assertEquals("aclick", ButtonActions.toChatMessage("\u00A7aclick"));
+        assertEquals(256, ButtonActions.toChatMessage("x".repeat(300)).length());
+    }
 }

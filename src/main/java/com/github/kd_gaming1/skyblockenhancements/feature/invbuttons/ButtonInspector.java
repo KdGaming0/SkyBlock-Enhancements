@@ -175,7 +175,7 @@ final class ButtonInspector {
                     addTextValue(builder, selected, kind, "https://sky.shiiyu.moe/stats/{player}", value);
             case OpenUrl(var url) -> addTextValue(builder, selected, kind, "https://wiki.hypixel.net", url);
             case SwitchPreset(var presetId) -> builder.dropdown(
-                    Component.literal(session.presetDisplayName(presetId)), "value.switch_preset",
+                    presetLabel(presetId), "value.switch_preset",
                     () -> session.data().presets().stream()
                             .map(preset -> choice(
                                     Component.literal(preset.name()),
@@ -203,10 +203,19 @@ final class ButtonInspector {
         builder.nextRow();
     }
 
+    private Component presetLabel(String presetId) {
+        String name = session.presetDisplayName(presetId);
+        return name != null
+                ? Component.literal(name)
+                : Component.translatable("skyblock_enhancements.invbuttons.tooltip.missing_preset")
+                        .withColor(ButtonEditorScreen.THEME.colors().danger() & 0xFFFFFF);
+    }
+
     private void addTextValue(
             SidebarBuilder builder, ShortcutButton selected, ActionKind kind, String placeholder, String value) {
         ClickTrigger trigger = activeTrigger;
-        builder.field(
+        UiTextField[] field = new UiTextField[1];
+        field[0] = builder.field(
                 text("action_value"),
                 builder.controlX(),
                 builder.controlW(),
@@ -214,9 +223,17 @@ final class ButtonInspector {
                 256,
                 value,
                 "value." + kind.name().toLowerCase(Locale.ROOT),
-                updated -> session.editSelected(
-                        "action:" + selected.id() + ":" + trigger,
-                        button -> button.withAction(trigger, textAction(kind, updated))));
+                updated -> {
+                    session.editSelected(
+                            "action:" + selected.id() + ":" + trigger,
+                            button -> button.withAction(trigger, textAction(kind, updated)));
+                    field[0].setInvalid(isUnusable(kind, updated));
+                });
+        field[0].setInvalid(isUnusable(kind, value));
+    }
+
+    private static boolean isUnusable(ActionKind kind, String value) {
+        return kind == ActionKind.OPEN_URL && !value.isBlank() && !ButtonActions.isUsableLink(value);
     }
 
     private void addAppearance(SidebarBuilder builder, ShortcutButton selected) {

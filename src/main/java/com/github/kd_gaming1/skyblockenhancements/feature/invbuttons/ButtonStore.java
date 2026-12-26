@@ -63,16 +63,20 @@ public final class ButtonStore {
 
     /** Matches a preset by exact ID first, then case-insensitive display name. */
     public Preset findPreset(String idOrName) {
+        return findPreset(data.presets(), idOrName);
+    }
+
+    static Preset findPreset(List<Preset> presets, String idOrName) {
         if (idOrName == null || idOrName.isBlank()) {
             return null;
         }
         String query = idOrName.trim();
-        for (Preset preset : data.presets()) {
+        for (Preset preset : presets) {
             if (preset.id().equals(query)) {
                 return preset;
             }
         }
-        for (Preset preset : data.presets()) {
+        for (Preset preset : presets) {
             if (preset.name().equalsIgnoreCase(query) || preset.id().equalsIgnoreCase(query)) {
                 return preset;
             }

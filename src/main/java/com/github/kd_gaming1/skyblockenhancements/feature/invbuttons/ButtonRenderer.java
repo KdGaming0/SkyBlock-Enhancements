@@ -166,7 +166,10 @@ public final class ButtonRenderer {
         return out;
     }
 
-    /** {@code presetName} turns a preset id into its name, which may only exist in the editor so far. */
+    /**
+     * {@code presetName} turns a preset id into its name, which may only exist in the editor so far, or
+     * into null if there is no such preset.
+     */
     static List<Component> buildTooltip(ShortcutButton button, UnaryOperator<String> presetName) {
         List<Component> lines = new ArrayList<>(button.actions().size() + 1);
         if (!button.label().isBlank()) {
@@ -217,12 +220,14 @@ public final class ButtonRenderer {
                     ? null
                     : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.url", truncate(url))
                             .withStyle(ChatFormatting.AQUA);
-            case SwitchPreset(var presetId) -> presetId.isBlank()
-                    ? null
-                    : Component.translatable(
-                                    "skyblock_enhancements.invbuttons.tooltip.action.preset",
-                                    presetName.apply(presetId))
-                            .withStyle(ChatFormatting.GOLD);
+            case SwitchPreset(var presetId) -> {
+                String name = presetName.apply(presetId);
+                yield name == null
+                        ? Component.translatable("skyblock_enhancements.invbuttons.tooltip.missing_preset")
+                                .withStyle(ChatFormatting.RED)
+                        : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.preset", name)
+                                .withStyle(ChatFormatting.GOLD);
+            }
             case OpenScreen(var target) -> Component.translatable(
                             "skyblock_enhancements.invbuttons.tooltip.action.screen",
                             ButtonActions.screenTargetLabel(target))

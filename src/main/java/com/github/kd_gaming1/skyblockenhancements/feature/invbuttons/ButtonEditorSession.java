@@ -491,13 +491,10 @@ final class ButtonEditorSession {
                 .orElse("");
     }
 
+    /** The name of a preset, or null if it does not exist, such as after deleting it. */
     String presetDisplayName(String presetId) {
-        for (Preset preset : data().presets()) {
-            if (preset.id().equals(presetId)) {
-                return preset.name();
-            }
-        }
-        return presetId.isBlank() ? "-" : presetId;
+        Preset preset = ButtonStore.findPreset(data().presets(), presetId);
+        return preset != null ? preset.name() : null;
     }
 
     private void appendAndActivate(Preset preset) {

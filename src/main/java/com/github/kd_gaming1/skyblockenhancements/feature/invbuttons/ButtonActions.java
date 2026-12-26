@@ -28,6 +28,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.StringUtil;
 
 /** Runs the action bound to a clicked button. Each click performs exactly one action. */
 public final class ButtonActions {
@@ -93,17 +94,29 @@ public final class ButtonActions {
                 if (uri != null) {
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
                     ConfirmLinkScreen.confirmLinkNow(screen, uri, false);
+                } else {
+                    showProblem(button.id(), "invalid_link");
                 }
             }
             case SwitchPreset(var presetId) -> {
                 if (InventoryButtons.switchPreset(presetId) != null) {
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
+                } else {
+                    showProblem(button.id(), "choose_preset");
                 }
             }
             case OpenScreen(var target) -> openSbeScreen(target);
             case ToggleSetting(var setting) -> toggleSafeSetting(button.id(), setting);
             case UnknownAction _ -> {}
         }
+    }
+
+    private static void showProblem(String buttonId, String key) {
+        HudFeedback.playClick(false);
+        InventoryButtons.showButtonFeedback(
+                buttonId,
+                Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key)
+                        .withStyle(ChatFormatting.RED));
     }
 
     /**
@@ -117,7 +130,15 @@ public final class ButtonActions {
         return template.replace("{player}", safeName);
     }
 
-    /** Parses {@code raw} as an {@code http} or {@code https} URI, returning {@code null} otherwise. */
+    /** Whether a link typed in the editor opens something. */
+    static boolean isUsableLink(String template) {
+        return parseSafeHttpUri(resolvePlaceholders(template, "Player")) != null;
+    }
+
+    /**
+     * Parses {@code raw} as an {@code http} or {@code https} URI, returning {@code null} otherwise. A link
+     * without a scheme, such as {@code wiki.hypixel.net}, gets {@code https}.
+     */
     public static URI parseSafeHttpUri(String raw) {
         if (raw == null) {
             return null;
@@ -128,6 +149,9 @@ public final class ButtonActions {
         }
         try {
             URI uri = new URI(trimmed);
+            if (uri.getScheme() == null) {
+                uri = new URI("https://" + trimmed);
+            }
             String scheme = uri.getScheme();
             if (scheme == null
                     || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
@@ -194,7 +218,7 @@ public final class ButtonActions {
         if (raw == null) {
             return false;
         }
-        String singleLine = stripNewlines(raw).trim();
+        String singleLine = toChatMessage(raw);
         if (singleLine.isEmpty()) {
             return false;
         }
@@ -212,6 +236,11 @@ public final class ButtonActions {
             connection.sendChat(singleLine);
         }
         return true;
+    }
+
+    /** Like the vanilla chat screen: the server disconnects players who send anything longer or with other characters. */
+    static String toChatMessage(String raw) {
+        return StringUtil.trimChatMessage(StringUtil.filterText(stripNewlines(raw)).trim());
     }
 
     private static String stripNewlines(String input) {

@@ -245,14 +245,10 @@ public final class InventoryButtons {
         };
     }
 
+    /** The name of a preset, or null if it does not exist. */
     static String resolvePresetDisplayName(String presetIdOrName) {
-        if (store != null) {
-            Preset preset = store.findPreset(presetIdOrName);
-            if (preset != null) {
-                return preset.name();
-            }
-        }
-        return presetIdOrName != null ? presetIdOrName : "";
+        Preset preset = store != null ? store.findPreset(presetIdOrName) : null;
+        return preset != null ? preset.name() : null;
     }
 
     private static List<ResolvedButton> resolveForScreen(

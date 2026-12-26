@@ -212,6 +212,9 @@
 
   "skyblock_enhancements.invbuttons.tooltip.unsupported": "Unsupported action (newer version)",
   "skyblock_enhancements.invbuttons.tooltip.copied": "Copied!",
+  "skyblock_enhancements.invbuttons.tooltip.missing_preset": "Missing preset",
+  "skyblock_enhancements.invbuttons.tooltip.choose_preset": "Choose another preset in the button editor",
+  "skyblock_enhancements.invbuttons.tooltip.invalid_link": "Invalid link. Change it in the button editor.",
   "skyblock_enhancements.invbuttons.tooltip.toggled_on": "%s: Enabled",
   "skyblock_enhancements.invbuttons.tooltip.toggled_off": "%s: Disabled",
   "skyblock_enhancements.invbuttons.tooltip.trigger.left": "Left",
