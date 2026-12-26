@@ -1,19 +1,29 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.IconFilter.Section;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiModal;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -26,74 +36,86 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 public final class IconPickerScreen extends UiScreen {
 
     private static final UiTheme THEME = ButtonEditorScreen.THEME;
-    private static final int SLOT = UiTheme.SLOT_SIZE;
+    private static final int SLOT = IconGrid.SLOT;
     private static final int MAX_COLUMNS = 18;
     private static final int MAX_ROWS = 9;
     /** Space beside the slots for the frame and the scrollbar, and above and below them for the controls. */
     private static final int SIDE_SPACE = 2 * UiModal.PADDING + 3 + UiScrollArea.SCROLLBAR_W;
-    private static final int CONTROL_SPACE = UiModal.HEADER_H + 20 + 26;
+    private static final int TABS_H = UiTheme.CONTROL_H + UiTheme.GAP;
+    private static final int FILTER_H = UiTheme.CONTROL_H + UiTheme.GAP;
+    private static final int CONTROL_SPACE = UiModal.HEADER_H + TABS_H + FILTER_H + 20 + 26;
 
     private static final int HELD_W = 116;
     private static final int DYE_W = 84;
     /** Where the color picker starts for undyed leather. */
     private static final int LEATHER_COLOR = 0xA06540;
+    private static final int MAX_SORT_W = 88;
+    private static final Component SHOW_LABEL = text("show");
+    private static final Component SORT_LABEL = text("sort");
+
+    // Kept until the game closes.
+    private static final IconFilter SKYBLOCK_FILTER = new IconFilter(false);
+    private static final IconFilter VANILLA_FILTER = new IconFilter(true);
+
     private static final Component DYE_LABEL = text("dye");
 
-    /** Lazily bakes {@link ItemStack}s only for items actually scrolled into view. */
-    private static final class ItemEntry {
-        final Item item;
-        final String id;
-        final String searchText;
-        private ItemStack preview;
-
-        ItemEntry(Item item, String id, String searchText) {
-            this.item = item;
-            this.id = id;
-            this.searchText = searchText;
-        }
-
-        ItemStack preview() {
-            if (preview == null) {
-                preview = new ItemStack(item);
-            }
-            return preview;
-        }
+    private enum Tab {
+        SKYBLOCK,
+        VANILLA,
+        CUSTOM
     }
 
     private final Screen parent;
     private final Consumer<IconSpec> onSelect;
     private final IconSpec current;
 
-    private List<ItemEntry> allItems = List.of();
-    private List<ItemEntry> filtered = List.of();
-    private Component countText = Component.empty();
+    private final SkyblockItemCatalog catalog = SkyblockItemCatalog.get();
+    private final CustomIconTab customTab = new CustomIconTab(this::pickHead);
+    private Tab tab;
 
-    /** Null until an item is picked, if the current icon is not a plain vanilla item. */
-    private String selectedItemId;
+    private VanillaIcons vanilla;
+    private List<IconEntry> skyblockEntries = List.of();
+    /** What the entries were made from, to notice when it changes. */
+    private List<SkyblockItemCatalog.Entry> shownCatalogItems = List.of();
+    private SkyblockItemCatalog.Status shownStatus;
+    /** Whether the result of the refresh button is shown. */
+    private boolean refreshed;
+    private int matches;
+    private Component info = Component.empty();
+    private long iconGeneration = ButtonIcons.getCacheGeneration();
+
+    /** The item without the changes below. Null until one is picked, if the current icon is not from a tab. */
+    private IconSpec picked;
     private boolean glint;
     private Integer dyeColor;
     private String searchQuery = "";
-    private ItemStack previewStack = ItemStack.EMPTY;
+    private UiGraphic preview;
 
     private UiModal modal;
-    private ItemGrid grid;
+    private IconGrid grid;
+    private int rows;
+    private UiSegmentedControl tabs;
     private UiTextField searchField;
+    private UiButton refreshButton;
+    private UiButton groupsButton;
+    private UiButton sortButton;
+    private int sortLabelX;
+    private UiButton heldButton;
+    private UiButton glintButton;
     private UiButton dyeButton;
     private UiButton removeDyeButton;
+    private final UiPopupMenu popup = new UiPopupMenu(THEME);
     private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("dye"));
     private UiButton selectButton;
+    private Component refreshTip;
     private int dyeLabelX;
     private int footerY;
 
@@ -102,10 +124,24 @@ public final class IconPickerScreen extends UiScreen {
         this.parent = parent;
         this.onSelect = onSelect;
         this.current = current;
-        if (current instanceof VanillaIcon(var itemId, boolean currentGlint, var currentDye)) {
-            selectedItemId = itemId;
-            glint = currentGlint;
-            dyeColor = currentDye;
+        switch (current) {
+            case VanillaIcon icon -> pick(icon);
+            case SkyblockIcon icon when !icon.skyblockId().isEmpty() -> pick(icon);
+            case CustomImageIcon icon -> pick(icon);
+            case SkullIcon icon -> {
+                pick(icon);
+                customTab.setHead(icon);
+            }
+            case null, default -> {}
+        }
+        tab = switch (picked) {
+            case SkyblockIcon _ -> Tab.SKYBLOCK;
+            case CustomImageIcon _, SkullIcon _ -> Tab.CUSTOM;
+            case null, default -> Tab.VANILLA;
+        };
+        if (current instanceof VanillaIcon icon) {
+            glint = icon.glint();
+            dyeColor = icon.dyeColor();
         }
     }
 
@@ -114,25 +150,55 @@ public final class IconPickerScreen extends UiScreen {
     @Override
     protected void init() {
         colorPicker.close();
-        if (allItems.isEmpty()) {
-            allItems = loadVanillaItems();
+        popup.close();
+        if (vanilla == null) {
+            vanilla = VanillaIcons.load(minecraft);
         }
+        catalog.ensureLoaded();
+        readCatalog();
+        customTab.readFiles();
         int columns = Math.clamp((width - 24 - SIDE_SPACE) / SLOT, 9, MAX_COLUMNS);
-        int rows = Math.clamp((height - 24 - CONTROL_SPACE) / SLOT, 4, MAX_ROWS);
+        rows = Math.clamp((height - 24 - CONTROL_SPACE) / SLOT, 4, MAX_ROWS);
         modal = UiModal.centered(width, height, columns * SLOT + SIDE_SPACE, rows * SLOT + CONTROL_SPACE);
         footerY = modal.y() + modal.h() - UiModal.PADDING - UiTheme.CONTROL_H;
 
+        addTabs();
         addSearchRow();
-        addGrid(columns, rows);
+        addFilterRow();
+        addGrid(columns);
         addFooter();
+        updateTab();
         updateControls();
         setInitialFocus(searchField);
     }
 
+    private void addTabs() {
+        List<Segment> segments = Arrays.stream(Tab.values())
+                .map(value -> new Segment(text("tab." + value.name().toLowerCase(Locale.ROOT))))
+                .toList();
+        tabs = addRenderableWidget(new UiSegmentedControl(
+                THEME,
+                modal.x() + UiModal.PADDING,
+                modal.y() + UiModal.HEADER_H,
+                modal.w() - 2 * UiModal.PADDING,
+                UiTheme.CONTROL_H,
+                text("tabs"),
+                segments,
+                tab.ordinal(),
+                index -> openTab(Tab.values()[index])));
+    }
+
+    private void openTab(Tab newTab) {
+        tab = newTab;
+        updateTab();
+        applyFilter();
+        grid.scrollToSelected();
+    }
+
     private void addSearchRow() {
-        int y = modal.y() + UiModal.HEADER_H;
+        int y = modal.y() + UiModal.HEADER_H + TABS_H;
         int x = modal.x() + UiModal.PADDING;
-        int searchW = modal.w() - 2 * UiModal.PADDING - HELD_W - UiTheme.GAP;
+        int searchW = searchWidth();
         searchField = new UiTextField(
                 x, y, searchW, UiTheme.CONTROL_H, text("search"), text("search"), true);
         searchField.setMaxLength(64);
@@ -144,8 +210,14 @@ public final class IconPickerScreen extends UiScreen {
         });
         addRenderableWidget(searchField);
 
+        refreshTip = null;
+        refreshButton = addRenderableWidget(new UiButton(
+                        THEME, Variant.NEUTRAL, x + searchW - UiTheme.CONTROL_H, y, UiTheme.CONTROL_H,
+                        UiTheme.CONTROL_H, text("refresh"), this::refreshCatalog)
+                .withIcon(THEME.icon("refresh")));
+
         ItemStack held = heldStack();
-        UiButton heldButton = new UiButton(
+        heldButton = new UiButton(
                         THEME, Variant.NEUTRAL, x + searchW + UiTheme.GAP, y, HELD_W, UiTheme.CONTROL_H,
                         text("use_held"), this::captureHeldItem)
                 .withItem(held);
@@ -153,17 +225,175 @@ public final class IconPickerScreen extends UiScreen {
         heldButton.setSilent(); // Plays its own sound.
         setTip(heldButton, held.isEmpty() ? "use_held_empty" : "use_held");
         addRenderableWidget(heldButton);
+        addRenderableWidget(customTab.createFolderButton(x + searchW + UiTheme.GAP, y, HELD_W));
     }
 
-    private void addGrid(int columns, int rows) {
+    private void addFilterRow() {
+        int x = modal.x() + UiModal.PADDING;
+        int y = searchField.getY() + FILTER_H;
+        int right = modal.x() + modal.w() - UiModal.PADDING;
+        int groupsX = x + 1 + font.width(SHOW_LABEL) + 5;
+        int sortLabelW = font.width(SORT_LABEL) + 5;
+        int room = right - groupsX - 8 - sortLabelW;
+        int sortW = Math.min(MAX_SORT_W, room * 2 / 5);
+        groupsButton = addRenderableWidget(new UiButton(
+                        THEME, Variant.NEUTRAL, groupsX, y, room - sortW, UiTheme.CONTROL_H, Component.empty(),
+                        this::openGroups)
+                .asDropdown());
+        setTip(groupsButton, "groups");
+        sortButton = addRenderableWidget(new UiButton(
+                        THEME, Variant.NEUTRAL, right - sortW, y, sortW, UiTheme.CONTROL_H, Component.empty(),
+                        this::openSorting)
+                .asDropdown());
+        setTip(sortButton, "sort");
+        sortLabelX = right - sortW - sortLabelW;
+    }
+
+    /** Null on the Custom tab, which has no groups. */
+    private IconFilter filter() {
+        return switch (tab) {
+            case SKYBLOCK -> SKYBLOCK_FILTER;
+            case VANILLA -> VANILLA_FILTER;
+            case CUSTOM -> null;
+        };
+    }
+
+    private List<IconEntry.Group> groups() {
+        return tab == Tab.SKYBLOCK ? SkyblockGroup.headings() : vanilla.groups();
+    }
+
+    private void openGroups() {
+        popup.openChecklist(font, groupsButton, this::groupItems, width, height);
+    }
+
+    private List<UiPopupMenu.Item> groupItems() {
+        IconFilter filter = filter();
+        List<IconEntry.Group> groups = groups();
+        List<UiPopupMenu.Item> items = new ArrayList<>();
+        items.add(UiPopupMenu.Item.option(text("groups.all"), filter.showsAll(), () -> {
+            filter.showAll();
+            onFilterChanged();
+        }));
+        for (IconEntry.Group group : groups) {
+            UiPopupMenu.Item item = UiPopupMenu.Item.check(group.name(), filter.isChosen(group), () -> {
+                filter.toggle(group, groups);
+                onFilterChanged();
+            });
+            items.add(items.size() == 1 ? item.withDivider() : item);
+        }
+        return items;
+    }
+
+    private void openSorting() {
+        IconFilter filter = filter();
+        popup.open(
+                font,
+                sortButton,
+                List.of(sortItem(filter, tab == Tab.VANILLA), sortItem(filter, tab != Tab.VANILLA)),
+                width,
+                height);
+    }
+
+    private UiPopupMenu.Item sortItem(IconFilter filter, boolean byRank) {
+        return UiPopupMenu.Item.option(sortName(byRank), filter.isByRank() == byRank, () -> {
+            filter.setByRank(byRank);
+            onFilterChanged();
+        });
+    }
+
+    private Component sortName(boolean byRank) {
+        return text(!byRank ? "sort.name" : tab == Tab.SKYBLOCK ? "sort.rarity" : "sort.game");
+    }
+
+    private void onFilterChanged() {
+        updateFilterRow();
+        applyFilter();
+        grid.setScrollAmount(0);
+    }
+
+    private void updateFilterRow() {
+        IconFilter filter = filter();
+        groupsButton.setShown(filter != null);
+        sortButton.setShown(filter != null);
+        if (filter == null) {
+            return;
+        }
+        List<IconEntry.Group> chosen = filter.chosen(groups());
+        groupsButton.setMessage(
+                chosen.isEmpty()
+                        ? text("groups.all")
+                        : chosen.size() == 1 ? chosen.getFirst().name() : text("groups.some", chosen.size()));
+        sortButton.setMessage(sortName(filter.isByRank()));
+    }
+
+    /** Without the refresh button, which is on top of the right end of this space. */
+    private int searchWidth() {
+        return modal.w() - 2 * UiModal.PADDING - HELD_W - UiTheme.GAP;
+    }
+
+    /** Shows the controls that belong to the open tab. */
+    private void updateTab() {
+        boolean canDownload = tab == Tab.SKYBLOCK;
+        boolean custom = tab == Tab.CUSTOM;
+        if (!custom && getFocused() == customTab.headField()) {
+            setFocused(searchField);
+        }
+        refreshButton.setShown(canDownload);
+        searchField.setWidth(searchWidth() - (canDownload ? UiTheme.CONTROL_H + UiTheme.GAP : 0));
+        searchField.setPlaceholder(text(custom ? "search_custom" : "search"));
+        heldButton.setShown(!custom);
+        glintButton.setShown(!custom);
+        dyeButton.setShown(!custom);
+        removeDyeButton.setShown(!custom);
+        customTab.setShown(custom);
+        grid.setPlace(gridY(), rows);
+        updateFilterRow();
+        updateRefreshButton();
+    }
+
+    /** The Custom tab has a field for a head below the slots, instead of the row for groups above them. */
+    private int gridY() {
+        int y = modal.y() + UiModal.HEADER_H + TABS_H + 20;
+        return tab == Tab.CUSTOM ? y : y + FILTER_H;
+    }
+
+    private void updateRefreshButton() {
+        refreshButton.active = catalog.canRefresh();
+        Component when = catalog.checkedAt() > 0
+                ? text("checked", timeAgo(System.currentTimeMillis() - catalog.checkedAt()))
+                : text("never_checked");
+        Component tip = text("tip.refresh").copy().append("\n").append(when.copy().withStyle(ChatFormatting.GRAY));
+        if (!tip.equals(refreshTip)) {
+            refreshTip = tip;
+            refreshButton.setTooltip(Tooltip.create(tip));
+        }
+    }
+
+    private static Component timeAgo(long millis) {
+        long minutes = Math.max(0, millis / 60_000);
+        if (minutes == 0) {
+            return text("ago.now");
+        }
+        if (minutes < 60) {
+            return timeAgo("minute", minutes);
+        }
+        long hours = minutes / 60;
+        return hours < 24 ? timeAgo("hour", hours) : timeAgo("day", hours / 24);
+    }
+
+    private static Component timeAgo(String unit, long count) {
+        return text("ago." + unit + (count == 1 ? "" : "s"), count);
+    }
+
+    private void addGrid(int columns) {
         double scroll = grid != null ? grid.scrollAmount() : -1;
-        // One pixel larger than the slots on each side, for the outline of the selected one.
-        grid = addRenderableWidget(new ItemGrid(
-                modal.x() + UiModal.PADDING - 1,
-                modal.y() + UiModal.HEADER_H + 19,
-                columns * SLOT + 1 + 3 + UiScrollArea.SCROLLBAR_W,
-                rows * SLOT + 2,
-                columns));
+        grid = addRenderableWidget(new IconGrid(
+                modal.x() + UiModal.PADDING,
+                gridY(),
+                columns,
+                rows,
+                text("title")));
+        grid.setSelected(selectedId());
         applyFilter();
         if (scroll >= 0) {
             grid.setScrollAmount(scroll);
@@ -174,17 +404,19 @@ public final class IconPickerScreen extends UiScreen {
 
     private void addFooter() {
         int y = footerY;
+        addRenderableWidget(customTab.createHeadField(
+                font,
+                modal.x() + UiModal.PADDING,
+                y - UiTheme.CONTROL_H - UiTheme.GAP,
+                modal.w() - 2 * UiModal.PADDING));
         int x = modal.x() + UiModal.PADDING + SLOT + 4;
 
-        UiButton[] glintButton = new UiButton[1];
-        glintButton[0] = addRenderableWidget(new UiButton(
+        glintButton = addRenderableWidget(new UiButton(
                 THEME, Variant.NEUTRAL, x, y, 36, UiTheme.CONTROL_H, text("glint"), () -> {
                     glint = !glint;
-                    glintButton[0].setSelected(glint);
-                    refreshPreviewStack();
+                    updateControls();
                 }));
-        glintButton[0].setSelected(glint);
-        setTip(glintButton[0], "glint");
+        setTip(glintButton, "glint");
         x += 36 + 6;
 
         dyeLabelX = x;
@@ -232,6 +464,9 @@ public final class IconPickerScreen extends UiScreen {
 
     /** Enables what applies to the selected item. */
     private void updateControls() {
+        boolean isItem = picked instanceof VanillaIcon || picked instanceof SkyblockIcon;
+        glintButton.active = isItem;
+        glintButton.setSelected(isItem && glint);
         boolean dyeable = isDyeable();
         dyeButton.active = dyeable;
         if (dyeColor != null) {
@@ -241,29 +476,99 @@ public final class IconPickerScreen extends UiScreen {
         }
         setTip(dyeButton, dyeable ? "dye" : "dye_unavailable");
         removeDyeButton.active = dyeable && dyeColor != null;
-        selectButton.active = selectedItemId != null;
-        refreshPreviewStack();
+        selectButton.active = picked != null;
+        refreshPreview();
     }
 
-    private void refreshPreviewStack() {
-        previewStack = ButtonIcons.bakeStack(chosenIcon());
+    private void refreshPreview() {
+        preview = ButtonIcons.graphic(chosenIcon());
     }
 
     private boolean isDyeable() {
-        return selectedItemId != null && ButtonIcons.isDyeable(selectedItemId);
+        return switch (picked) {
+            case VanillaIcon icon -> ButtonIcons.isDyeable(icon.itemId());
+            // Models of their own have their own colors.
+            case SkyblockIcon icon -> icon.itemModel() == null && ButtonIcons.isDyeable(icon.itemId());
+            case null, default -> false;
+        };
+    }
+
+    // ── Choosing ───────────────────────────────────────────────────────────────
+
+    private void pick(IconSpec icon) {
+        if (icon instanceof SkyblockIcon item) {
+            // Clicking the same item again keeps the changes made to it.
+            if (!(picked instanceof SkyblockIcon old) || !old.skyblockId().equals(item.skyblockId())) {
+                glint = item.glint();
+                dyeColor = item.dyeColor();
+            }
+        } else if (picked instanceof SkyblockIcon) {
+            glint = false; // Those were the other item's own.
+            dyeColor = null;
+        }
+        picked = icon;
+    }
+
+    /** {@code head} is null while the text is not one. */
+    private void pickHead(SkullIcon head) {
+        if (head != null) {
+            pick(head);
+        } else if (picked instanceof SkullIcon) {
+            picked = null;
+        }
+        grid.setSelected(selectedId());
+        updateControls();
+    }
+
+    private String selectedId() {
+        return switch (picked) {
+            case VanillaIcon icon -> icon.itemId();
+            case SkyblockIcon icon -> icon.skyblockId();
+            case CustomImageIcon icon -> icon.fileName();
+            case null, default -> null;
+        };
+    }
+
+    private IconSpec chosenIcon() {
+        return switch (picked) {
+            case VanillaIcon(var itemId, _, _) -> new VanillaIcon(itemId, glint, isDyeable() ? dyeColor : null);
+            case SkyblockIcon(var id, var itemId, var model, var modelData, var texture, _, _) ->
+                new SkyblockIcon(id, itemId, model, modelData, texture, dyeColor, glint);
+            case CustomImageIcon icon -> icon;
+            case SkullIcon icon -> icon;
+            case null, default -> current;
+        };
     }
 
     // ── Rendering ──────────────────────────────────────────────────────────────
 
     @Override
     protected boolean isPopupOpen() {
-        return colorPicker.isOpen();
+        return colorPicker.isOpen() || popup.isOpen();
     }
 
     @Override
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (tab == Tab.CUSTOM && customTab.entries().isEmpty()) {
+            renderMessage(graphics, text("drop_files"), text("drop_files.limits"));
+        }
+        if (tab == Tab.SKYBLOCK && catalog.items().isEmpty()) {
+            if (catalog.status() == SkyblockItemCatalog.Status.FAILED) {
+                renderMessage(graphics, text("load_failed"), text("load_failed.hint"));
+            } else {
+                renderMessage(graphics, text("loading_list"));
+            }
+        } else if (tab != Tab.CUSTOM && matches == 0) {
+            if (filter().showsAll()) {
+                renderMessage(graphics, text("no_matches"));
+            } else {
+                renderMessage(graphics, text("no_matches"), text("no_matches.hidden"));
+            }
+        }
         if (colorPicker.isOpen()) {
             colorPicker.render(graphics, mouseX, mouseY);
+        } else if (popup.isOpen()) {
+            popup.render(graphics, font, mouseX, mouseY);
         } else {
             renderTooltip(graphics, mouseX, mouseY);
         }
@@ -271,12 +576,21 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        modal.render(graphics, THEME, font, title, countText, width, height);
+        modal.render(graphics, THEME, font, title, info, width, height);
 
         int previewX = modal.x() + UiModal.PADDING;
         int previewY = footerY - 1;
         UiDraw.sprite(graphics, THEME.slot(), previewX, previewY, SLOT, SLOT);
-        graphics.item(previewStack, previewX + 1, previewY + 1);
+        preview.draw(graphics, previewX + 1, previewY + 1);
+        if (tab == Tab.CUSTOM) {
+            int noticeX = previewX + SLOT + 6;
+            customTab.render(graphics, font, noticeX, footerY, selectButton.getX() - 50 - noticeX);
+            return;
+        }
+        int filterTextY = UiDraw.textY(groupsButton.getY(), UiTheme.CONTROL_H);
+        THEME.drawText(
+                graphics, font, SHOW_LABEL, modal.x() + UiModal.PADDING + 1, filterTextY, THEME.colors().text());
+        THEME.drawText(graphics, font, SORT_LABEL, sortLabelX, filterTextY, THEME.colors().text());
         THEME.drawText(
                 graphics,
                 font,
@@ -286,14 +600,42 @@ public final class IconPickerScreen extends UiScreen {
                 isDyeable() ? THEME.colors().text() : THEME.colors().textFaint());
     }
 
-    private void renderTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        ItemEntry hovered = grid.itemAt(mouseX, mouseY);
-        if (hovered != null) {
-            List<Component> lines = List.of(
-                    hovered.preview().getHoverName().copy().withStyle(ChatFormatting.WHITE),
-                    Component.literal(hovered.id).withStyle(ChatFormatting.DARK_GRAY));
-            graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
+    /** A card in the middle of the empty slots. */
+    private void renderMessage(GuiGraphicsExtractor graphics, Component... lines) {
+        int maxW = grid.getWidth() - 4;
+        int textW = 0;
+        for (Component line : lines) {
+            textW = Math.max(textW, font.width(line));
         }
+        int w = Math.min(maxW, textW + 20);
+        int h = lines.length * 12 + 12;
+        int x = grid.getX() + (grid.getWidth() - w) / 2;
+        int y = grid.getY() + (grid.getHeight() - h) / 2;
+        graphics.nextStratum();
+        UiDraw.sprite(graphics, THEME.popupCard(), x, y, w, h);
+        for (int i = 0; i < lines.length; i++) {
+            int color = i == 0 ? THEME.colors().text() : THEME.colors().textMuted();
+            THEME.drawCenteredText(graphics, font, lines[i], x + 4, y + 6 + i * 12, w - 8, 12, color);
+        }
+    }
+
+    private void renderTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        IconEntry hovered = grid.entryAt(mouseX, mouseY);
+        if (hovered == null) {
+            return;
+        }
+        List<Component> lines = new ArrayList<>(3);
+        lines.add(hovered.displayName().copy().withStyle(ChatFormatting.WHITE));
+        Component problem = hovered.problem();
+        if (problem != null) {
+            lines.add(problem.copy().withStyle(ChatFormatting.RED));
+        } else if (!hovered.id.equals(hovered.name)) {
+            lines.add(Component.literal(hovered.id).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (hovered.icon instanceof SkyblockIcon icon && ButtonIcons.isModelMissing(icon)) {
+            lines.add(text("needs_pack").copy().withStyle(ChatFormatting.GRAY));
+        }
+        graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
     }
 
     // ── Input ──────────────────────────────────────────────────────────────────
@@ -304,14 +646,25 @@ public final class IconPickerScreen extends UiScreen {
             colorPicker.mouseClicked(event, doubleClick);
             return true;
         }
+        if (popup.isOpen()) {
+            popup.mouseClicked(event);
+            return true;
+        }
         // Handled here rather than in the grid, so the search field keeps its focus.
-        ItemEntry clicked =
-                event.button() == InputConstants.MOUSE_BUTTON_LEFT ? grid.itemAt(event.x(), event.y()) : null;
+        IconEntry clicked =
+                event.button() == InputConstants.MOUSE_BUTTON_LEFT ? grid.entryAt(event.x(), event.y()) : null;
         if (clicked == null) {
             return super.mouseClicked(event, doubleClick);
         }
-        boolean confirms = doubleClick && clicked.id.equals(selectedItemId);
-        selectedItemId = clicked.id;
+        if (clicked.problem() != null) {
+            return true; // Its tooltip says why.
+        }
+        boolean confirms = doubleClick && clicked.id.equals(selectedId());
+        if (!confirms) {
+            customTab.clearHead();
+            pick(clicked.icon);
+        }
+        grid.setSelected(clicked.id);
         updateControls();
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.1f);
         if (confirms) {
@@ -337,6 +690,10 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (popup.isOpen()) {
+            popup.mouseScrolled(scrollY);
+            return true;
+        }
         return colorPicker.isOpen() || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -346,7 +703,7 @@ public final class IconPickerScreen extends UiScreen {
             colorPicker.charTyped(event);
             return true;
         }
-        return super.charTyped(event);
+        return popup.isOpen() || super.charTyped(event);
     }
 
     @Override
@@ -355,7 +712,12 @@ public final class IconPickerScreen extends UiScreen {
             colorPicker.keyPressed(event);
             return true;
         }
-        if (event.isConfirmation() && getFocused() == searchField && selectedItemId != null) {
+        if (popup.isOpen()) {
+            popup.keyPressed(event);
+            return true;
+        }
+        boolean typing = getFocused() == searchField || getFocused() == customTab.headField();
+        if (event.isConfirmation() && typing && picked != null) {
             // On 26.4 a field reached with the arrow keys needs Enter to start typing.
             if (!super.keyPressed(event)) {
                 confirm();
@@ -363,6 +725,37 @@ public final class IconPickerScreen extends UiScreen {
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    /** Files dropped on the window, on any tab. */
+    @Override
+    public void onFilesDrop(List<Path> paths) {
+        if (colorPicker.isOpen()) {
+            return;
+        }
+        popup.close();
+        CustomImageIcon imported = customTab.importFiles(paths);
+        if (imported != null) {
+            customTab.clearHead();
+            pick(imported);
+            grid.setSelected(imported.fileName());
+            searchField.setValue(""); // Or the new icon may not be in the list.
+        }
+        tabs.setSelected(Tab.CUSTOM.ordinal());
+        openTab(Tab.CUSTOM);
+        if (customTab.hasRefusedDrops()) {
+            grid.setScrollAmount(0); // They are at the top.
+        }
+        updateControls();
+    }
+
+    /** Only the icons still in use load again. */
+    @Override
+    public void removed() {
+        super.removed();
+        CustomIcons.release();
+        SKYBLOCK_FILTER.clearIcons();
+        VANILLA_FILTER.clearIcons();
     }
 
     @Override
@@ -384,133 +777,94 @@ public final class IconPickerScreen extends UiScreen {
         onClose();
     }
 
-    private IconSpec chosenIcon() {
-        return selectedItemId != null
-                ? new VanillaIcon(selectedItemId, glint, isDyeable() ? dyeColor : null)
-                : current;
+    // ── Items ──────────────────────────────────────────────────────────────────
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (readCatalog() | (tab == Tab.CUSTOM && customTab.tick())) {
+            applyFilter();
+        }
+        updateRefreshButton();
+        if (iconGeneration != ButtonIcons.getCacheGeneration()) {
+            iconGeneration = ButtonIcons.getCacheGeneration();
+            refreshPreview();
+        }
     }
 
-    // ── Items ──────────────────────────────────────────────────────────────────
+    private void refreshCatalog() {
+        refreshed = true;
+        catalog.refresh();
+        updateRefreshButton();
+    }
+
+    /** Returns whether anything changed since the last time. */
+    private boolean readCatalog() {
+        List<SkyblockItemCatalog.Entry> items = catalog.items();
+        if (items == shownCatalogItems && catalog.status() == shownStatus) {
+            return false;
+        }
+        shownStatus = catalog.status();
+        if (items != shownCatalogItems) {
+            shownCatalogItems = items;
+            skyblockEntries = items.stream()
+                    .map(item -> new IconEntry(
+                            item.icon().skyblockId(),
+                            item.name(),
+                            item.searchText(),
+                            item.icon(),
+                            item.group().heading(),
+                            item.rarityRank()))
+                    .toList();
+        }
+        return true;
+    }
 
     private void applyFilter() {
         String query = searchQuery.trim().toLowerCase(Locale.ROOT);
-        if (query.isEmpty()) {
-            filtered = allItems;
-        } else {
-            List<ItemEntry> matches = new ArrayList<>();
-            for (int i = 0, n = allItems.size(); i < n; i++) {
-                ItemEntry entry = allItems.get(i);
-                if (entry.searchText.contains(query)) {
-                    matches.add(entry);
-                }
+        List<Section> sections = switch (tab) {
+            case SKYBLOCK -> SKYBLOCK_FILTER.apply(skyblockEntries, groups(), query);
+            case VANILLA -> VANILLA_FILTER.apply(vanilla.entries(), groups(), query);
+            case CUSTOM -> List.of(new Section(null, IconFilter.search(customTab.entries(), query)));
+        };
+        matches = 0;
+        for (Section section : sections) {
+            for (IconEntry entry : section.entries()) {
+                matches += entry.isListedAsUnusable() ? 0 : 1;
             }
-            filtered = matches;
         }
-        countText = Component.translatable(
-                "skyblock_enhancements.invbuttons.icon_picker.count",
-                String.format(Locale.ROOT, "%,d", filtered.size()));
-        grid.updateContentHeight();
+        info = describeList();
+        grid.setSections(sections);
+    }
+
+    private Component describeList() {
+        String countKey = tab != Tab.CUSTOM ? "count" : matches == 1 ? "count_icon" : "count_icons";
+        Component count = text(countKey, String.format(Locale.ROOT, "%,d", matches));
+        if (tab != Tab.SKYBLOCK) {
+            return count;
+        }
+        boolean empty = skyblockEntries.isEmpty();
+        if (!refreshed && !empty) {
+            return count;
+        }
+        return switch (catalog.status()) {
+            case LOADING -> text("loading");
+            case FAILED -> empty ? text("failed") : text("failed_count", count);
+            case UPDATED -> text("updated_count", count);
+            case UP_TO_DATE -> text("up_to_date_count", count);
+            case READY -> count;
+        };
     }
 
     private ItemStack heldStack() {
         return minecraft.player != null ? minecraft.player.getMainHandItem() : ItemStack.EMPTY;
     }
 
-    private static List<ItemEntry> loadVanillaItems() {
-        List<ItemEntry> list = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item == Items.AIR) {
-                continue;
-            }
-            String id = BuiltInRegistries.ITEM.getKey(item).toString();
-            String name = item.components()
-                    .getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY)
-                    .getString()
-                    .toLowerCase(Locale.ROOT);
-            list.add(new ItemEntry(item, id, name + " " + id));
-        }
-        return list;
-    }
-
     private static void setTip(AbstractWidget widget, String key) {
         widget.setTooltip(Tooltip.create(text("tip." + key)));
     }
 
-    private static Component text(String key) {
-        return Component.translatable("skyblock_enhancements.invbuttons.icon_picker." + key);
-    }
-
-    /** Scrollable slots with the items that match the search, like a chest. */
-    private final class ItemGrid extends UiScrollArea {
-
-        private final int columns;
-
-        ItemGrid(int x, int y, int w, int h, int columns) {
-            super(THEME, x, y, w, h, text("title"));
-            this.columns = columns;
-        }
-
-        void updateContentHeight() {
-            setContentHeight(Math.ceilDiv(filtered.size(), columns) * SLOT + 2);
-        }
-
-        void scrollToSelected() {
-            for (int i = 0; i < filtered.size(); i++) {
-                if (filtered.get(i).id.equals(selectedItemId)) {
-                    int rowsAbove = (getHeight() / SLOT - 1) / 2;
-                    setScrollAmount((i / columns - rowsAbove) * SLOT);
-                    return;
-                }
-            }
-        }
-
-        /** Two whole rows. */
-        @Override
-        protected double scrollRate() {
-            return 2 * SLOT;
-        }
-
-        @Override
-        protected void renderContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int scroll) {
-            int left = getX() + 1;
-            int top = getY() + 1;
-            // Also draws slots without an item, so a short list still looks like a chest.
-            int slotsTop = top - scroll % SLOT;
-            int slotsH = Math.ceilDiv(getY() + getHeight() - slotsTop, SLOT) * SLOT;
-            UiDraw.sprite(graphics, THEME.slot(), left, slotsTop, columns * SLOT, slotsH);
-
-            ItemEntry hovered = itemAt(mouseX, mouseY);
-            int first = scroll / SLOT * columns;
-            int last = Math.min(filtered.size(), first + (slotsH / SLOT + 1) * columns);
-            int selected = -1;
-            for (int i = first; i < last; i++) {
-                ItemEntry entry = filtered.get(i);
-                int x = left + i % columns * SLOT;
-                int y = top + i / columns * SLOT - scroll;
-                if (entry == hovered) {
-                    graphics.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, UiTheme.SLOT_HOVER_FILL);
-                }
-                graphics.item(entry.preview(), x + 1, y + 1);
-                if (entry.id.equals(selectedItemId)) {
-                    selected = i;
-                }
-            }
-            if (selected >= 0) {
-                int x = left + selected % columns * SLOT;
-                int y = top + selected / columns * SLOT - scroll;
-                UiDraw.sprite(graphics, THEME.selection, x - 1, y - 1, SLOT + 2, SLOT + 2);
-            }
-        }
-
-        /** The item at this position, or null outside the slots. */
-        ItemEntry itemAt(double mouseX, double mouseY) {
-            int dx = (int) mouseX - getX() - 1;
-            int dy = (int) mouseY - getY() - 1 + (int) scrollAmount();
-            if (!isMouseOver(mouseX, mouseY) || dx < 0 || dy < 0 || dx >= columns * SLOT) {
-                return null;
-            }
-            int index = dy / SLOT * columns + dx / SLOT;
-            return index < filtered.size() ? filtered.get(index) : null;
-        }
+    static Component text(String key, Object... args) {
+        return Component.translatable("skyblock_enhancements.invbuttons.icon_picker." + key, args);
     }
 }

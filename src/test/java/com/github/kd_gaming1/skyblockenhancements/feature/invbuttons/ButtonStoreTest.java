@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -278,6 +279,38 @@ class ButtonStoreTest {
         assertTrue(Files.exists(tempDir.resolve("inventory_buttons.json.corrupt")));
         assertTrue(Files.exists(file));
         assertEquals(ButtonStore.STARTER_PRESET_ID, store.getActivePreset().id());
+    }
+
+    @Test
+    void fileThatIsNotTextIsQuarantined() throws IOException {
+        Path file = tempDir.resolve("inventory_buttons.json");
+        byte[] notText = {(byte) 0xFF, (byte) 0xFE, 0};
+        Files.write(file, notText);
+
+        new ButtonStore(file).load();
+        AtomicFiles.awaitWrites();
+
+        assertArrayEquals(notText, Files.readAllBytes(tempDir.resolve("inventory_buttons.json.corrupt")));
+        assertTrue(Files.readString(file).contains(ButtonStore.STARTER_PRESET_ID));
+    }
+
+    @Test
+    void unreadableFileIsLeftAloneUntilItLoads() throws IOException {
+        Path file = tempDir.resolve("inventory_buttons.json");
+        Files.createDirectory(file); // Exists, but reading it fails.
+
+        ButtonStore store = new ButtonStore(file);
+        store.load();
+        store.setData(ButtonStore.createDefaultStoreData());
+        AtomicFiles.awaitWrites();
+        assertEquals(ButtonStore.STARTER_PRESET_ID, store.getActivePreset().id());
+        assertTrue(Files.isDirectory(file));
+        assertFalse(Files.exists(tempDir.resolve("inventory_buttons.json.corrupt")));
+
+        Files.delete(file);
+        store.load();
+        AtomicFiles.awaitWrites();
+        assertTrue(Files.isRegularFile(file));
     }
 
     @Test

@@ -43,6 +43,11 @@ public final class UiSegmentedControl extends UiWidget {
         this.edges = computeEdges();
     }
 
+    /** Shows another option as selected, without calling the listener. */
+    public void setSelected(int index) {
+        selected = index;
+    }
+
     /** Segments share the space left over after their text, so longer names get wider segments. */
     private int[] computeEdges() {
         int count = segments.size();

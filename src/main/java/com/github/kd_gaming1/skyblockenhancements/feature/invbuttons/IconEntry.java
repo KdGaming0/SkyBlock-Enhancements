@@ -1,0 +1,85 @@
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
+import java.util.Locale;
+import net.minecraft.network.chat.Component;
+
+/** One icon to choose in the icon picker. Its picture is only made once it is scrolled into view. */
+final class IconEntry {
+
+    /** A heading in the list. Entries belong to the same group if they have the same object. */
+    record Group(String id, Component name) {}
+
+    final String id;
+    /** Null to use the name of the item. */
+    final String name;
+    /** Lowercase, and starts with the name, so it is also used to sort by it. */
+    final String searchText;
+    final IconSpec icon;
+    /** Null if the list has no groups. */
+    final Group group;
+    /** For sorting by something else than the name, from low to high. */
+    final int rank;
+    /** Why this cannot be chosen, or null. */
+    private final Component problem;
+    private UiGraphic preview;
+    private Component itemName;
+    private long previewGeneration;
+
+    IconEntry(String id, String name, String searchText, IconSpec icon, Group group, int rank) {
+        this(id, name, searchText, icon, group, rank, null);
+    }
+
+    private IconEntry(
+            String id, String name, String searchText, IconSpec icon, Group group, int rank, Component problem) {
+        this.id = id;
+        this.name = name;
+        this.searchText = searchText;
+        this.icon = icon;
+        this.group = group;
+        this.rank = rank;
+        this.problem = problem;
+    }
+
+    static IconEntry file(String fileName) {
+        return new IconEntry(
+                fileName, fileName, fileName.toLowerCase(Locale.ROOT), new CustomImageIcon(fileName), null, 0);
+    }
+
+    /** A file that is only listed to say what is wrong with it. Shown as a barrier. */
+    static IconEntry unusableFile(String fileName, Component problem) {
+        return new IconEntry(
+                "unusable:" + fileName, fileName, fileName.toLowerCase(Locale.ROOT),
+                new VanillaIcon("minecraft:barrier"), null, 0, problem);
+    }
+
+    boolean isListedAsUnusable() {
+        return problem != null;
+    }
+
+    /** Why this cannot be chosen, or null if it can. */
+    Component problem() {
+        // Whether the picture itself is intact only shows once it is loaded.
+        boolean broken = icon instanceof CustomImageIcon(var fileName) && CustomIcons.get(fileName) == null;
+        return broken ? IconPickerScreen.text("refused.unreadable") : problem;
+    }
+
+    UiGraphic preview() {
+        long generation = ButtonIcons.getCacheGeneration();
+        if (preview == null || previewGeneration != generation) {
+            preview = ButtonIcons.createGraphic(icon);
+            previewGeneration = generation;
+        }
+        return preview;
+    }
+
+    Component displayName() {
+        if (itemName == null) {
+            itemName = name != null ? Component.literal(name) : ButtonIcons.bakeStack(icon).getHoverName();
+        }
+        return itemName;
+    }
+}

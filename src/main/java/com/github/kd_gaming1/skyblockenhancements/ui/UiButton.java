@@ -24,7 +24,8 @@ public final class UiButton extends UiWidget {
 
     private final Variant variant;
     private final Runnable onPress;
-    private ItemStack item = ItemStack.EMPTY;
+    /** Null if this shows something else. */
+    private UiGraphic item;
     private Identifier icon;
     private Identifier picture;
     private boolean dropdown;
@@ -42,6 +43,11 @@ public final class UiButton extends UiWidget {
 
     /** Shows an item before the text, or on its own if the text is empty. */
     public UiButton withItem(ItemStack item) {
+        this.item = item.isEmpty() ? null : UiGraphic.of(item);
+        return this;
+    }
+
+    public UiButton withItem(UiGraphic item) {
         this.item = item;
         return this;
     }
@@ -105,7 +111,9 @@ public final class UiButton extends UiWidget {
             if (hovered) {
                 graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, UiTheme.SLOT_HOVER_FILL);
             }
-            graphics.item(item, x + (w - ITEM_SIZE) / 2, y + (h - ITEM_SIZE) / 2);
+            if (item != null) {
+                item.draw(graphics, x + (w - ITEM_SIZE) / 2, y + (h - ITEM_SIZE) / 2);
+            }
         } else {
             boolean gold = active && variant == Variant.PRIMARY && emphasized;
             UiDraw.sprite(graphics, selected ? theme.inset() : gold ? theme.cardSelected() : theme.card(), x, y, w, h);
@@ -161,7 +169,7 @@ public final class UiButton extends UiWidget {
             UiDraw.dropdownArrow(graphics, x + w, y, h, color);
             return;
         }
-        if (item.isEmpty()) {
+        if (item == null) {
             theme.drawCenteredText(graphics, font, getMessage(), x + 2, y, w - 4, h, color);
             return;
         }
@@ -169,7 +177,7 @@ public final class UiButton extends UiWidget {
         boolean itemOnly = getMessage().getString().isEmpty();
         int itemX = itemOnly ? x + (w - ITEM_SIZE) / 2 : x + 3;
         int itemY = y + (h - ITEM_SIZE) / 2;
-        graphics.item(item, itemX, itemY);
+        item.draw(graphics, itemX, itemY);
         if (!itemOnly) {
             theme.drawCenteredText(graphics, font, getMessage(), x + 20, y, w - 24, h, color);
         } else if (selected) {

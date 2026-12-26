@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiWidget;
 import java.util.function.Consumer;
@@ -10,7 +11,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 /** A row with a preview of every button style. */
 final class StyleSwatchPicker extends UiWidget {
@@ -23,7 +23,7 @@ final class StyleSwatchPicker extends UiWidget {
 
     private final ButtonStyle selected;
     private final int color;
-    private final ItemStack icon;
+    private final UiGraphic icon;
     private final Consumer<ButtonStyle> onPick;
     private int tooltipIndex = -1;
 
@@ -34,7 +34,7 @@ final class StyleSwatchPicker extends UiWidget {
             Component name,
             ButtonStyle selected,
             int color,
-            ItemStack icon,
+            UiGraphic icon,
             Consumer<ButtonStyle> onPick) {
         super(theme, x, y, STYLES.length * STEP - GAP, HEIGHT, name);
         this.selected = selected;
@@ -58,8 +58,8 @@ final class StyleSwatchPicker extends UiWidget {
                 UiDraw.sprite(graphics, theme.placeholder(), x, y, HEIGHT, HEIGHT);
             }
             ButtonRenderer.drawBackground(graphics, STYLES[i], color, x, y, HEIGHT, HEIGHT, i == hovered, false);
-            if (!icon.isEmpty()) {
-                graphics.item(icon, x + 1, y + 1);
+            if (icon != null) {
+                icon.draw(graphics, x + 1, y + 1);
             }
             if (STYLES[i] == selected) {
                 UiDraw.sprite(graphics, theme.selection, x - 1, y - 1, HEIGHT + 2, HEIGHT + 2);

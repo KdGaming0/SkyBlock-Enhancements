@@ -58,6 +58,11 @@ public abstract class UiWidget extends AbstractWidget {
                 && !graphics.containsPointInScissor(getX(), getY() + getHeight() - 1);
     }
 
+    /** The field is not public in every Minecraft version. */
+    public final void setShown(boolean shown) {
+        visible = shown;
+    }
+
     /** Turns off the click sound, for actions that play their own. */
     public void setSilent() {
         silent = true;

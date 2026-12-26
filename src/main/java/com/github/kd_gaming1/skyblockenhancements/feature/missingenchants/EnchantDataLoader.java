@@ -3,14 +3,13 @@ package com.github.kd_gaming1.skyblockenhancements.feature.missingenchants;
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
-import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -31,7 +30,7 @@ final class EnchantDataLoader {
 
     private final Path cachePath;
     private final Path etagPath;
-    private final java.util.function.Function<String, EnchantHttpClient.FetchResult> fetch;
+    private final java.util.function.Function<String, HttpFetcher.FetchResult> fetch;
     private final Consumer<EnchantCatalog> publish;
 
     EnchantDataLoader(Path cachePath, Supplier<String> download, Consumer<EnchantCatalog> publish) {
@@ -39,14 +38,14 @@ final class EnchantDataLoader {
                 cachePath,
                 etag -> {
                     String body = download.get();
-                    return body == null ? null : new EnchantHttpClient.FetchResult(body, null, false);
+                    return body == null ? null : new HttpFetcher.FetchResult(body, HttpFetcher.Version.NONE);
                 },
                 publish);
     }
 
     EnchantDataLoader(
             Path cachePath,
-            java.util.function.Function<String, EnchantHttpClient.FetchResult> fetch,
+            java.util.function.Function<String, HttpFetcher.FetchResult> fetch,
             Consumer<EnchantCatalog> publish) {
         this.cachePath = cachePath;
         this.etagPath = cachePath.resolveSibling(cachePath.getFileName() + ".etag");
@@ -89,17 +88,11 @@ final class EnchantDataLoader {
         Path path = registeredPath;
         Consumer<EnchantCatalog> publish = registeredPublish;
         CompletableFuture.runAsync(() -> {
-            try (HttpClient http = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .connectTimeout(Duration.ofSeconds(15))
-                    .build()) {
-                EnchantHttpClient network = new EnchantHttpClient(http);
-                new EnchantDataLoader(
-                        path,
-                        etag -> network.getIfChanged(NEU_ENCHANTS_URL, etag),
-                        catalog -> client.execute(() -> publish.accept(catalog))
-                ).load();
-            }
+            new EnchantDataLoader(
+                    path,
+                    etag -> HttpFetcher.getIfChanged(NEU_ENCHANTS_URL, new HttpFetcher.Version(etag, null)),
+                    catalog -> client.execute(() -> publish.accept(catalog))
+            ).load();
         });
     }
 
@@ -117,7 +110,7 @@ final class EnchantDataLoader {
 
         String cachedEtag = cachedJson != null ? readEtag() : null;
         try {
-            EnchantHttpClient.FetchResult result = fetch.apply(cachedEtag);
+            HttpFetcher.FetchResult result = fetch.apply(cachedEtag);
             if (result == null || result.notModified()) {
                 return;
             }
@@ -126,14 +119,14 @@ final class EnchantDataLoader {
                 return;
             }
             if (json.equals(cachedJson)) {
-                writeEtag(result.etag());
+                writeEtag(result.version().etag());
                 return;
             }
             EnchantCatalog catalog = EnchantCatalog.parse(json);
             // Validate before writing so a corrupt response never overwrites a usable disk cache.
             try {
                 AtomicFiles.writeString(cachePath, json);
-                writeEtag(result.etag());
+                writeEtag(result.version().etag());
             } catch (Exception e) {
                 SkyblockEnhancements.LOGGER.warn(
                         "Failed to save enchant data; using downloaded snapshot for this session", e);

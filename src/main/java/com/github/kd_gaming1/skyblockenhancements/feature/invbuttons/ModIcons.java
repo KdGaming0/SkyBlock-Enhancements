@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiTextures;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,14 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureManager;
-//? if >=26.4 {
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
-//?} else {
-/*import net.minecraft.client.renderer.texture.DynamicTexture;
-*///?}
 import net.minecraft.resources.Identifier;
 
 /** Icons of installed mods, loaded when first drawn. Call {@link #close()} when they are no longer shown. */
@@ -41,7 +34,7 @@ final class ModIcons {
         }
         try (InputStream in = Files.newInputStream(path)) {
             Identifier id = Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "mod_icon/" + modId);
-            register(id, NativeImage.read(in));
+            GuiTextures.register(id, NativeImage.read(in));
             return Optional.of(id);
         } catch (IOException | RuntimeException e) {
             SkyblockEnhancements.LOGGER.debug("Could not load the icon of {}", modId, e);
@@ -49,21 +42,8 @@ final class ModIcons {
         }
     }
 
-    private static void register(Identifier id, NativeImage image) {
-        TextureManager textures = Minecraft.getInstance().getTextureManager();
-        //? if >=26.4 {
-        try (image) { // Only copied to the GPU here, while DynamicTexture on 26.3 keeps and closes it.
-            textures.registerProvider(
-                    id, new ExternalTextureProvider(TextureResources.from2dImage(id::toString, image)));
-        }
-        //?} else {
-        /*textures.register(id, new DynamicTexture(id::toString, image));
-        *///?}
-    }
-
     void close() {
-        TextureManager textures = Minecraft.getInstance().getTextureManager();
-        icons.values().stream().flatMap(Optional::stream).forEach(textures::release);
+        icons.values().stream().flatMap(Optional::stream).forEach(GuiTextures::release);
         icons.clear();
     }
 }

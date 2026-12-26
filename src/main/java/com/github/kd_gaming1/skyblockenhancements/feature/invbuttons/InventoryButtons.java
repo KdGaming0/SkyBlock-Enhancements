@@ -78,6 +78,7 @@ public final class InventoryButtons {
         store = new ButtonStore(file);
         store.load();
         RecentMenus.init(file.resolveSibling(RecentMenus.FILE_NAME));
+        ButtonIcons.init();
 
         openEditorKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.skyblock_enhancements.open_button_editor",

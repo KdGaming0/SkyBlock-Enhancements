@@ -1,11 +1,13 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import com.google.common.collect.ImmutableMultimap;
 import com.mojang.authlib.GameProfile;
@@ -18,9 +20,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.item.MissingItemModel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,7 +39,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 /** Pre-baked icon cache and held-item icon capture for Inventory Buttons. */
 public final class ButtonIcons {
 
-    private static final Map<IconSpec, ItemStack> STACK_CACHE = new HashMap<>();
+    private static final Map<IconSpec, UiGraphic> CACHE = new HashMap<>();
     private static long cacheGeneration;
 
     /** The items whose vanilla model uses the dye color; it has no effect on any other. */
@@ -45,14 +53,29 @@ public final class ButtonIcons {
 
     private ButtonIcons() {}
 
-    public static ItemStack getItemStack(IconSpec spec) {
-        ItemStack cached = STACK_CACHE.get(spec);
-        if (cached != null) {
-            return cached;
+    /** Icons are made for the models that exist, so they have to be made again after those reload. */
+    static void init() {
+        Identifier id = Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_icons");
+        ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);
+        ResourceManagerReloadListener listener = _ -> clearCache();
+        loader.registerReloadListener(id, listener);
+        loader.addListenerOrdering(ResourceReloaderKeys.Client.MODELS, id);
+    }
+
+    /** What to draw for an icon. Keep it only as long as {@link #getCacheGeneration} stays the same. */
+    static UiGraphic graphic(IconSpec spec) {
+        UiGraphic cached = CACHE.get(spec);
+        if (cached == null) {
+            cached = createGraphic(spec);
+            CACHE.put(spec, cached);
         }
-        ItemStack baked = bakeStack(spec);
-        STACK_CACHE.put(spec, baked);
-        return baked;
+        return cached;
+    }
+
+    /** Like {@link #graphic}, for a caller that keeps many of them itself. */
+    static UiGraphic createGraphic(IconSpec spec) {
+        UiGraphic image = spec instanceof CustomImageIcon(var fileName) ? CustomIcons.get(fileName) : null;
+        return image != null ? image : UiGraphic.of(bakeStack(spec));
     }
 
     static long getCacheGeneration() {
@@ -64,7 +87,7 @@ public final class ButtonIcons {
     }
 
     public static void clearCache() {
-        STACK_CACHE.clear();
+        CACHE.clear();
         cacheGeneration++;
     }
 
@@ -110,8 +133,7 @@ public final class ButtonIcons {
             case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
             case SkyblockIcon s -> bakeSkyblock(s);
             case SkullIcon(var base64) -> bakeSkull(base64);
-            case CustomImageIcon _ -> new ItemStack(Items.PAINTING);
-            case UnknownIcon _ -> fallbackStack();
+            case CustomImageIcon _, UnknownIcon _ -> fallbackStack();
         };
     }
 
@@ -132,7 +154,7 @@ public final class ButtonIcons {
         applyCosmetics(stack, icon.glint(), icon.dyeColor());
         if (icon.itemModel() != null && !icon.itemModel().isBlank()) {
             Identifier modelId = Identifier.tryParse(icon.itemModel().trim());
-            if (modelId != null) {
+            if (modelId != null && hasModel(modelId)) {
                 stack.set(DataComponents.ITEM_MODEL, modelId);
             }
         }
@@ -142,6 +164,17 @@ public final class ButtonIcons {
                     new CustomModelData(List.of(icon.customModelData().floatValue()), List.of(), List.of(), List.of()));
         }
         return stack;
+    }
+
+    /** Whether the item has a model of its own, but is drawn without it. */
+    static boolean isModelMissing(SkyblockIcon icon) {
+        Identifier modelId = icon.itemModel() != null ? Identifier.tryParse(icon.itemModel().trim()) : null;
+        return modelId != null && !hasModel(modelId);
+    }
+
+    /** Hypixel's own models are only there while its resource pack is. */
+    private static boolean hasModel(Identifier modelId) {
+        return !(Minecraft.getInstance().getModelManager().getItemModel(modelId) instanceof MissingItemModel);
     }
 
     private static ItemStack bakeSkull(String textureBase64) {

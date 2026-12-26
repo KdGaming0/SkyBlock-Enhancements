@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,6 +21,8 @@ public final class UiPopupMenu {
     /** Leaves room for a check mark. */
     private static final int MENU_TEXT_X = 14;
     private static final int LIST_TEXT_X = 6;
+    private static final int CHECKLIST_TEXT_X = 19;
+    private static final int CHECK_BOX = 12;
     /** A list below a button at least this wide is as wide as the button, and cuts longer names. */
     private static final int MIN_LIST_W = 60;
     private static final int SCROLLBAR_SPACE = 4;
@@ -36,38 +39,46 @@ public final class UiPopupMenu {
             boolean enabled,
             boolean separated,
             boolean danger,
+            boolean checkBox,
             Runnable onSelect) {
 
         /** A choice between values, with a check mark if it is the current one. */
         public static Item option(Component text, boolean selected, Runnable onSelect) {
-            return new Item(text, null, selected, true, false, false, onSelect);
+            return new Item(text, null, selected, true, false, false, false, onSelect);
         }
 
         public static Item action(Component text, Runnable onSelect) {
             return option(text, false, onSelect);
         }
 
+        /** One of several that can be on at once, for {@link #openChecklist}. */
+        public static Item check(Component text, boolean checked, Runnable onToggle) {
+            return new Item(text, null, checked, true, false, false, true, onToggle);
+        }
+
         public Item withHint(Component hint) {
-            return new Item(text, hint, selected, enabled, separated, danger, onSelect);
+            return new Item(text, hint, selected, enabled, separated, danger, checkBox, onSelect);
         }
 
         public Item enabledIf(boolean enabled) {
-            return new Item(text, hint, selected, enabled, separated, danger, onSelect);
+            return new Item(text, hint, selected, enabled, separated, danger, checkBox, onSelect);
         }
 
         /** Draws a divider above this item. */
         public Item withDivider() {
-            return new Item(text, hint, selected, enabled, true, danger, onSelect);
+            return new Item(text, hint, selected, enabled, true, danger, checkBox, onSelect);
         }
 
         public Item asDanger() {
-            return new Item(text, hint, selected, enabled, separated, true, onSelect);
+            return new Item(text, hint, selected, enabled, separated, true, checkBox, onSelect);
         }
     }
 
     private final UiTheme theme;
     private List<Item> items = List.of();
     private boolean list;
+    /** Gives the items again after one was chosen, for a menu that stays open. Otherwise null. */
+    private Supplier<List<Item>> checklist;
     private int rowH;
     private int textX;
     private int x;
@@ -89,11 +100,27 @@ public final class UiPopupMenu {
 
     public void close() {
         items = List.of();
+        checklist = null;
+    }
+
+    /**
+     * Opens as a dropdown that stays open, to choose several things. {@code choices} is asked again after
+     * each click, and always has to give the same number of items.
+     */
+    public void openChecklist(
+            Font font, AbstractWidget anchor, Supplier<List<Item>> choices, int screenW, int screenH) {
+        list = true;
+        checklist = choices;
+        open(font, choices.get(), anchor.getX() + FRAME, anchor.getY(), anchor.getY() + anchor.getHeight(),
+                anchor.getWidth() - 2 * FRAME, screenW, screenH);
+        highlighted = 0;
+        scroll = 0;
     }
 
     /** Opens as a dropdown below {@code anchor}, or above it when there is more room there. */
     public void open(Font font, AbstractWidget anchor, List<Item> choices, int screenW, int screenH) {
         list = true;
+        checklist = null;
         open(font, choices, anchor.getX() + FRAME, anchor.getY(), anchor.getY() + anchor.getHeight(),
                 anchor.getWidth() - 2 * FRAME, screenW, screenH);
     }
@@ -101,14 +128,15 @@ public final class UiPopupMenu {
     /** Opens as a right-click menu at the mouse. */
     public void openAt(Font font, int mouseX, int mouseY, List<Item> choices, int screenW, int screenH) {
         list = false;
+        checklist = null;
         open(font, choices, mouseX, mouseY, mouseY, 0, screenW, screenH);
     }
 
     private void open(
             Font font, List<Item> choices, int left, int top, int bottom, int minWidth, int screenW, int screenH) {
         items = List.copyOf(choices);
-        rowH = list ? LIST_ROW_H : MENU_ROW_H;
-        textX = list ? LIST_TEXT_X : MENU_TEXT_X;
+        rowH = list && checklist == null ? LIST_ROW_H : MENU_ROW_H;
+        textX = checklist != null ? CHECKLIST_TEXT_X : list ? LIST_TEXT_X : MENU_TEXT_X;
         w = minWidth;
         boolean fixedWidth = list && minWidth >= MIN_LIST_W;
         highlighted = 0;
@@ -174,6 +202,13 @@ public final class UiPopupMenu {
         if (!list && item.selected()) {
             theme.drawText(graphics, font, CHECK, x + 4, textY, theme.colors().textSelected());
         }
+        if (item.checkBox()) {
+            int boxY = rowY + (rowH - CHECK_BOX) / 2;
+            UiDraw.sprite(graphics, theme.inset(), x + 3, boxY, CHECK_BOX, CHECK_BOX);
+            if (item.selected()) {
+                theme.drawIcon(graphics, theme.checkIcon, x + 1, boxY - 2, theme.colors().accent());
+            }
+        }
         int color = !item.enabled()
                 ? theme.colors().textFaint()
                 : item.danger()
@@ -218,9 +253,14 @@ public final class UiPopupMenu {
         if (!item.enabled()) {
             return;
         }
-        close();
         UiWidget.playClickSound();
-        item.onSelect().run();
+        if (checklist == null) {
+            close();
+            item.onSelect().run();
+        } else {
+            item.onSelect().run();
+            items = List.copyOf(checklist.get());
+        }
     }
 
     private int itemAt(double mouseX, double mouseY) {

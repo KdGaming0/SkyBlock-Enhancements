@@ -13,6 +13,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -28,7 +29,6 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
 
 /** Renders Inventory Buttons in every style with cached hover tooltips. */
 public final class ButtonRenderer {
@@ -51,11 +51,11 @@ public final class ButtonRenderer {
     private static long cachedTooltipRevision = Long.MIN_VALUE;
     private static final Map<ShortcutButton, List<Component>> TOOLTIP_CACHE = new IdentityHashMap<>();
 
-    // Parallel ItemStack cache keyed on the immutable resolved button list + icon cache generation.
-    private static long cachedStacksRevision = Long.MIN_VALUE;
-    private static long cachedStacksGeneration = Long.MIN_VALUE;
-    private static List<ResolvedButton> cachedStacksButtons;
-    private static ItemStack[] cachedStacks;
+    // Parallel icon cache keyed on the immutable resolved button list + icon cache generation.
+    private static long cachedIconsRevision = Long.MIN_VALUE;
+    private static long cachedIconsGeneration = Long.MIN_VALUE;
+    private static List<ResolvedButton> cachedIconsButtons;
+    private static UiGraphic[] cachedIcons;
 
     // Cached feedback-augmented tooltip to avoid per-frame ArrayList allocation while feedback is active.
     private static List<Component> cachedFeedbackBase;
@@ -67,10 +67,10 @@ public final class ButtonRenderer {
     static void clearCache() {
         cachedTooltipRevision = Long.MIN_VALUE;
         TOOLTIP_CACHE.clear();
-        cachedStacksRevision = Long.MIN_VALUE;
-        cachedStacksGeneration = Long.MIN_VALUE;
-        cachedStacksButtons = null;
-        cachedStacks = null;
+        cachedIconsRevision = Long.MIN_VALUE;
+        cachedIconsGeneration = Long.MIN_VALUE;
+        cachedIconsButtons = null;
+        cachedIcons = null;
         cachedFeedbackBase = null;
         cachedFeedbackLine = null;
         cachedFeedbackResult = null;
@@ -96,14 +96,14 @@ public final class ButtonRenderer {
         }
 
         ResolvedButton hovered = ButtonLayout.hitTest(buttons, mouseX, mouseY);
-        ItemStack[] stacks = resolveIconStacks(storeRevision, buttons);
+        UiGraphic[] icons = resolveIcons(storeRevision, buttons);
 
         // The game compares each element with all earlier ones in its stratum, so start a new one.
         graphics.nextStratum();
         for (int i = 0, n = buttons.size(); i < n; i++) {
             ResolvedButton button = buttons.get(i);
             drawBackground(graphics, button, button == hovered);
-            drawIcon(graphics, button, stacks[i]);
+            drawIcon(graphics, button, icons[i]);
         }
 
         if (hovered != null) {
@@ -128,23 +128,23 @@ public final class ButtonRenderer {
         }
     }
 
-    private static ItemStack[] resolveIconStacks(long storeRevision, List<ResolvedButton> buttons) {
+    private static UiGraphic[] resolveIcons(long storeRevision, List<ResolvedButton> buttons) {
         long generation = ButtonIcons.getCacheGeneration();
-        if (cachedStacksButtons == buttons
-                && cachedStacksRevision == storeRevision
-                && cachedStacksGeneration == generation) {
-            return cachedStacks;
+        if (cachedIconsButtons == buttons
+                && cachedIconsRevision == storeRevision
+                && cachedIconsGeneration == generation) {
+            return cachedIcons;
         }
         int n = buttons.size();
-        ItemStack[] stacks = new ItemStack[n];
+        UiGraphic[] icons = new UiGraphic[n];
         for (int i = 0; i < n; i++) {
-            stacks[i] = ButtonIcons.getItemStack(buttons.get(i).button().icon());
+            icons[i] = ButtonIcons.graphic(buttons.get(i).button().icon());
         }
-        cachedStacksRevision = storeRevision;
-        cachedStacksGeneration = generation;
-        cachedStacksButtons = buttons;
-        cachedStacks = stacks;
-        return stacks;
+        cachedIconsRevision = storeRevision;
+        cachedIconsGeneration = generation;
+        cachedIconsButtons = buttons;
+        cachedIcons = icons;
+        return icons;
     }
 
     static void drawBackground(GuiGraphicsExtractor graphics, ResolvedButton resolved, boolean hovered) {
@@ -154,12 +154,12 @@ public final class ButtonRenderer {
     }
 
     static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved) {
-        drawIcon(graphics, resolved, ButtonIcons.getItemStack(resolved.button().icon()));
+        drawIcon(graphics, resolved, ButtonIcons.graphic(resolved.button().icon()));
     }
 
-    private static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, ItemStack stack) {
-        graphics.item(
-                stack,
+    private static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
+        icon.draw(
+                graphics,
                 resolved.x() + (resolved.width() - 16) / 2,
                 resolved.y() + (resolved.height() - 16) / 2);
     }

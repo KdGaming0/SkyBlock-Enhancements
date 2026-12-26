@@ -73,6 +73,7 @@ public final class ButtonEditorScreen extends UiScreen {
     /** What the sidebar shows, so it only keeps its scroll position while that stays the same. */
     private String sidebarContent;
     private final EditorControls<AbstractWidget> controls = new EditorControls<>();
+    private long iconGeneration = ButtonIcons.getCacheGeneration();
 
     public ButtonEditorScreen(Screen parent) {
         super(text("title"));
@@ -163,6 +164,16 @@ public final class ButtonEditorScreen extends UiScreen {
             focusWidget(controls.at(place));
         } else if (typing) {
             focusField(place.key());
+        }
+    }
+
+    /** The sidebar keeps the icons it was built with, which can change when resource packs reload. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (iconGeneration != ButtonIcons.getCacheGeneration() && !canvas.isDragging() && !isPopupOpen()) {
+            iconGeneration = ButtonIcons.getCacheGeneration();
+            refresh(true);
         }
     }
 

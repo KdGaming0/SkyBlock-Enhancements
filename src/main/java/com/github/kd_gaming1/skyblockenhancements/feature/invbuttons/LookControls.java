@@ -1,11 +1,11 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 /** Sidebar controls for style, color and size, for one button or as the preset's default. */
 final class LookControls {
@@ -15,7 +15,7 @@ final class LookControls {
     private LookControls() {}
 
     /**
-     * {@code icon} is shown on every style. {@code previewColor} gets every color passed over in the picker.
+     * {@code icon} is shown on every style, unless it is null. {@code previewColor} gets every color passed over in the picker.
      * Returns the size control, and leaves it to the caller to end that row.
      */
     static UiStepper add(
@@ -24,7 +24,7 @@ final class LookControls {
             ButtonStyle style,
             int color,
             int size,
-            ItemStack icon,
+            UiGraphic icon,
             String sizeTip,
             Consumer<ButtonStyle> onStyle,
             IntConsumer previewColor,

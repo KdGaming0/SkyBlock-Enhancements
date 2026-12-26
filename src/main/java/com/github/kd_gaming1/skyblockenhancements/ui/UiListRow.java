@@ -4,17 +4,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
-/** A clickable list entry: an item in a slot, a name, and extra information on the right. */
+/** A clickable list entry: an item or image in a slot, a name, and extra information on the right. */
 public final class UiListRow extends UiWidget {
 
-    private final ItemStack item;
+    private final UiGraphic item;
     private final Component info;
     private final Runnable onPress;
 
     public UiListRow(
-            UiTheme theme, int x, int y, int w, ItemStack item, Component name, Component info, Runnable onPress) {
+            UiTheme theme, int x, int y, int w, UiGraphic item, Component name, Component info, Runnable onPress) {
         super(theme, x, y, w, UiTheme.SLOT_SIZE, name);
         this.item = item;
         this.info = info;
@@ -32,7 +31,7 @@ public final class UiListRow extends UiWidget {
             graphics.fill(x, y, right, y + h, theme.colors().hoverFill());
         }
         UiDraw.sprite(graphics, theme.slot(), x, y, h, h);
-        graphics.item(item, x + 1, y + 1);
+        item.draw(graphics, x + 1, y + 1);
 
         int textY = UiDraw.textY(y, h);
         int textX = x + h + 5;

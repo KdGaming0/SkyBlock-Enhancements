@@ -27,7 +27,7 @@ public final class UiTextField extends EditBox {
     private static final int CLEAR_W = 12;
 
     private final Font font;
-    private final Component placeholder;
+    private Component placeholder;
     private final boolean clearable;
 
     public UiTextField(
@@ -39,6 +39,15 @@ public final class UiTextField extends EditBox {
         setTextColor(TEXT_COLOR);
         setTextColorUneditable(UiTheme.ON_DARK.textFaint());
         setTooltipDelay(UiWidget.TOOLTIP_DELAY);
+    }
+
+    public void setPlaceholder(Component placeholder) {
+        this.placeholder = placeholder;
+    }
+
+    /** The field is not public in every Minecraft version. */
+    public void setShown(boolean shown) {
+        visible = shown;
     }
 
     /** Turns the text red, for something that cannot be used. */

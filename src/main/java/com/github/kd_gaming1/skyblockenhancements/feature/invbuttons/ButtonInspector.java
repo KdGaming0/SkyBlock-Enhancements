@@ -47,6 +47,11 @@ final class ButtonInspector {
         TOGGLE_SETTING
     }
 
+    /** The game cuts off longer chat messages. */
+    private static final int MAX_CHAT_LENGTH = 256;
+    /** For links and copied text. */
+    private static final int MAX_TEXT_LENGTH = 8192;
+
     private final ButtonEditorScreen screen;
     private final ButtonEditorSession session;
     /** What each click used to do, so switching its action type and back does not lose typed text. */
@@ -99,7 +104,7 @@ final class ButtonInspector {
                         UiTheme.SLOT_SIZE,
                         Component.empty(),
                         screen::openIconPicker)
-                .withItem(ButtonIcons.getItemStack(selected.icon())));
+                .withItem(ButtonIcons.graphic(selected.icon())));
         ButtonEditorScreen.setTip(icon, "pick_icon");
 
         builder.y = rowY + 1;
@@ -226,7 +231,7 @@ final class ButtonInspector {
                 builder.controlX(),
                 builder.controlW(),
                 Component.literal(placeholder),
-                256,
+                kind == ActionKind.RUN_COMMAND ? MAX_CHAT_LENGTH : MAX_TEXT_LENGTH,
                 value,
                 "value." + kind.name().toLowerCase(Locale.ROOT),
                 updated -> {
@@ -251,7 +256,7 @@ final class ButtonInspector {
                 selected.style(),
                 selected.color(),
                 selected.size(),
-                ButtonIcons.getItemStack(selected.icon()),
+                ButtonIcons.graphic(selected.icon()),
                 "size",
                 style -> session.editSelected(button -> button.withStyle(style)),
                 session::previewSelectedColor,

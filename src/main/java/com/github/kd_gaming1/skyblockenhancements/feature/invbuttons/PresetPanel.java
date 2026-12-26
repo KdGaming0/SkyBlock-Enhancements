@@ -16,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * Sidebar of {@link ButtonEditorScreen} while no button is selected: the preset's name, a list of its
@@ -133,7 +132,7 @@ final class PresetPanel {
                     builder.x,
                     builder.y,
                     builder.w,
-                    ButtonIcons.getItemStack(button.icon()),
+                    ButtonIcons.graphic(button.icon()),
                     name,
                     info(button),
                     () -> screen.selectFromList(button.id())));
@@ -165,7 +164,7 @@ final class PresetPanel {
                 active.defaultStyle(),
                 active.defaultColor(),
                 active.defaultSize(),
-                ItemStack.EMPTY,
+                null,
                 "default_size",
                 session::setDefaultStyle,
                 session::previewDefaultColor,

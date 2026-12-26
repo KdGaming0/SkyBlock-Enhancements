@@ -14,6 +14,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,11 +31,16 @@ public final class ButtonStore {
     public static final String FILE_NAME = "inventory_buttons.json";
     public static final String STARTER_PRESET_ID = "starter";
 
+    private static final int READ_ATTEMPTS = 3;
+    private static final long READ_RETRY_MILLIS = 100;
+
     private final Path file;
     private StoreData data;
     private long revision;
-    /** The file could not be read or moved aside, so saving would destroy the only copy of the layout. */
+    /** The file is broken and could not be moved aside, so saving would destroy the only copy of the layout. */
     private boolean brokenFileInPlace;
+    /** The file may be fine but could not be read, so it is left alone until the next load. */
+    private boolean unreadable;
 
     public ButtonStore(Path file) {
         this.file = Objects.requireNonNull(file, "file");
@@ -95,14 +101,18 @@ public final class ButtonStore {
         return target;
     }
 
-    /** Loads from disk, initializing the starter preset if missing or quarantining corrupt JSON. */
+    /**
+     * Loads from disk, initializing the starter preset if missing or quarantining corrupt JSON. A file
+     * that cannot be read is kept, and nothing is saved over it.
+     */
     public void load() {
-        if (!Files.exists(file)) {
+        unreadable = false;
+        if (Files.notExists(file)) {
             setData(createDefaultStoreData());
             return;
         }
         try {
-            String raw = Files.readString(file, StandardCharsets.UTF_8);
+            String raw = readFile();
             StoreData parsed = ButtonJson.GSON.fromJson(raw, StoreData.class);
             if (parsed == null || parsed.presets().isEmpty()) {
                 SkyblockEnhancements.LOGGER.warn(
@@ -113,10 +123,36 @@ public final class ButtonStore {
             this.data = parsed;
             this.revision++;
             this.brokenFileInPlace = false;
-        } catch (IOException | JsonParseException e) {
+        } catch (CharacterCodingException | JsonParseException e) {
             SkyblockEnhancements.LOGGER.error(
                     "Failed to load inventory buttons from {}; quarantining and resetting to starter layout", file, e);
             replaceBrokenFile();
+        } catch (IOException e) {
+            SkyblockEnhancements.LOGGER.error(
+                    "Could not read inventory buttons from {}; using the starter layout without saving", file, e);
+            this.unreadable = true;
+            setData(createDefaultStoreData());
+        }
+    }
+
+    /** Tries a few times, since another program can lock the file for a moment. */
+    private String readFile() throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return Files.readString(file, StandardCharsets.UTF_8);
+            } catch (CharacterCodingException e) {
+                throw e; // Not text, which waiting does not change.
+            } catch (IOException e) {
+                if (attempt == READ_ATTEMPTS) {
+                    throw e;
+                }
+            }
+            try {
+                Thread.sleep(READ_RETRY_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while waiting to read " + file, e);
+            }
         }
     }
 
@@ -125,8 +161,11 @@ public final class ButtonStore {
         setData(createDefaultStoreData());
     }
 
-    /** Tries again to move a broken file aside. False while it is still there and must not be overwritten. */
+    /** Tries again to move a broken file aside. False while the file must not be overwritten. */
     private boolean canWrite() {
+        if (unreadable) {
+            return false;
+        }
         if (brokenFileInPlace) {
             brokenFileInPlace = !AtomicFiles.quarantine(file);
         }
@@ -141,7 +180,7 @@ public final class ButtonStore {
 
     private void saveAsync() {
         if (!canWrite()) {
-            SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the broken file {}", file);
+            SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the existing file {}", file);
             return;
         }
         String json = ButtonJson.GSON.toJson(data, StoreData.class);

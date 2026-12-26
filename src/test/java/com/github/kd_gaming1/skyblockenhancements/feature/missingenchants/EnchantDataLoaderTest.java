@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.missingenchants;
 
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -79,7 +80,8 @@ class EnchantDataLoaderTest {
         // Identical body with ETag: publishes once (disk), persists ETag, skips second publish.
         new EnchantDataLoader(
                 file,
-                etag -> new EnchantHttpClient.FetchResult(MissingEnchantsTest.DATA, "\"v1\"", false),
+                etag -> new HttpFetcher.FetchResult(
+                        MissingEnchantsTest.DATA, new HttpFetcher.Version("\"v1\"", null)),
                 published::add).load();
         assertEquals(1, published.size());
         assertEquals("\"v1\"", Files.readString(directory.resolve("enchants.json.etag")));
@@ -91,7 +93,7 @@ class EnchantDataLoaderTest {
                 file,
                 etag -> {
                     sentEtags.add(etag);
-                    return EnchantHttpClient.FetchResult.NOT_MODIFIED;
+                    return HttpFetcher.FetchResult.NOT_MODIFIED;
                 },
                 publishedSecond::add).load();
         assertEquals(List.of("\"v1\""), sentEtags);
