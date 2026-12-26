@@ -140,6 +140,16 @@ class SkyblockItemCatalogTest {
     }
 
     @Test
+    void invalidMaterialsDoNotBreakTheList() {
+        String list = LIST.replace("\"PAPER\"", "\"minecraft:foo bar\"");
+        List<Entry> items = SkyblockItemCatalog.parse(
+                JsonParser.parseString(list).getAsJsonObject(),
+                id -> !id.contains("foo") || SkyblockItemCatalog.isMinecraftItem(id));
+        assertEquals(5, items.size());
+        assertEquals("minecraft:barrier", items.get(2).icon().itemId());
+    }
+
+    @Test
     void listsWithoutItemsAreRejected() {
         assertThrows(RuntimeException.class, () -> parse("{\"items\": []}"));
         assertThrows(RuntimeException.class, () -> parse("{\"success\": false}"));

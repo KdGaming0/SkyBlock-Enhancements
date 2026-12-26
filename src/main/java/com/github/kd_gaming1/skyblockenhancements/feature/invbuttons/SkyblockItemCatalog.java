@@ -114,12 +114,18 @@ final class SkyblockItemCatalog {
                             .resolve("data")
                             .resolve(FILE_NAME),
                     saved -> HttpFetcher.getIfChanged(URL, saved),
-                    id -> BuiltInRegistries.ITEM.containsKey(Identifier.parse(id)),
+                    SkyblockItemCatalog::isMinecraftItem,
                     CompletableFuture::runAsync,
                     Minecraft.getInstance(),
                     System::currentTimeMillis);
         }
         return instance;
+    }
+
+    /** False if it is not even a valid id, so that one odd item does not make the whole list unreadable. */
+    static boolean isMinecraftItem(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        return parsed != null && BuiltInRegistries.ITEM.containsKey(parsed);
     }
 
     /** Sorted by name. A new list whenever something changed. */
