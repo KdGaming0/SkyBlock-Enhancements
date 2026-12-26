@@ -1,15 +1,18 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.missingenchants;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -21,6 +24,10 @@ final class EnchantDataLoader {
 
     private static final String NEU_ENCHANTS_URL =
             "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/enchants.json";
+
+    private static final AtomicBoolean LOAD_STARTED = new AtomicBoolean(false);
+    private static Path registeredPath;
+    private static Consumer<EnchantCatalog> registeredPublish;
 
     private final Path cachePath;
     private final Path etagPath;
@@ -48,12 +55,40 @@ final class EnchantDataLoader {
     }
 
     static void register(Consumer<EnchantCatalog> publish) {
-        Path path = FabricLoader.getInstance()
+        registeredPath = FabricLoader.getInstance()
                 .getConfigDir()
                 .resolve(SkyblockEnhancements.MOD_ID)
                 .resolve("data/constants/enchants.json");
+        registeredPublish = publish;
 
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> CompletableFuture.runAsync(() -> {
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            if (isFeatureEnabled()) {
+                startAsyncLoad(client);
+            }
+        });
+    }
+
+    /** Triggers the one-time background catalog load if the feature was enabled after startup. */
+    static void ensureStarted() {
+        if (LOAD_STARTED.get() || registeredPath == null || registeredPublish == null) {
+            return;
+        }
+        startAsyncLoad(Minecraft.getInstance());
+    }
+
+    private static boolean isFeatureEnabled() {
+        return SkyblockEnhancementsConfig.modEnabled
+                && (SkyblockEnhancementsConfig.showMissingEnchantments
+                        || SkyblockEnhancementsConfig.showNotMaxedEnchantments);
+    }
+
+    private static void startAsyncLoad(Minecraft client) {
+        if (!LOAD_STARTED.compareAndSet(false, true)) {
+            return;
+        }
+        Path path = registeredPath;
+        Consumer<EnchantCatalog> publish = registeredPublish;
+        CompletableFuture.runAsync(() -> {
             try (HttpClient http = HttpClient.newBuilder()
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .connectTimeout(Duration.ofSeconds(15))
@@ -65,7 +100,7 @@ final class EnchantDataLoader {
                         catalog -> client.execute(() -> publish.accept(catalog))
                 ).load();
             }
-        }));
+        });
     }
 
     void load() {

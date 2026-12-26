@@ -87,7 +87,7 @@ public final class SlotOverlayRenderer {
         if (!SkyblockEnhancementsConfig.modEnabled || !SlotManager.isReady()) {
             return false;
         }
-        frameLockEnabled = SkyblockEnhancementsConfig.enableSlotLocking;
+        frameLockEnabled = SkyblockEnhancementsConfig.enableSlotLocking && SlotManager.hasAnyLocksUnchecked();
         frameBindEnabled = inInventory && SkyblockEnhancementsConfig.enableSlotBinding;
         if (!frameLockEnabled && !frameBindEnabled) {
             return false;
@@ -108,11 +108,14 @@ public final class SlotOverlayRenderer {
                 frameActiveAnchor = -1;
             }
             frameShowBoundOutlines = SlotManager.hasAnyBindingsUnchecked() && boundOutlinesVisible();
+            if (frameActiveAnchor < 0 && !frameShowBoundOutlines) {
+                frameBindEnabled = false;
+            }
         } else {
             frameActiveAnchor = -1;
             frameShowBoundOutlines = false;
         }
-        return true;
+        return frameLockEnabled || frameBindEnabled;
     }
 
     /** Renders lock tint, bind outlines, and padlock sprite using state hoisted by {@link #prepareSlotFrame}. */

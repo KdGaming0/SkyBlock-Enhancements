@@ -556,10 +556,14 @@ final class ButtonEditorSession {
         private final Deque<T> undoStack = new ArrayDeque<>();
         private final Deque<T> redoStack = new ArrayDeque<>();
         private T current;
+        private T dirtyCheckedState;
+        private boolean cachedDirty;
 
         public History(T initial, int maxDepth) {
             this.initial = Objects.requireNonNull(initial, "initial");
             this.current = initial;
+            this.dirtyCheckedState = initial;
+            this.cachedDirty = false;
             this.maxDepth = Math.max(1, maxDepth);
         }
 
@@ -568,7 +572,14 @@ final class ButtonEditorSession {
         }
 
         public boolean isDirty() {
-            return !Objects.equals(initial, current);
+            if (current == initial) {
+                return false;
+            }
+            if (current != dirtyCheckedState) {
+                dirtyCheckedState = current;
+                cachedDirty = !Objects.equals(initial, current);
+            }
+            return cachedDirty;
         }
 
         public boolean canUndo() {

@@ -96,20 +96,38 @@ public class UiScrollArea extends AbstractContainerWidget {
     *///?}
 
     private void beginContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
+        int top = getY();
+        int bottom = top + getHeight();
+        // The game compares each element with all earlier ones in its stratum, so start a new one.
+        graphics.nextStratum();
+        graphics.enableScissor(getX(), top, getX() + getWidth(), bottom);
         int scroll = (int) scrollAmount();
-        for (Card card : cards) {
-            UiDraw.sprite(graphics, theme.card(), card.x(), card.y() - scroll, card.w(), card.h());
+        UiTheme.Colors colors = theme.colors();
+        for (int i = 0, n = cards.size(); i < n; i++) {
+            Card card = cards.get(i);
+            int y = card.y() - scroll;
+            if (y + card.h() > top && y < bottom) {
+                UiDraw.sprite(graphics, theme.card(), card.x(), y, card.w(), card.h());
+            }
         }
-        for (Line line : lines) {
+        int lineColor = colors.line();
+        for (int i = 0, n = lines.size(); i < n; i++) {
+            Line line = lines.get(i);
             int y = line.y() - scroll;
-            graphics.fill(line.x(), y, line.x() + line.w(), y + 1, theme.colors().line());
+            if (y >= top && y < bottom) {
+                graphics.fill(line.x(), y, line.x() + line.w(), y + 1, lineColor);
+            }
         }
         renderContent(graphics, mouseX, mouseY, scroll);
         Font font = Minecraft.getInstance().font;
-        for (Text text : texts) {
-            int color = text.color().applyAsInt(theme.colors());
-            graphics.text(font, text.text(), text.x(), text.y() - scroll, color, theme.colors().textShadow());
+        boolean shadow = colors.textShadow();
+        for (int i = 0, n = texts.size(); i < n; i++) {
+            Text text = texts.get(i);
+            int y = text.y() - scroll;
+            if (y + 9 > top && y < bottom) {
+                int color = text.color().applyAsInt(colors);
+                graphics.text(font, text.text(), text.x(), y, color, shadow);
+            }
         }
     }
 

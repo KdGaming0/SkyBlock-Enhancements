@@ -173,6 +173,16 @@ public final class ButtonActions {
     }
 
     private static String firstLine(String input) {
-        return input.lines().findFirst().orElse("");
+        if (input.isEmpty()) {
+            return "";
+        }
+        int len = input.length();
+        for (int i = 0; i < len; i++) {
+            char c = input.charAt(i);
+            if (c == '\n' || c == '\r') {
+                return input.substring(0, i);
+            }
+        }
+        return input;
     }
 }

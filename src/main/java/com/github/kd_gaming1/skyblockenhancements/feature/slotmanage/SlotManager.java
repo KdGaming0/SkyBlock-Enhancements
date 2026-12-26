@@ -113,6 +113,13 @@ public final class SlotManager {
 
     // ── Queries ─────────────────────────────────────────────────────────────────
 
+    /** Returns {@code true} if the mod and at least one slot-management feature are enabled. */
+    public static boolean isEnabled() {
+        return SkyblockEnhancementsConfig.modEnabled
+                && (SkyblockEnhancementsConfig.enableSlotLocking
+                        || SkyblockEnhancementsConfig.enableSlotBinding);
+    }
+
     /** Ensures the profile store is loaded for rendering and returns {@code true} if ready. */
     public static boolean isReady() {
         return ensureReady(false);
@@ -124,6 +131,10 @@ public final class SlotManager {
 
     static boolean isLockedUnchecked(int containerSlot) {
         return STORE.isLocked(containerSlot);
+    }
+
+    static boolean hasAnyLocksUnchecked() {
+        return STORE.hasAnyLocks();
     }
 
     public static Integer getBinding(int containerSlot) {

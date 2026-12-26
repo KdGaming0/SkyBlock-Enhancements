@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements;
 import com.github.kd_gaming1.skyblockenhancements.command.Commands;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.fullbright.Fullbright;
+import com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes.ItemFrameHider;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
@@ -12,9 +13,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipS
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileIdRequester;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileSession;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +49,11 @@ public class SkyblockEnhancements implements ClientModInitializer {
         TooltipScroll.init();
         Fullbright.init();
         SaveCursorPosition.init();
+        // Fabric can fire this on the network thread, while the render thread uses the caches.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            ItemFrameHider.clearCache();
+            GuiContext.clear();
+        }));
         if (devEnv) {
             LogFilterRegistry.register();
         }

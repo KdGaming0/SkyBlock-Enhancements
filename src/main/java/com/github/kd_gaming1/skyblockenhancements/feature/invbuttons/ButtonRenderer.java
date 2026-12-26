@@ -15,7 +15,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +28,7 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 /** Renders Inventory Buttons in every style with cached hover tooltips. */
 public final class ButtonRenderer {
@@ -45,11 +46,35 @@ public final class ButtonRenderer {
     private static final Identifier COLOR_SPRITE = styleSprite("color/normal");
 
     private static final int MAX_TOOLTIP_PREVIEW_LEN = 42;
+    private static final ClickTrigger[] CLICK_TRIGGERS = ClickTrigger.values();
 
     private static long cachedTooltipRevision = Long.MIN_VALUE;
-    private static final Map<ShortcutButton, List<Component>> TOOLTIP_CACHE = new HashMap<>();
+    private static final Map<ShortcutButton, List<Component>> TOOLTIP_CACHE = new IdentityHashMap<>();
+
+    // Parallel ItemStack cache keyed on the immutable resolved button list + icon cache generation.
+    private static long cachedStacksRevision = Long.MIN_VALUE;
+    private static long cachedStacksGeneration = Long.MIN_VALUE;
+    private static List<ResolvedButton> cachedStacksButtons;
+    private static ItemStack[] cachedStacks;
+
+    // Cached feedback-augmented tooltip to avoid per-frame ArrayList allocation while feedback is active.
+    private static List<Component> cachedFeedbackBase;
+    private static Component cachedFeedbackLine;
+    private static List<Component> cachedFeedbackResult;
 
     private ButtonRenderer() {}
+
+    static void clearCache() {
+        cachedTooltipRevision = Long.MIN_VALUE;
+        TOOLTIP_CACHE.clear();
+        cachedStacksRevision = Long.MIN_VALUE;
+        cachedStacksGeneration = Long.MIN_VALUE;
+        cachedStacksButtons = null;
+        cachedStacks = null;
+        cachedFeedbackBase = null;
+        cachedFeedbackLine = null;
+        cachedFeedbackResult = null;
+    }
 
     private static Identifier styleSprite(String name) {
         return Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_style/" + name);
@@ -65,26 +90,61 @@ public final class ButtonRenderer {
         if (cachedTooltipRevision != storeRevision) {
             TOOLTIP_CACHE.clear();
             cachedTooltipRevision = storeRevision;
+            cachedFeedbackBase = null;
+            cachedFeedbackLine = null;
+            cachedFeedbackResult = null;
         }
 
         ResolvedButton hovered = ButtonLayout.hitTest(buttons, mouseX, mouseY);
+        ItemStack[] stacks = resolveIconStacks(storeRevision, buttons);
 
-        for (ResolvedButton button : buttons) {
+        // The game compares each element with all earlier ones in its stratum, so start a new one.
+        graphics.nextStratum();
+        for (int i = 0, n = buttons.size(); i < n; i++) {
+            ResolvedButton button = buttons.get(i);
             drawBackground(graphics, button, button == hovered);
-            drawIcon(graphics, button);
+            drawIcon(graphics, button, stacks[i]);
         }
 
         if (hovered != null) {
-            List<Component> lines = TOOLTIP_CACHE.computeIfAbsent(
-                    hovered.button(), button -> buildTooltip(button, InventoryButtons::resolvePresetDisplayName));
-            Component feedback = InventoryButtons.feedbackFor(hovered.button().id());
+            ShortcutButton hoveredBtn = hovered.button();
+            List<Component> lines = TOOLTIP_CACHE.get(hoveredBtn);
+            if (lines == null) {
+                lines = buildTooltip(hoveredBtn, InventoryButtons::resolvePresetDisplayName);
+                TOOLTIP_CACHE.put(hoveredBtn, lines);
+            }
+            Component feedback = InventoryButtons.feedbackFor(hoveredBtn.id());
             if (feedback != null) {
-                lines = withFeedbackLine(lines, feedback);
+                if (lines != cachedFeedbackBase || feedback != cachedFeedbackLine) {
+                    cachedFeedbackBase = lines;
+                    cachedFeedbackLine = feedback;
+                    cachedFeedbackResult = withFeedbackLine(lines, feedback);
+                }
+                lines = cachedFeedbackResult;
             }
             if (!lines.isEmpty()) {
                 graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
             }
         }
+    }
+
+    private static ItemStack[] resolveIconStacks(long storeRevision, List<ResolvedButton> buttons) {
+        long generation = ButtonIcons.getCacheGeneration();
+        if (cachedStacksButtons == buttons
+                && cachedStacksRevision == storeRevision
+                && cachedStacksGeneration == generation) {
+            return cachedStacks;
+        }
+        int n = buttons.size();
+        ItemStack[] stacks = new ItemStack[n];
+        for (int i = 0; i < n; i++) {
+            stacks[i] = ButtonIcons.getItemStack(buttons.get(i).button().icon());
+        }
+        cachedStacksRevision = storeRevision;
+        cachedStacksGeneration = generation;
+        cachedStacksButtons = buttons;
+        cachedStacks = stacks;
+        return stacks;
     }
 
     static void drawBackground(GuiGraphicsExtractor graphics, ResolvedButton resolved, boolean hovered) {
@@ -94,8 +154,12 @@ public final class ButtonRenderer {
     }
 
     static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved) {
+        drawIcon(graphics, resolved, ButtonIcons.getItemStack(resolved.button().icon()));
+    }
+
+    private static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, ItemStack stack) {
         graphics.item(
-                ButtonIcons.getItemStack(resolved.button().icon()),
+                stack,
                 resolved.x() + (resolved.width() - 16) / 2,
                 resolved.y() + (resolved.height() - 16) / 2);
     }
@@ -176,7 +240,7 @@ public final class ButtonRenderer {
         Map<ClickTrigger, ButtonAction> actions = button.actions();
         boolean singleLeftOnly = actions.size() == 1 && actions.containsKey(ClickTrigger.LEFT);
 
-        for (ClickTrigger trigger : ClickTrigger.values()) {
+        for (ClickTrigger trigger : CLICK_TRIGGERS) {
             ButtonAction action = actions.get(trigger);
             if (action == null) {
                 continue;

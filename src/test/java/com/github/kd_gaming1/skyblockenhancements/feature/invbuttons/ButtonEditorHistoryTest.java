@@ -77,4 +77,27 @@ class ButtonEditorHistoryTest {
         assertEquals("start", history.undo());
         assertEquals("drag-end", history.redo());
     }
+
+    @Test
+    void isDirtyTracksEqualDistinctInstancesAcrossReplaceUndoAndRedo() {
+        String initial = new String("initial");
+        History<String> history = new History<>(initial, 10);
+        assertFalse(history.isDirty());
+
+        history.replaceCurrent(new String("initial"));
+        assertFalse(history.isDirty());
+
+        history.replaceCurrent("changed");
+        assertTrue(history.isDirty());
+
+        history.replaceCurrent(new String("initial"));
+        assertFalse(history.isDirty());
+
+        history.push("v1");
+        assertTrue(history.isDirty());
+        history.undo();
+        assertFalse(history.isDirty());
+        history.redo();
+        assertTrue(history.isDirty());
+    }
 }

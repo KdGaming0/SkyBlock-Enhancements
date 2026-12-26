@@ -21,9 +21,13 @@ public final class SaveCursorPosition {
 
     /** Registers screen removal tracking so only container screens update the saved cursor position. */
     public static void init() {
+        // Always registered: an inventory button can turn the feature on while the screen is open.
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) ->
-                ScreenEvents.remove(screen).register(removed ->
-                        lastRemovedWasContainer = removed instanceof AbstractContainerScreen<?>));
+                ScreenEvents.remove(screen).register(SaveCursorPosition::onScreenRemove));
+    }
+
+    private static void onScreenRemove(Screen removed) {
+        lastRemovedWasContainer = removed instanceof AbstractContainerScreen<?>;
     }
 
     /** Clears any saved cursor position. */

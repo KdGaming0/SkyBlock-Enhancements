@@ -5,10 +5,10 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
@@ -78,7 +78,9 @@ public final class ButtonModel {
      */
     public record MenuTitle(String text, boolean regex) {
 
-        private static final Pattern PAGE = Pattern.compile("\\s*\\(\\d+/\\d+\\)\\s*");
+        private static final Pattern INVALID_PATTERN = Pattern.compile("$^");
+        private static final int PATTERN_CACHE_MAX = 64;
+        private static final ConcurrentHashMap<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
 
         public MenuTitle {
             text = text != null ? text.trim() : "";
@@ -88,9 +90,100 @@ public final class ButtonModel {
             return new MenuTitle(text, false);
         }
 
-        /** A title without its page number, so that it matches every page. */
+        /**
+         * A title without its page number, so that it matches every page.
+         * Equivalent to {@code title.replaceAll("\\s*\\(\\d+/\\d+\\)\\s*", " ").trim()} without regex overhead.
+         */
         public static String withoutPage(String title) {
-            return PAGE.matcher(title).replaceAll(" ").trim();
+            if (!hasPageCandidate(title)) {
+                return title.trim();
+            }
+            int len = title.length();
+            StringBuilder out = null;
+            int copied = 0;
+            int i = 0;
+            while (i < len) {
+                int wsStart = i;
+                while (i < len && isRegexWhitespace(title.charAt(i))) {
+                    i++;
+                }
+                int matchEnd = matchPageToken(title, i, len);
+                if (matchEnd > 0) {
+                    while (matchEnd < len && isRegexWhitespace(title.charAt(matchEnd))) {
+                        matchEnd++;
+                    }
+                    if (out == null) {
+                        if (matchEnd == len) {
+                            return trimRange(title, 0, wsStart);
+                        }
+                        if (wsStart == 0 && title.indexOf('(', matchEnd) < 0) {
+                            return trimRange(title, matchEnd, len);
+                        }
+                        out = new StringBuilder(len);
+                    }
+                    out.append(title, copied, wsStart);
+                    out.append(' ');
+                    copied = matchEnd;
+                    i = matchEnd;
+                } else {
+                    i++;
+                }
+            }
+            if (out == null) {
+                return title.trim();
+            }
+            out.append(title, copied, len);
+            int start = 0;
+            int end = out.length();
+            while (start < end && out.charAt(start) <= ' ') {
+                start++;
+            }
+            while (end > start && out.charAt(end - 1) <= ' ') {
+                end--;
+            }
+            return out.substring(start, end);
+        }
+
+        private static String trimRange(String s, int start, int end) {
+            while (start < end && s.charAt(start) <= ' ') {
+                start++;
+            }
+            while (end > start && s.charAt(end - 1) <= ' ') {
+                end--;
+            }
+            return start == 0 && end == s.length() ? s : s.substring(start, end);
+        }
+
+        /** Matches {@code \(\d+/\d+\)} at {@code pos}, returning the index past {@code ')'} or {@code -1}. */
+        private static int matchPageToken(String s, int pos, int len) {
+            if (pos >= len || s.charAt(pos) != '(') {
+                return -1;
+            }
+            int i = pos + 1;
+            int digits1 = i;
+            while (i < len && isAsciiDigit(s.charAt(i))) {
+                i++;
+            }
+            if (i == digits1 || i >= len || s.charAt(i) != '/') {
+                return -1;
+            }
+            i++;
+            int digits2 = i;
+            while (i < len && isAsciiDigit(s.charAt(i))) {
+                i++;
+            }
+            if (i == digits2 || i >= len || s.charAt(i) != ')') {
+                return -1;
+            }
+            return i + 1;
+        }
+
+        private static boolean isAsciiDigit(char c) {
+            return c >= '0' && c <= '9';
+        }
+
+        private static boolean isRegexWhitespace(char c) {
+            return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
         }
 
         /** False for a regular expression with a mistake in it, which matches nothing. */
@@ -103,22 +196,55 @@ public final class ButtonModel {
                 return false;
             }
             if (!regex) {
-                return containsText(title) || containsText(withoutPage(title));
+                if (containsIgnoreCase(title, text)) {
+                    return true;
+                }
+                return hasPageCandidate(title) && containsIgnoreCase(withoutPage(title), text);
             }
             Pattern pattern = compile();
             return pattern != null && pattern.matcher(title).find();
         }
 
-        private boolean containsText(String title) {
-            return title.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT));
+        private static boolean hasPageCandidate(String title) {
+            int open = title.indexOf('(');
+            return open >= 0 && title.indexOf('/', open + 1) >= 0;
+        }
+
+        private static boolean containsIgnoreCase(String haystack, String needle) {
+            int needleLen = needle.length();
+            int max = haystack.length() - needleLen;
+            if (max < 0) {
+                return false;
+            }
+            char first = needle.charAt(0);
+            char firstLower = Character.toLowerCase(first);
+            char firstUpper = Character.toUpperCase(first);
+            for (int i = 0; i <= max; i++) {
+                char c = haystack.charAt(i);
+                if ((c == firstLower || c == firstUpper)
+                        && haystack.regionMatches(true, i, needle, 0, needleLen)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private Pattern compile() {
-            try {
-                return Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            } catch (PatternSyntaxException e) {
-                return null;
+            Pattern cached = PATTERN_CACHE.get(text);
+            if (cached != null) {
+                return cached == INVALID_PATTERN ? null : cached;
             }
+            Pattern compiled;
+            try {
+                compiled = Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            } catch (PatternSyntaxException e) {
+                compiled = INVALID_PATTERN;
+            }
+            if (PATTERN_CACHE.size() >= PATTERN_CACHE_MAX) {
+                PATTERN_CACHE.clear();
+            }
+            PATTERN_CACHE.put(text, compiled);
+            return compiled == INVALID_PATTERN ? null : compiled;
         }
     }
 
@@ -137,12 +263,33 @@ public final class ButtonModel {
 
         /** {@code title} is null for a menu that stands for any other one, as in the editor's chest preview. */
         public boolean includes(boolean playerInventory, String title) {
-            String name = playerInventory ? INVENTORY_TITLE : title;
             return switch (scope) {
                 case ALL_CONTAINERS -> true;
                 case PLAYER_INVENTORY_ONLY -> playerInventory;
-                case ONLY_IN -> name == null || menus.stream().anyMatch(menu -> menu.matches(name));
-                case NOT_IN -> name == null || menus.stream().noneMatch(menu -> menu.matches(name));
+                case ONLY_IN -> {
+                    String name = playerInventory ? INVENTORY_TITLE : title;
+                    if (name == null) {
+                        yield true;
+                    }
+                    for (int i = 0, size = menus.size(); i < size; i++) {
+                        if (menus.get(i).matches(name)) {
+                            yield true;
+                        }
+                    }
+                    yield false;
+                }
+                case NOT_IN -> {
+                    String name = playerInventory ? INVENTORY_TITLE : title;
+                    if (name == null) {
+                        yield true;
+                    }
+                    for (int i = 0, size = menus.size(); i < size; i++) {
+                        if (menus.get(i).matches(name)) {
+                            yield false;
+                        }
+                    }
+                    yield true;
+                }
             };
         }
 

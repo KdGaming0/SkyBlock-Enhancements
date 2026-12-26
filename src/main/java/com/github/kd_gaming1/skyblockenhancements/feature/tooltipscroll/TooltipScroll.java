@@ -7,6 +7,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
@@ -45,6 +46,7 @@ public final class TooltipScroll {
                 InputConstants.KEY_LALT,
                 KeybindCategories.GENERAL));
 
+        // Always registered: an inventory button can turn the feature on while the screen is open.
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             ScreenEvents.beforeExtract(screen).register(TooltipScroll::onBeforeExtract);
             ScreenEvents.remove(screen).register(TooltipScroll::onScreenRemove);
@@ -52,6 +54,8 @@ public final class TooltipScroll {
             ScreenMouseEvents.allowMouseScroll(screen).register(TooltipScroll::allowScreenScroll);
             ScreenMouseEvents.afterMouseScroll(screen).register(TooltipScroll::afterScreenScroll);
         });
+        // Fabric can fire this on the network thread, while the render thread uses the caches.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(TooltipScroll::reset));
     }
 
     //? if >=26.4 {

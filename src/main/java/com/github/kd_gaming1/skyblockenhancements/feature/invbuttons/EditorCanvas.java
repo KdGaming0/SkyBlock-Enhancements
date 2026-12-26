@@ -15,8 +15,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -51,6 +49,15 @@ final class EditorCanvas {
             Identifier.withDefaultNamespace("textures/gui/recipe_book.png");
     private static final Identifier EFFECT_SPRITE =
             Identifier.withDefaultNamespace("container/inventory/effect_background");
+    private static final Identifier GRID_8 =
+            Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_8");
+    private static final Identifier GRID_9 =
+            Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_9");
+    private static final Identifier GRID_18 =
+            Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_18");
+    private static final Component PLUS = Component.literal("+");
+    private static final Component PREVIEW_RECIPE_BOOK = ButtonEditorScreen.text("preview.recipe_book");
+    private static final Component PREVIEW_EFFECTS = ButtonEditorScreen.text("preview.effects");
 
     private static final int INVENTORY_H = 166;
     private static final int CHEST_H = 222;
@@ -102,6 +109,11 @@ final class EditorCanvas {
     private List<ResolvedButton> resolved = List.of();
     /** The {@code +} places, or null until they are needed. */
     private List<DockSlot> slots;
+
+    /** Cached hover tooltip so hovering a button does not rebuild components every frame. */
+    private ShortcutButton cachedTooltipButton;
+    private List<Preset> cachedTooltipPresets;
+    private List<Component> cachedTooltipLines = List.of();
 
     // Drag state
     private String draggingButtonId;
@@ -304,16 +316,40 @@ final class EditorCanvas {
     /** Both lists are needed several times per frame, but only change with an edit or the preview. */
     private void updateLayout() {
         List<ShortcutButton> buttons = buttons();
-        ScreenGeometry geometry = geometry();
         int size = session.defaultSize();
+        int previewH = previewHeight();
+        int recipeW = showsRecipeBook() ? InventoryButtons.RECIPE_BOOK_CLEARANCE : 0;
+        int effectsBoxW = effectBoxWidth();
+        int effectsColW = effectsBoxW > 0 ? InventoryButtons.EFFECTS_GAP + effectsBoxW : 0;
+        boolean playerInv = !chest;
+        int screenTop = top - ButtonLayout.SCREEN_MARGIN;
+        ScreenGeometry g = resolvedGeometry;
         // An edit always makes a new list, so there is no need to compare every button.
-        if (buttons != resolvedFrom || size != resolvedSlotSize || !geometry.equals(resolvedGeometry)) {
-            resolvedFrom = buttons;
-            resolvedSlotSize = size;
-            resolvedGeometry = geometry;
-            resolved = ButtonLayout.resolve(buttons, geometry);
-            slots = null;
+        if (buttons == resolvedFrom
+                && size == resolvedSlotSize
+                && g != null
+                && g.screenWidth() == width
+                && g.screenHeight() == bottom
+                && g.leftPos() == previewLeft
+                && g.topPos() == previewTop
+                && g.imageWidth() == PREVIEW_W
+                && g.imageHeight() == previewH
+                && g.recipeBookWidth() == recipeW
+                && g.effectsColumnWidth() == effectsColW
+                && g.tabHeight() == 0
+                && g.playerInventory() == playerInv
+                && g.screenTop() == screenTop
+                && g.menuTitle() == null) {
+            return;
         }
+        ScreenGeometry geometry = new ScreenGeometry(
+                width, bottom, previewLeft, previewTop, PREVIEW_W, previewH,
+                recipeW, effectsColW, 0, playerInv, screenTop, null);
+        resolvedFrom = buttons;
+        resolvedSlotSize = size;
+        resolvedGeometry = geometry;
+        resolved = ButtonLayout.resolve(buttons, geometry);
+        slots = null;
     }
 
     ResolvedButton buttonAt(double mouseX, double mouseY) {
@@ -396,17 +432,36 @@ final class EditorCanvas {
         }
         renderEffects(graphics, font);
 
-        List<ResolvedButton> resolved = new ArrayList<>(resolve());
+        List<ResolvedButton> resolved = resolve();
         // The dragged button is drawn last, so it is not hidden by the row it is moving over.
-        resolved.sort(Comparator.comparing(item -> item.button().id().equals(draggingButtonId)));
-        ResolvedButton hovered = hoverable ? ButtonLayout.hitTest(resolved, mouseX, mouseY) : null;
+        ResolvedButton dragged = findResolvedById(resolved, draggingButtonId);
+        ResolvedButton hovered = hoverable
+                ? (dragged != null && dragged.contains(mouseX, mouseY)
+                        ? dragged
+                        : ButtonLayout.hitTest(resolved, mouseX, mouseY))
+                : null;
         if (!dragActive) {
             renderSlots(graphics, font, mouseX, mouseY, hoverable && hovered == null);
         }
         renderAnchorLine(graphics, resolved);
-        renderButtons(graphics, resolved, hovered);
+        // The game compares each element with all earlier ones in its stratum, so start a new one.
+        graphics.nextStratum();
+        renderButtons(graphics, resolved, dragged, hovered);
         renderSnapGuides(graphics);
         renderDockTarget(graphics);
+    }
+
+    private static ResolvedButton findResolvedById(List<ResolvedButton> resolved, String id) {
+        if (id == null) {
+            return null;
+        }
+        for (int i = 0, n = resolved.size(); i < n; i++) {
+            ResolvedButton item = resolved.get(i);
+            if (item.button().id().equals(id)) {
+                return item;
+            }
+        }
+        return null;
     }
 
     void renderTooltip(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
@@ -416,7 +471,14 @@ final class EditorCanvas {
         ResolvedButton hovered = buttonAt(mouseX, mouseY);
         List<Component> lines = List.of();
         if (hovered != null) {
-            lines = ButtonRenderer.buildTooltip(hovered.button(), session::presetDisplayName);
+            ShortcutButton btn = hovered.button();
+            List<Preset> presets = session.data().presets();
+            if (btn != cachedTooltipButton || presets != cachedTooltipPresets) {
+                cachedTooltipButton = btn;
+                cachedTooltipPresets = presets;
+                cachedTooltipLines = ButtonRenderer.buildTooltip(btn, session::presetDisplayName);
+            }
+            lines = cachedTooltipLines;
         } else {
             DockSlot slot = slotAt(mouseX, mouseY);
             if (slot != null) {
@@ -444,7 +506,12 @@ final class EditorCanvas {
 
     /** A dot in the top left corner of a square. There is one for every spacing the grid can have. */
     private static Identifier gridSprite(int spacing) {
-        return Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_" + spacing);
+        return switch (spacing) {
+            case 8 -> GRID_8;
+            case 9 -> GRID_9;
+            case 18 -> GRID_18;
+            default -> Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_" + spacing);
+        };
     }
 
     private void renderInventory(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -478,7 +545,7 @@ final class EditorCanvas {
         UiDraw.centeredText(
                 graphics,
                 font,
-                ButtonEditorScreen.text("preview.recipe_book"),
+                PREVIEW_RECIPE_BOOK,
                 x,
                 previewTop,
                 RECIPE_BOOK_W,
@@ -498,7 +565,7 @@ final class EditorCanvas {
         }
         if (w > InventoryButtons.EFFECTS_COMPACT_WIDTH) {
             UiDraw.centeredText(
-                    graphics, font, ButtonEditorScreen.text("preview.effects"),
+                    graphics, font, PREVIEW_EFFECTS,
                     x, previewTop, w, EFFECT_H, UiTheme.ON_DARK.textStrong());
         }
     }
@@ -517,38 +584,52 @@ final class EditorCanvas {
             UiTheme theme = ButtonEditorScreen.THEME;
             UiDraw.sprite(graphics, hovered ? theme.outlineHover : theme.outlineEmpty, x, y, size, size);
             UiDraw.centeredText(
-                    graphics, font, Component.literal("+"), x, y, size, size,
+                    graphics, font, PLUS, x, y, size, size,
                     hovered ? UiTheme.ON_DARK.textStrong() : UiTheme.ON_DARK.textMuted());
         }
     }
 
     private void renderButtons(
-            GuiGraphicsExtractor graphics, List<ResolvedButton> resolved, ResolvedButton hovered) {
-        for (ResolvedButton item : resolved) {
-            ShortcutButton button = item.button();
-            boolean selected = session.isSelected(button.id());
-            boolean highlighted = item == hovered || selected || button.id().equals(highlightedId);
-            ButtonRenderer.drawBackground(graphics, item, highlighted);
-            if (button.style() == ButtonStyle.TRANSPARENT && !highlighted) {
-                UiDraw.sprite(
-                        graphics,
-                        ButtonEditorScreen.THEME.outlineEmpty,
-                        item.x(),
-                        item.y(),
-                        item.width(),
-                        item.height());
+            GuiGraphicsExtractor graphics,
+            List<ResolvedButton> resolved,
+            ResolvedButton dragged,
+            ResolvedButton hovered) {
+        for (int i = 0, n = resolved.size(); i < n; i++) {
+            ResolvedButton item = resolved.get(i);
+            if (item != dragged) {
+                renderSingleButton(graphics, item, hovered);
             }
-            ButtonRenderer.drawIcon(graphics, item);
-            if (highlighted) {
-                UiTheme theme = ButtonEditorScreen.THEME;
-                UiDraw.sprite(
-                        graphics,
-                        selected ? theme.outlineSelected : theme.outlineHover,
-                        item.x() - OUTLINE_W,
-                        item.y() - OUTLINE_W,
-                        item.width() + 2 * OUTLINE_W,
-                        item.height() + 2 * OUTLINE_W);
-            }
+        }
+        if (dragged != null) {
+            renderSingleButton(graphics, dragged, hovered);
+        }
+    }
+
+    private void renderSingleButton(
+            GuiGraphicsExtractor graphics, ResolvedButton item, ResolvedButton hovered) {
+        ShortcutButton button = item.button();
+        boolean selected = session.isSelected(button.id());
+        boolean highlighted = item == hovered || selected || button.id().equals(highlightedId);
+        ButtonRenderer.drawBackground(graphics, item, highlighted);
+        if (button.style() == ButtonStyle.TRANSPARENT && !highlighted) {
+            UiDraw.sprite(
+                    graphics,
+                    ButtonEditorScreen.THEME.outlineEmpty,
+                    item.x(),
+                    item.y(),
+                    item.width(),
+                    item.height());
+        }
+        ButtonRenderer.drawIcon(graphics, item);
+        if (highlighted) {
+            UiTheme theme = ButtonEditorScreen.THEME;
+            UiDraw.sprite(
+                    graphics,
+                    selected ? theme.outlineSelected : theme.outlineHover,
+                    item.x() - OUTLINE_W,
+                    item.y() - OUTLINE_W,
+                    item.width() + 2 * OUTLINE_W,
+                    item.height() + 2 * OUTLINE_W);
         }
     }
 

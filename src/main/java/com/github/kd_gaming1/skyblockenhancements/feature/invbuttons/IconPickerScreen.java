@@ -26,6 +26,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -48,8 +49,28 @@ public final class IconPickerScreen extends UiScreen {
     private static final int DYE_W = 84;
     /** Where the color picker starts for undyed leather. */
     private static final int LEATHER_COLOR = 0xA06540;
+    private static final Component DYE_LABEL = text("dye");
 
-    private record ItemEntry(String id, String searchText, ItemStack preview) {}
+    /** Lazily bakes {@link ItemStack}s only for items actually scrolled into view. */
+    private static final class ItemEntry {
+        final Item item;
+        final String id;
+        final String searchText;
+        private ItemStack preview;
+
+        ItemEntry(Item item, String id, String searchText) {
+            this.item = item;
+            this.id = id;
+            this.searchText = searchText;
+        }
+
+        ItemStack preview() {
+            if (preview == null) {
+                preview = new ItemStack(item);
+            }
+            return preview;
+        }
+    }
 
     private final Screen parent;
     private final Consumer<IconSpec> onSelect;
@@ -57,12 +78,14 @@ public final class IconPickerScreen extends UiScreen {
 
     private List<ItemEntry> allItems = List.of();
     private List<ItemEntry> filtered = List.of();
+    private Component countText = Component.empty();
 
     /** Null until an item is picked, if the current icon is not a plain vanilla item. */
     private String selectedItemId;
     private boolean glint;
     private Integer dyeColor;
     private String searchQuery = "";
+    private ItemStack previewStack = ItemStack.EMPTY;
 
     private UiModal modal;
     private ItemGrid grid;
@@ -158,6 +181,7 @@ public final class IconPickerScreen extends UiScreen {
                 THEME, Variant.NEUTRAL, x, y, 36, UiTheme.CONTROL_H, text("glint"), () -> {
                     glint = !glint;
                     glintButton[0].setSelected(glint);
+                    refreshPreviewStack();
                 }));
         glintButton[0].setSelected(glint);
         setTip(glintButton[0], "glint");
@@ -218,6 +242,11 @@ public final class IconPickerScreen extends UiScreen {
         setTip(dyeButton, dyeable ? "dye" : "dye_unavailable");
         removeDyeButton.active = dyeable && dyeColor != null;
         selectButton.active = selectedItemId != null;
+        refreshPreviewStack();
+    }
+
+    private void refreshPreviewStack() {
+        previewStack = ButtonIcons.bakeStack(chosenIcon());
     }
 
     private boolean isDyeable() {
@@ -242,19 +271,16 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        Component count = Component.translatable(
-                "skyblock_enhancements.invbuttons.icon_picker.count",
-                String.format(Locale.ROOT, "%,d", filtered.size()));
-        modal.render(graphics, THEME, font, title, count, width, height);
+        modal.render(graphics, THEME, font, title, countText, width, height);
 
         int previewX = modal.x() + UiModal.PADDING;
         int previewY = footerY - 1;
         UiDraw.sprite(graphics, THEME.slot(), previewX, previewY, SLOT, SLOT);
-        graphics.item(ButtonIcons.getItemStack(chosenIcon()), previewX + 1, previewY + 1);
+        graphics.item(previewStack, previewX + 1, previewY + 1);
         THEME.drawText(
                 graphics,
                 font,
-                text("dye"),
+                DYE_LABEL,
                 dyeLabelX,
                 UiDraw.textY(footerY, UiTheme.CONTROL_H),
                 isDyeable() ? THEME.colors().text() : THEME.colors().textFaint());
@@ -265,7 +291,7 @@ public final class IconPickerScreen extends UiScreen {
         if (hovered != null) {
             List<Component> lines = List.of(
                     hovered.preview().getHoverName().copy().withStyle(ChatFormatting.WHITE),
-                    Component.literal(hovered.id()).withStyle(ChatFormatting.DARK_GRAY));
+                    Component.literal(hovered.id).withStyle(ChatFormatting.DARK_GRAY));
             graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
         }
     }
@@ -284,8 +310,8 @@ public final class IconPickerScreen extends UiScreen {
         if (clicked == null) {
             return super.mouseClicked(event, doubleClick);
         }
-        boolean confirms = doubleClick && clicked.id().equals(selectedItemId);
-        selectedItemId = clicked.id();
+        boolean confirms = doubleClick && clicked.id.equals(selectedItemId);
+        selectedItemId = clicked.id;
         updateControls();
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.1f);
         if (confirms) {
@@ -344,13 +370,6 @@ public final class IconPickerScreen extends UiScreen {
         minecraft.gui.setScreen(parent);
     }
 
-    /** The preview has cached an icon for every dye color it has shown. */
-    @Override
-    public void removed() {
-        super.removed();
-        ButtonIcons.clearCache();
-    }
-
     private void captureHeldItem() {
         IconSpec captured = ButtonIcons.captureFromItemStack(heldStack());
         if (captured != null) {
@@ -375,9 +394,21 @@ public final class IconPickerScreen extends UiScreen {
 
     private void applyFilter() {
         String query = searchQuery.trim().toLowerCase(Locale.ROOT);
-        filtered = query.isEmpty()
-                ? allItems
-                : allItems.stream().filter(entry -> entry.searchText().contains(query)).toList();
+        if (query.isEmpty()) {
+            filtered = allItems;
+        } else {
+            List<ItemEntry> matches = new ArrayList<>();
+            for (int i = 0, n = allItems.size(); i < n; i++) {
+                ItemEntry entry = allItems.get(i);
+                if (entry.searchText.contains(query)) {
+                    matches.add(entry);
+                }
+            }
+            filtered = matches;
+        }
+        countText = Component.translatable(
+                "skyblock_enhancements.invbuttons.icon_picker.count",
+                String.format(Locale.ROOT, "%,d", filtered.size()));
         grid.updateContentHeight();
     }
 
@@ -391,10 +422,12 @@ public final class IconPickerScreen extends UiScreen {
             if (item == Items.AIR) {
                 continue;
             }
-            ItemStack stack = new ItemStack(item);
             String id = BuiltInRegistries.ITEM.getKey(item).toString();
-            String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-            list.add(new ItemEntry(id, name + " " + id, stack));
+            String name = item.components()
+                    .getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY)
+                    .getString()
+                    .toLowerCase(Locale.ROOT);
+            list.add(new ItemEntry(item, id, name + " " + id));
         }
         return list;
     }
@@ -423,7 +456,7 @@ public final class IconPickerScreen extends UiScreen {
 
         void scrollToSelected() {
             for (int i = 0; i < filtered.size(); i++) {
-                if (filtered.get(i).id().equals(selectedItemId)) {
+                if (filtered.get(i).id.equals(selectedItemId)) {
                     int rowsAbove = (getHeight() / SLOT - 1) / 2;
                     setScrollAmount((i / columns - rowsAbove) * SLOT);
                     return;
@@ -458,7 +491,7 @@ public final class IconPickerScreen extends UiScreen {
                     graphics.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, UiTheme.SLOT_HOVER_FILL);
                 }
                 graphics.item(entry.preview(), x + 1, y + 1);
-                if (entry.id().equals(selectedItemId)) {
+                if (entry.id.equals(selectedItemId)) {
                     selected = i;
                 }
             }

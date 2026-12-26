@@ -12,18 +12,7 @@ public final class UiColor {
 
         /** Returns {@code 0xRRGGBB}. */
         public int toRgb() {
-            float sector = hue * 6 % 6;
-            float chroma = brightness * saturation;
-            float second = chroma * (1 - Math.abs(sector % 2 - 1));
-            float low = brightness - chroma;
-            return switch ((int) sector) {
-                case 0 -> pack(chroma, second, 0, low);
-                case 1 -> pack(second, chroma, 0, low);
-                case 2 -> pack(0, chroma, second, low);
-                case 3 -> pack(0, second, chroma, low);
-                case 4 -> pack(second, 0, chroma, low);
-                default -> pack(chroma, 0, second, low);
-            };
+            return hsvToRgb(hue, saturation, brightness);
         }
 
         /**
@@ -52,12 +41,28 @@ public final class UiColor {
             }
             return new Hsv(sector / 6, range / max, max);
         }
+    }
 
-        private static int pack(float red, float green, float blue, float low) {
-            return Math.round((red + low) * 255) << 16
-                    | Math.round((green + low) * 255) << 8
-                    | Math.round((blue + low) * 255);
-        }
+    /** Converts HSV (each in {@code [0, 1]}) to {@code 0xRRGGBB} without allocating an {@link Hsv}. */
+    public static int hsvToRgb(float hue, float saturation, float brightness) {
+        float sector = hue * 6 % 6;
+        float chroma = brightness * saturation;
+        float second = chroma * (1 - Math.abs(sector % 2 - 1));
+        float low = brightness - chroma;
+        return switch ((int) sector) {
+            case 0 -> pack(chroma, second, 0, low);
+            case 1 -> pack(second, chroma, 0, low);
+            case 2 -> pack(0, chroma, second, low);
+            case 3 -> pack(0, second, chroma, low);
+            case 4 -> pack(second, 0, chroma, low);
+            default -> pack(chroma, 0, second, low);
+        };
+    }
+
+    private static int pack(float red, float green, float blue, float low) {
+        return Math.round((red + low) * 255) << 16
+                | Math.round((green + low) * 255) << 8
+                | Math.round((blue + low) * 255);
     }
 
     /** {@code #RRGGBB}, or {@code #AARRGGBB} with opacity. */
@@ -72,14 +77,36 @@ public final class UiColor {
      * for 6 digits, and null for anything else.
      */
     public static Integer parseHex(String text, boolean withOpacity) {
-        String digits = text.trim();
-        if (digits.startsWith("#")) {
-            digits = digits.substring(1);
+        int start = 0;
+        int end = text.length();
+        while (start < end && text.charAt(start) <= ' ') {
+            start++;
         }
-        if (!digits.matches(withOpacity ? "[0-9a-fA-F]{6}|[0-9a-fA-F]{8}" : "[0-9a-fA-F]{6}")) {
+        while (end > start && text.charAt(end - 1) <= ' ') {
+            end--;
+        }
+        if (start < end && text.charAt(start) == '#') {
+            start++;
+        }
+        int len = end - start;
+        if (len != 6 && !(withOpacity && len == 8)) {
             return null;
         }
-        int color = Integer.parseUnsignedInt(digits, 16);
-        return digits.length() == 6 ? 0xFF000000 | color : color;
+        int color = 0;
+        for (int i = start; i < end; i++) {
+            char c = text.charAt(i);
+            int digit;
+            if (c >= '0' && c <= '9') {
+                digit = c - '0';
+            } else if (c >= 'a' && c <= 'f') {
+                digit = c - 'a' + 10;
+            } else if (c >= 'A' && c <= 'F') {
+                digit = c - 'A' + 10;
+            } else {
+                return null;
+            }
+            color = (color << 4) | digit;
+        }
+        return len == 6 ? 0xFF000000 | color : color;
     }
 }

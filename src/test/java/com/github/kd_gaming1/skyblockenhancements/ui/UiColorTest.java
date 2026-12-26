@@ -51,5 +51,8 @@ class UiColorTest {
         assertNull(UiColor.parseHex("#00A0F", true));
         assertNull(UiColor.parseHex("#00A0FG", false));
         assertNull(UiColor.parseHex("", false));
+        assertNull(UiColor.parseHex("＃00A0FF", false));
+        assertNull(UiColor.parseHex("#００A0FF", false));
+        assertEquals(new Hsv(0.33f, 0.8f, 0.6f).toRgb(), UiColor.hsvToRgb(0.33f, 0.8f, 0.6f));
     }
 }

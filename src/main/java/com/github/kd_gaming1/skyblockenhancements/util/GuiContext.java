@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
+import java.lang.ref.WeakReference;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,6 +18,8 @@ import org.jetbrains.annotations.Nullable;
 public final class GuiContext {
 
     private static final WeakHashMap<Screen, String> TITLE_CACHE = new WeakHashMap<>();
+    private static WeakReference<Screen> lastScreenRef = new WeakReference<>(null);
+    private static String lastTitle;
 
     private GuiContext() {}
 
@@ -28,11 +31,16 @@ public final class GuiContext {
         if (!(screen instanceof AbstractContainerScreen<?> container)) {
             return null;
         }
+        if (lastScreenRef.get() == container) {
+            return lastTitle.isEmpty() ? null : lastTitle;
+        }
         String title = TITLE_CACHE.get(container);
         if (title == null) {
             title = extractTitle(container);
             TITLE_CACHE.put(container, title);
         }
+        lastScreenRef = new WeakReference<>(container);
+        lastTitle = title;
         return title.isEmpty() ? null : title;
     }
 
@@ -72,8 +80,19 @@ public final class GuiContext {
     /** Removes a screen from the title cache (useful if a screen's title mutates). */
     public static void invalidate(Screen screen) {
         if (screen != null) {
+            if (lastScreenRef.get() == screen) {
+                lastScreenRef = new WeakReference<>(null);
+                lastTitle = null;
+            }
             TITLE_CACHE.remove(screen);
         }
+    }
+
+    /** Clears all cached screen titles to release references immediately. */
+    public static void clear() {
+        lastScreenRef = new WeakReference<>(null);
+        lastTitle = null;
+        TITLE_CACHE.clear();
     }
 
     private static String extractTitle(AbstractContainerScreen<?> container) {

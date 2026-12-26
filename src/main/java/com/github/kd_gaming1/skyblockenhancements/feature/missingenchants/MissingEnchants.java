@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
@@ -39,6 +40,8 @@ public final class MissingEnchants {
             "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"
     );
 
+    private static MissingEnchants instance;
+
     private final ToIntFunction<String> textWidth;
     private final HoveredEnchantReader enchantReader = new HoveredEnchantReader();
     private final ExclusionCache missingExclusionCache = new ExclusionCache();
@@ -55,8 +58,22 @@ public final class MissingEnchants {
     public static void init() {
         MissingEnchants feature =
                 new MissingEnchants(text -> Minecraft.getInstance().font.width(text));
+        instance = feature;
         ItemTooltipCallback.EVENT.register(feature::onTooltip);
         EnchantDataLoader.register(feature::publishData);
+        // Fabric can fire this on the network thread, while the render thread uses the caches.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(feature::clearCache));
+    }
+
+    /** Releases the cached hovered item copy and tooltip block. */
+    public static void clearTransientState() {
+        if (instance != null) {
+            instance.clearCache();
+        }
+    }
+
+    private void clearCache() {
+        cachedItem = null;
     }
 
     /** Called on the client thread with a validated catalog snapshot. */
@@ -73,6 +90,10 @@ public final class MissingEnchants {
         boolean showMissing = SkyblockEnhancementsConfig.showMissingEnchantments;
         boolean showNotMaxed = SkyblockEnhancementsConfig.showNotMaxedEnchantments;
         if ((!showMissing && !showNotMaxed) || !HypixelLocationState.isOnHypixel()) {
+            return;
+        }
+        if (resolver == null) {
+            EnchantDataLoader.ensureStarted();
             return;
         }
         EnchantTooltipMode mode = SkyblockEnhancementsConfig.enchantTooltipMode != null

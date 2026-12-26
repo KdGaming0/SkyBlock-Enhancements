@@ -45,6 +45,7 @@ final class EditorToolbar {
     private final EditorCanvas canvas;
 
     private UiButton presetButton;
+    private String lastPresetName;
     private UiButton gridButton;
     private UiButton undoButton;
     private UiButton redoButton;
@@ -63,10 +64,15 @@ final class EditorToolbar {
         redoButton.active = editing && session.canRedo();
         saveButton.active = editing;
         saveButton.setEmphasized(session.isDirty());
-        presetButton.setMessage(presetName()); // The name can be edited in the sidebar.
+        String name = session.activePreset().name();
+        if (!name.equals(lastPresetName)) {
+            lastPresetName = name;
+            presetButton.setMessage(Component.literal(name)); // The name can be edited in the sidebar.
+        }
     }
 
     void build(int sidebarX) {
+        lastPresetName = session.activePreset().name();
         // Cancel and Save fill the space above the sidebar, but shrink when the rest needs some of it.
         int right = sidebarX + SidebarBuilder.CARD_W;
         int themeW = GROUP_GAP + SIZE;

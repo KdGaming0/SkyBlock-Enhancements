@@ -396,4 +396,47 @@ class ButtonStoreTest {
         Files.writeString(file, "{broken");
         assertTrue(RecentMenus.load(file).newestFirst().isEmpty());
     }
+
+    @Test
+    void withoutPageMatchesReferenceRegexAcrossEdgeCases() {
+        java.util.regex.Pattern ref = java.util.regex.Pattern.compile("\\s*\\(\\d+/\\d+\\)\\s*");
+        String[] samples = {
+            "",
+            "   ",
+            "Bazaar",
+            "  Bazaar  ",
+            "Ender Chest (1/9)",
+            "(3/7) Hunting Box",
+            "Storage (2/5) Page",
+            "A   (1/2)   (3/4)   B",
+            "(1/2)",
+            "   (10/20)   ",
+            "Item (not/num) (2/3)",
+            "Item (50/abc)",
+            "Item () (/) (1/) (/2)",
+            "Tab\t(1/2)\tEnd",
+            "NoClose (1/2",
+            "Nested ((1/2)) End"
+        };
+        for (String sample : samples) {
+            assertEquals(ref.matcher(sample).replaceAll(" ").trim(), MenuTitle.withoutPage(sample), "sample=" + sample);
+        }
+    }
+
+    @Test
+    void menuTitleRegexAndPlainMatchingStayExactWhenCached() {
+        MenuTitle plain = MenuTitle.containing("Storage Page");
+        assertTrue(plain.matches("Storage (2/5) Page"));
+        assertTrue(plain.matches("storage page"));
+        assertFalse(plain.matches("Bazaar"));
+
+        MenuTitle regex = new MenuTitle("^Ender.*\\(\\d+/\\d+\\)$", true);
+        assertTrue(regex.isValid());
+        assertTrue(regex.matches("Ender Chest (2/9)"));
+        assertFalse(regex.matches("Bazaar (2/9)"));
+
+        MenuTitle broken = new MenuTitle("[unclosed", true);
+        assertFalse(broken.isValid());
+        assertFalse(broken.matches("[unclosed"));
+    }
 }

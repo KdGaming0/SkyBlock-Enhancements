@@ -32,6 +32,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 public final class ButtonIcons {
 
     private static final Map<IconSpec, ItemStack> STACK_CACHE = new HashMap<>();
+    private static long cacheGeneration;
 
     /** The items whose vanilla model uses the dye color; it has no effect on any other. */
     private static final Set<String> DYEABLE_ITEMS = Set.of(
@@ -45,7 +46,17 @@ public final class ButtonIcons {
     private ButtonIcons() {}
 
     public static ItemStack getItemStack(IconSpec spec) {
-        return STACK_CACHE.computeIfAbsent(spec, ButtonIcons::bakeStack);
+        ItemStack cached = STACK_CACHE.get(spec);
+        if (cached != null) {
+            return cached;
+        }
+        ItemStack baked = bakeStack(spec);
+        STACK_CACHE.put(spec, baked);
+        return baked;
+    }
+
+    static long getCacheGeneration() {
+        return cacheGeneration;
     }
 
     static boolean isDyeable(String itemId) {
@@ -54,6 +65,7 @@ public final class ButtonIcons {
 
     public static void clearCache() {
         STACK_CACHE.clear();
+        cacheGeneration++;
     }
 
     /**
@@ -93,7 +105,7 @@ public final class ButtonIcons {
         return new VanillaIcon(itemId, glint, dyeColor);
     }
 
-    private static ItemStack bakeStack(IconSpec spec) {
+    static ItemStack bakeStack(IconSpec spec) {
         return switch (spec) {
             case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
             case SkyblockIcon s -> bakeSkyblock(s);

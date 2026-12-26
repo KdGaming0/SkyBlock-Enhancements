@@ -27,6 +27,7 @@ final class RecentMenus {
 
     /** The last full title for each one without its page number, oldest first. */
     private final Map<String, String> titles = new LinkedHashMap<>();
+    private String newestKey;
 
     static void init(Path file) {
         instance = load(file);
@@ -73,8 +74,13 @@ final class RecentMenus {
         if (name.isEmpty()) {
             return false;
         }
+        if (name.equals(newestKey)) {
+            titles.put(name, title);
+            return false;
+        }
         boolean added = titles.remove(name) == null;
         titles.put(name, title);
+        newestKey = name;
         if (titles.size() > MAX) {
             titles.remove(titles.keySet().iterator().next());
         }

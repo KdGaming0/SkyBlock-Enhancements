@@ -87,6 +87,7 @@ public final class UiTheme {
     public final Identifier outlineSelected;
     public final Identifier outlineHover;
     public final Identifier outlineEmpty;
+    final Identifier checkIcon;
 
     private final Sprites dark;
     private final Sprites light;
@@ -119,6 +120,7 @@ public final class UiTheme {
         this.outlineSelected = sprite("outline_selected");
         this.outlineHover = sprite("outline_hover");
         this.outlineEmpty = sprite("outline_empty");
+        this.checkIcon = icon("check");
     }
 
     private Sprites sprites(String folder) {

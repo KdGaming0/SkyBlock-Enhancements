@@ -16,6 +16,7 @@ public final class UiOptionRow extends UiWidget {
     public static final int HEIGHT = 16;
 
     private static final int BOX = 12;
+    private static final Component PLUS = Component.literal("+");
 
     private enum Lead {
         NONE,
@@ -100,14 +101,14 @@ public final class UiOptionRow extends UiWidget {
             case CHECK_BOX -> {
                 UiDraw.sprite(graphics, theme.inset(), x, boxY, BOX, BOX);
                 if (selected) {
-                    theme.drawIcon(graphics, theme.icon("check"), x - 2, boxY - 2, theme.colors().accent());
+                    theme.drawIcon(graphics, theme.checkIcon, x - 2, boxY - 2, theme.colors().accent());
                 }
                 return BOX + 5;
             }
             case ADD -> {
                 UiDraw.sprite(graphics, theme.card(), x, boxY, BOX, BOX);
                 theme.drawCenteredText(
-                        graphics, font, Component.literal("+"), x, boxY, BOX, BOX, theme.colors().text());
+                        graphics, font, PLUS, x, boxY, BOX, BOX, theme.colors().text());
                 return BOX + 5;
             }
             case PICTURE -> {

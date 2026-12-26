@@ -275,7 +275,7 @@ public final class UiColorPicker {
         if (squareHue != hsv.hue()) {
             squareHue = hsv.hue();
             for (int i = 0; i < squareColors.length; i++) {
-                squareColors[i] = BLACK | new Hsv(squareHue, i / (squareColors.length - 1f), 1).toRgb();
+                squareColors[i] = BLACK | UiColor.hsvToRgb(squareHue, i / (squareColors.length - 1f), 1);
             }
         }
         graphics.fill(x, y, x + SQUARE_W, y + SQUARE_H, BLACK);
@@ -306,7 +306,7 @@ public final class UiColorPicker {
     }
 
     private static int fullColor(float hue) {
-        return BLACK | new Hsv(hue, 1, 1).toRgb();
+        return BLACK | UiColor.hsvToRgb(hue, 1, 1);
     }
 
     private void renderOpacity(GuiGraphicsExtractor graphics) {

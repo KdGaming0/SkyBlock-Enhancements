@@ -41,6 +41,11 @@ public final class SlotStore extends ProfileScopedStore {
         return containerSlot >= 0 && containerSlot < 64 && (lockedMask & (1L << containerSlot)) != 0L;
     }
 
+    /** Returns {@code true} if at least one slot is currently locked. */
+    public boolean hasAnyLocks() {
+        return lockedMask != 0L;
+    }
+
     /** Toggles the lock on {@code containerSlot} and returns the new locked state. */
     public boolean toggleLock(int containerSlot) {
         if (containerSlot < 0 || containerSlot >= 64) {

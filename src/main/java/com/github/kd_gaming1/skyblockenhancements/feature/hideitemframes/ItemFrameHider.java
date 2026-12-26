@@ -31,6 +31,16 @@ public final class ItemFrameHider {
 
     private ItemFrameHider() {}
 
+    /** Releases cached empty-frame entries and trims the map's backing arrays. */
+    public static void clearCache() {
+        if (!emptyFrameHideCache.isEmpty()) {
+            emptyFrameHideCache.clear();
+        }
+        emptyFrameHideCache.trim();
+        lastLevel = new WeakReference<>(null);
+        lastGameTime = -1L;
+    }
+
     public static void maybeHideFrame(ItemFrame entity, ItemFrameRenderState state) {
         if (!SkyblockEnhancementsConfig.modEnabled || !SkyblockEnhancementsConfig.hideItemFrames) {
             return;

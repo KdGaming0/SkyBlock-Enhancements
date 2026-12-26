@@ -26,6 +26,7 @@ public final class UiPopupMenu {
     private static final int HINT_GAP = 12;
     private static final int FRAME = 3;
     private static final int SCREEN_MARGIN = FRAME + 1;
+    private static final Component CHECK = Component.literal("✔");
 
     /** One choice. {@code hint} is shown on the right, such as a shortcut, and may be null. */
     public record Item(
@@ -171,7 +172,7 @@ public final class UiPopupMenu {
         }
         int textY = UiDraw.textY(rowY, rowH);
         if (!list && item.selected()) {
-            theme.drawText(graphics, font, Component.literal("✔"), x + 4, textY, theme.colors().textSelected());
+            theme.drawText(graphics, font, CHECK, x + 4, textY, theme.colors().textSelected());
         }
         int color = !item.enabled()
                 ? theme.colors().textFaint()

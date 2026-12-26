@@ -57,6 +57,9 @@ public abstract class SlotOverlayMixin {
 
     @Inject(method = "extractContents", at = @At("TAIL"))
     private void sbe$renderLines(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (!SlotManager.isEnabled()) {
+            return;
+        }
         SlotWidget hoveredWidget = getHoveredSlot();
         Slot hovered = hoveredWidget != null ? hoveredWidget.slot() : null;
         SlotManager.setHoveredSlot(hovered);

@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -83,6 +84,8 @@ public final class InventoryButtons {
                 InputConstants.UNKNOWN.getValue(),
                 KeybindCategories.GENERAL));
         ClientTickEvents.END_CLIENT_TICK.register(InventoryButtons::onEndTick);
+        // Fabric can fire this on the network thread, while the render thread uses the caches.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(InventoryButtons::clearTransientState));
     }
 
     private static void onEndTick(Minecraft client) {
@@ -157,6 +160,9 @@ public final class InventoryButtons {
         CLICK_DEBOUNCER.reset();
         feedback = null;
         cachedEffectsTick = Integer.MIN_VALUE;
+        LAYOUT_CACHE.clear();
+        ButtonRenderer.clearCache();
+        ButtonIcons.clearCache();
     }
 
     public static void render(
@@ -233,7 +239,10 @@ public final class InventoryButtons {
         }
         int recipeBookWidth = detectRecipeBookWidth(screen, leftPos, imageWidth);
         int effectsWidth = detectEffectsColumnWidth(screen, leftPos, imageWidth);
-        ScreenGeometry geometry = new ScreenGeometry(
+        String rawTitle = GuiContext.getTitleOrNull(screen);
+        return LAYOUT_CACHE.getOrResolve(
+                store.getRevision(),
+                preset,
                 screen.width,
                 screen.height,
                 leftPos,
@@ -243,9 +252,9 @@ public final class InventoryButtons {
                 recipeBookWidth,
                 effectsWidth,
                 screen instanceof CreativeModeInventoryScreen ? CREATIVE_TAB_HEIGHT : 0,
-                screen instanceof InventoryScreen)
-                .withMenuTitle(GuiContext.getTitle(screen).orElse(""));
-        return LAYOUT_CACHE.getOrResolve(store.getRevision(), preset, geometry);
+                screen instanceof InventoryScreen,
+                0,
+                rawTitle != null ? rawTitle : "");
     }
 
     /**
@@ -307,12 +316,13 @@ public final class InventoryButtons {
     }
 
     private static Component formatEffectName(MobEffectInstance effect) {
-        MutableComponent name = effect.getEffect().value().getDisplayName().copy();
+        Component base = effect.getEffect().value().getDisplayName();
         int amp = effect.getAmplifier();
-        if (amp >= 1 && amp <= 9) {
-            name.append(CommonComponents.SPACE).append(Component.translatable("enchantment.level." + (amp + 1)));
+        if (amp < 1 || amp > 9) {
+            return base;
         }
-        return name;
+        MutableComponent name = base.copy();
+        return name.append(CommonComponents.SPACE).append(Component.translatable("enchantment.level." + (amp + 1)));
     }
 
     static void showButtonFeedback(String buttonId, Component line) {
@@ -321,11 +331,15 @@ public final class InventoryButtons {
 
     /** What the last click on this button did, or null if there is nothing to show anymore. */
     static Component feedbackFor(String buttonId) {
-        return feedback != null
-                        && feedback.buttonId().equals(buttonId)
-                        && System.nanoTime() - feedback.expiresNanos() < 0
-                ? feedback.line()
-                : null;
+        Feedback current = feedback;
+        if (current == null) {
+            return null;
+        }
+        if (System.nanoTime() - current.expiresNanos() >= 0) {
+            feedback = null;
+            return null;
+        }
+        return current.buttonId().equals(buttonId) ? current.line() : null;
     }
 
     /** Monotonic click debouncer preventing accidental double-sends within {@code windowNanos}. */
