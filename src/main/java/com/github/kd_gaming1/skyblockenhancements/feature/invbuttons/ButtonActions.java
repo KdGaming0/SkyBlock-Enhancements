@@ -10,14 +10,19 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
+import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
+import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.StringUtil;
@@ -29,18 +34,45 @@ public final class ButtonActions {
 
     private ButtonActions() {}
 
+    /** Runtime values available to Inventory Button command, text, and URL templates. */
+    public record PlaceholderContext(String player, Integer x, Integer y, Integer z, String island) {
+
+        private static final PlaceholderContext SAMPLE =
+                new PlaceholderContext("Player", 100, 64, -20, "Crystal Hollows");
+
+        static PlaceholderContext current(Minecraft client) {
+            String playerName = client.getUser().getName();
+            BlockPos pos = client.player != null ? client.player.blockPosition() : null;
+            String islandKey = HypixelLocationState.getIsland();
+            String islandName = islandKey != null ? SkyblockIslands.name(islandKey).getString() : "";
+            return new PlaceholderContext(
+                    playerName,
+                    pos != null ? pos.getX() : null,
+                    pos != null ? pos.getY() : null,
+                    pos != null ? pos.getZ() : null,
+                    islandName);
+        }
+
+        String coords() {
+            if (x == null || y == null || z == null) {
+                return "";
+            }
+            return "x: " + x + ", y: " + y + ", z: " + z;
+        }
+    }
+
     static void execute(Screen screen, ShortcutButton button, ButtonAction action) {
-        String playerName = Minecraft.getInstance().getUser().getName();
+        Minecraft client = Minecraft.getInstance();
         switch (action) {
             case RunCommand(var command) -> {
-                if (sendCommandOrChat(resolvePlaceholders(command, playerName))) {
+                if (sendCommandOrChat(resolvePlaceholders(command, PlaceholderContext.current(client)))) {
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
                 }
             }
             case CopyText(var text) -> {
-                String resolved = resolvePlaceholders(text, playerName);
+                String resolved = resolvePlaceholders(text, PlaceholderContext.current(client));
                 if (!resolved.isEmpty()) {
-                    Minecraft.getInstance().keyboardHandler.setClipboard(resolved);
+                    client.keyboardHandler.setClipboard(resolved);
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
                     InventoryButtons.showButtonFeedback(
                             button.id(),
@@ -49,7 +81,7 @@ public final class ButtonActions {
                 }
             }
             case OpenUrl(var url) -> {
-                URI uri = parseSafeHttpUri(resolvePlaceholders(url, playerName));
+                URI uri = parseSafeHttpUri(resolveUrlPlaceholders(url, PlaceholderContext.current(client)));
                 if (uri != null) {
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
                     ConfirmLinkScreen.confirmLinkNow(screen, uri, false);
@@ -82,19 +114,81 @@ public final class ButtonActions {
     }
 
     /**
-     * Replaces supported template placeholders (currently {@code {player}}) with runtime values.
+     * Replaces {@code {player}}, {@code {x}}, {@code {y}}, {@code {z}}, {@code {coords}}, and
+     * {@code {island}} with runtime values in a single pass.
      */
-    public static String resolvePlaceholders(String template, String playerName) {
-        if (template == null || template.isEmpty() || !template.contains("{")) {
+    public static String resolvePlaceholders(String template, PlaceholderContext context) {
+        return resolvePlaceholders(template, context, false);
+    }
+
+    /** Same as {@link #resolvePlaceholders(String, PlaceholderContext)}, percent-encoding values for URLs. */
+    public static String resolveUrlPlaceholders(String template, PlaceholderContext context) {
+        return resolvePlaceholders(template, context, true);
+    }
+
+    private static String resolvePlaceholders(String template, PlaceholderContext context, boolean urlEncode) {
+        if (template == null || template.isEmpty() || template.indexOf('{') < 0) {
             return template != null ? template : "";
         }
-        String safeName = playerName != null ? playerName : "";
-        return template.replace("{player}", safeName);
+        PlaceholderContext ctx = context != null ? context : new PlaceholderContext("", null, null, null, "");
+        StringBuilder out = null;
+        int len = template.length();
+        int copied = 0;
+        int i = 0;
+        while (i < len) {
+            int open = template.indexOf('{', i);
+            if (open < 0) {
+                break;
+            }
+            int close = template.indexOf('}', open + 1);
+            if (close < 0) {
+                break;
+            }
+            int nextOpen = template.indexOf('{', open + 1);
+            if (nextOpen >= 0 && nextOpen < close) {
+                i = nextOpen;
+                continue;
+            }
+            String value = placeholderValue(template.substring(open + 1, close), ctx);
+            if (value != null) {
+                if (out == null) {
+                    out = new StringBuilder(len + 16);
+                }
+                out.append(template, copied, open);
+                out.append(urlEncode ? encodeUrlValue(value) : value);
+                copied = close + 1;
+            }
+            i = close + 1;
+        }
+        if (out == null) {
+            return template;
+        }
+        out.append(template, copied, len);
+        return out.toString();
+    }
+
+    private static String placeholderValue(String token, PlaceholderContext ctx) {
+        return switch (token) {
+            case "player" -> ctx.player() != null ? ctx.player() : "";
+            case "x" -> ctx.x() != null ? ctx.x().toString() : "";
+            case "y" -> ctx.y() != null ? ctx.y().toString() : "";
+            case "z" -> ctx.z() != null ? ctx.z().toString() : "";
+            case "coords" -> ctx.coords();
+            case "island" -> ctx.island() != null ? ctx.island() : "";
+            default -> null;
+        };
+    }
+
+    private static String encodeUrlValue(String value) {
+        if (value.isEmpty()) {
+            return "";
+        }
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     /** Whether a link typed in the editor opens something. */
     static boolean isUsableLink(String template) {
-        return parseSafeHttpUri(resolvePlaceholders(template, "Player")) != null;
+        return parseSafeHttpUri(resolveUrlPlaceholders(template, PlaceholderContext.SAMPLE)) != null;
     }
 
     /**

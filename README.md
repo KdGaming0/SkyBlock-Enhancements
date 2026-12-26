@@ -23,6 +23,7 @@
 - **[Save Cursor Position](#save-cursor-position):** Keep your cursor where you left it when switching between SkyBlock menus.
 - **[Potion & Compactor Overlay](#potion--compactor-overlay):** Highlight enabled and disabled slots in Toggle Potion Effects and Personal Compactor menus.
 - **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
+- **[Inventory Buttons](#inventory-buttons):** Add customizable shortcut buttons around inventory and container screens for quick commands, screens, settings, and presets.
 - **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
 - **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
 - **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
@@ -58,6 +59,16 @@ Renders configurable colored overlays over toggleable slots in Hypixel's **Toggl
 ### Auto Sprint
 
 Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open, with a separate option to allow **Auto Sprint in Water**. Disabled by default.
+
+### Inventory Buttons
+
+Add customizable shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default — open the editor with `/sbe buttons` (or switch presets) to enable them.
+
+- **5 Click Triggers & 6 Action Types:** Bind separate actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click — **Run Command / Chat** (with `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders plus Tab command suggestions), **Copy Text**, **Open URL**, **Switch Preset**, **Open Screen** (Minecraft options, SBE config, Button Editor, or other mods' config screens via Mod Menu), or **Toggle Setting** (SBE, vanilla, and MidnightLib mod settings).
+- **Visual Button Editor:** Drag-and-drop **Docked** (edge/row) or **Free** (corner-anchored) placement with optional grid and alignment snapping, live previews for **Inventory**, **Chest**, **Recipe Book**, and **Potion Effects**, **Undo / Redo**, 5 button styles (**Vanilla**, **Slot**, **Flat Dark**, **Transparent**, **Color**), and **Dark / Light / Transparent** menu themes.
+- **Icon Picker:** Pick from **SkyBlock items**, **Vanilla items**, **Custom PNG images** (via folder or drag-and-drop), **Base64 player heads**, or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
+- **Presets, Island & Menu Rules:** Create multiple presets, assign presets to **SkyBlock islands** so they switch automatically when you warp, and restrict presets or individual buttons to specific islands or container menus (by title, recent menus, or regular expression).
+- **Import, Export & Migration:** Share presets using `SBEBTN` codes, or import presets and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a safety preview before importing. Existing setups from the **Inventory Buttons** mod are imported automatically on first start.
 
 ### Missing & Not-Maxed Enchantments
 
@@ -100,8 +111,11 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 | Unbind slot | <kbd>Shift</kbd> + Right-click |
 | Tooltip Scroll Priority | <kbd>Left Alt</kbd> (rebindable) |
 | Toggle Fullbright | Unbound by default (set in Controls) |
+| Open Inventory Button Editor | Unbound by default (set in Controls) |
 | Open settings | `/sbe` or `/skyblockenhancements` |
 | Open settings (alias) | `/sbe config` or `/skyblockenhancements config` |
+| Open Inventory Button Editor | `/sbe buttons` or `/sbe buttons edit` (also `/skyblockenhancements buttons`) |
+| Switch Inventory Buttons preset | `/sbe buttons preset <name>` (also `/skyblockenhancements buttons preset <name>`) |
 
 You can change keybinds in **Options → Controls → Key Binds** under **SkyBlock Enhancements**, and open the settings anytime through `/sbe` or [Mod Menu](https://modrinth.com/mod/modmenu).
 
@@ -109,11 +123,11 @@ You can change keybinds in **Options → Controls → Key Binds** under **SkyBlo
 
 Client-side only. Putting it on a server does nothing.
 
-You need [Fabric Loader](https://fabricmc.net/use/installer/) and [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
+You need [Fabric Loader](https://fabricmc.net/use/installer/) and [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is optional (and lets Inventory Buttons open other mods' config screens).
 
 Drop Fabric API and the [latest SkyBlock Enhancements](https://modrinth.com/mod/skyblock-enhancements/versions) into your `mods` folder, and you are ready to play. MidnightLib and HM API are included in the mod, so you don't need to download them separately.
 
-SkyBlock Enhancements 2.0 supports **Minecraft 26.3 & 26.4** for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
+SkyBlock Enhancements 2.1 supports **Minecraft 26.3 & 26.4** (including **26.4.1**) for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
 
 If you want a complete modpack for Hypixel SkyBlock, you can use my [SkyBlock Enhanced modpack](https://modrinth.com/modpack/skyblock-enhanced). It includes this mod and many other SkyBlock mods, giving you everything you may need in one download.
 
@@ -134,6 +148,10 @@ Type `/sbe` or `/skyblockenhancements` in-game (or with `config` appended), or o
 **I'm updating from 1.x. Will I lose my slot locks?**
 
 No. Your 1.x slot lock files are automatically migrated into the new per-profile storage layout the first time you join SkyBlock. Version 2.0 is a ground-up rebuild for Minecraft 26.3 & 26.4 — UI Lib is no longer required, and some legacy 1.x features were removed. See [CHANGELOG.md](CHANGELOG.md) for the full list of changes.
+
+**Can I bring over my buttons from Inventory Buttons, NEU, or Firmament?**
+
+Yes. If you previously used the Inventory Buttons mod, your buttons and profiles are imported automatically on first start. You can also import share codes and configs from SkyBlock Enhancements, Inventory Buttons, NEU, and Firmament directly in the Button Editor.
 
 ## Support & Community
 
@@ -158,5 +176,14 @@ SkyBlock Enhancements is partnered with **Bisect Hosting**. They're great for mo
 **Libraries & Data**
 
 - [MidnightLib](https://modrinth.com/mod/midnightlib) by MidnightDust: the settings menu.
-- [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron: Hypixel Mod API client, used for SkyBlock and dungeon detection.
+- [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron: Hypixel Mod API client, used for SkyBlock, island, and dungeon detection.
 - [NotEnoughUpdates (NEU) Repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO): enchantment definitions used for Missing & Not-Maxed Enchantments.
+- [Hypixel Public API](https://api.hypixel.net/): SkyBlock item definitions used in the Inventory Buttons icon picker.
+
+**Inspiration & Acknowledgements**
+
+- [NotEnoughUpdates (NEU)](https://github.com/NotEnoughUpdates/NotEnoughUpdates): created the original Inventory Buttons concept for Hypixel SkyBlock.
+- [Inventory Buttons](https://github.com/afranz29/Inventory-Buttons) by afranz29: brought Inventory Buttons to modern Fabric and directly inspired this feature. SkyBlock Enhancements can import buttons from Inventory Buttons, and existing layouts are automatically imported on the first start if you previously used the mod.
+- [Firmament](https://github.com/FirmamentMC/Firmament) by nea89o: modern SkyBlock mod inspired by NEU. You can also import buttons from Firmament into SkyBlock Enhancements.
+
+Inventory Buttons in SkyBlock Enhancements was built to offer a more customizable option kept up to date with the latest Minecraft versions, while crediting the mods that inspired it and supporting importing existing layouts from all three.
