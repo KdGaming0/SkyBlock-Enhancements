@@ -21,7 +21,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -80,8 +79,7 @@ final class ButtonEditorSession {
     }
 
     ShortcutButton findButton(String buttonId) {
-        Preset active = activePreset();
-        return active != null ? active.findButton(buttonId) : null;
+        return activePreset().findButton(buttonId);
     }
 
     /** Makes the next text edit start a new undo step. */
@@ -118,36 +116,27 @@ final class ButtonEditorSession {
 
     /** Adds a button at the end of a dock row. A {@code row} past the last one starts a new row. */
     void addButtonAt(DockEdge edge, int row, String label) {
-        ShortcutButton button = addButton(new Docked(edge, 0, Integer.MAX_VALUE, 0, 0), label);
-        if (button != null) {
-            // Same undo step as adding it.
-            history.replaceCurrent(withDocked(button.id(), edge, row, Integer.MAX_VALUE));
-        }
+        ShortcutButton button = newButton(new Docked(edge, 0, 0, 0, 0), label);
+        addAndSelect(button, preset -> withDocked(preset, button.id(), edge, row, Integer.MAX_VALUE));
     }
 
     void addFreeButton(Anchored placement, String label) {
-        addButton(placement, label);
+        addAndSelect(newButton(placement, label), UnaryOperator.identity());
     }
 
-    /** Adds and selects a button with the preset's default look. Returns null if there is no preset. */
-    private ShortcutButton addButton(Placement placement, String label) {
+    /** A button with the preset's default look and menus. */
+    private ShortcutButton newButton(Placement placement, String label) {
         Preset active = activePreset();
-        if (active == null) {
-            return null;
-        }
-        ShortcutButton button = new ShortcutButton(
+        return new ShortcutButton(
                 ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX),
                 label,
                 placement,
                 active.defaultSize(),
                 new VanillaIcon("minecraft:compass"),
                 active.defaultStyle(),
-                active.defaultShowIn().scope(),
-                active.defaultShowIn().menus(),
+                active.defaultShowIn(),
                 Map.of(ClickTrigger.LEFT, new RunCommand("/warp hub")),
                 active.defaultColor());
-        appendAndSelect(button);
-        return button;
     }
 
     void duplicateSelected() {
@@ -155,18 +144,27 @@ final class ButtonEditorSession {
         if (selected == null) {
             return;
         }
-        Placement shifted = switch (selected.placement()) {
-            case Anchored free -> free.withOffset(free.offsetX() + selected.size() + 2, free.offsetY());
-            case Docked docked -> docked;
-        };
-        DockPosition position = dockPosition(selected.id());
-        ShortcutButton copy = selected.withId(ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX)).withPlacement(shifted);
-        appendAndSelect(copy);
-        if (position != null) {
-            // Same undo step as adding it.
-            history.replaceCurrent(withDocked(
-                    copy.id(), position.edge(), position.row(), position.index() + 1));
+        ShortcutButton copy = selected.withId(ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX));
+        switch (selected.placement()) {
+            case Anchored free -> addAndSelect(
+                    copy.withPlacement(free.withOffset(free.offsetX() + selected.size() + 2, free.offsetY())),
+                    UnaryOperator.identity());
+            case Docked _ -> {
+                DockPosition position = dockPosition(selected.id());
+                addAndSelect(copy, preset -> withDocked(
+                        preset, copy.id(), position.edge(), position.row(), position.index() + 1));
+            }
         }
+    }
+
+    /** {@code place} moves the new button to where it belongs, as part of the same undo step. */
+    private void addAndSelect(ShortcutButton button, UnaryOperator<Preset> place) {
+        push(data().mapActivePreset(preset -> {
+            List<ShortcutButton> buttons = new ArrayList<>(preset.buttons());
+            buttons.add(button);
+            return place.apply(preset.withButtons(buttons));
+        }));
+        select(button.id());
     }
 
     void deleteSelected() {
@@ -197,8 +195,7 @@ final class ButtonEditorSession {
 
     /** Size of the next button added. */
     int defaultSize() {
-        Preset active = activePreset();
-        return active != null ? active.defaultSize() : ButtonModel.DEFAULT_BUTTON_SIZE;
+        return activePreset().defaultSize();
     }
 
     /** Buttons with a style of their own keep it. */
@@ -282,22 +279,15 @@ final class ButtonEditorSession {
         }
     }
 
-    private void appendAndSelect(ShortcutButton button) {
-        push(data().mapActivePreset(preset -> {
-            List<ShortcutButton> buttons = new ArrayList<>(preset.buttons());
-            buttons.add(button);
-            return preset.withButtons(buttons);
-        }));
-        if (button.placement() instanceof Docked docked) {
-            history.replaceCurrent(renumbered(dockRows(null, docked.edge()), docked.edge(), null));
-        }
-        select(button.id());
+    private StoreData mapButtons(Set<String> buttonIds, UnaryOperator<ShortcutButton> transform) {
+        return data().mapActivePreset(preset -> mapButtons(preset, buttonIds, transform));
     }
 
-    private StoreData mapButtons(Set<String> buttonIds, UnaryOperator<ShortcutButton> transform) {
-        return data().mapActivePreset(preset -> preset.withButtons(preset.buttons().stream()
+    private static Preset mapButtons(
+            Preset preset, Set<String> buttonIds, UnaryOperator<ShortcutButton> transform) {
+        return preset.withButtons(preset.buttons().stream()
                 .map(button -> buttonIds.contains(button.id()) ? transform.apply(button) : button)
-                .toList()));
+                .toList());
     }
 
     // ── Docking ────────────────────────────────────────────────────────────────
@@ -316,7 +306,7 @@ final class ButtonEditorSession {
         if (button == null || !(button.placement() instanceof Docked docked)) {
             return null;
         }
-        List<List<ShortcutButton>> rows = dockRows(null, docked.edge());
+        List<List<ShortcutButton>> rows = ButtonLayout.dockRows(activePreset().buttons(), docked.edge());
         for (int row = 0; row < rows.size(); row++) {
             int index = rows.get(row).indexOf(button);
             if (index >= 0) {
@@ -330,7 +320,7 @@ final class ButtonEditorSession {
     void dockSelected(DockEdge edge) {
         ShortcutButton selected = selected();
         if (selected != null) {
-            push(withDocked(selected.id(), edge, 0, Integer.MAX_VALUE));
+            push(docking(selected.id(), edge, 0, Integer.MAX_VALUE));
         }
     }
 
@@ -338,7 +328,7 @@ final class ButtonEditorSession {
         DockPosition position = selectedDockPosition();
         if (position != null) {
             int index = Math.clamp(position.index() + delta, 0, position.rowSize() - 1);
-            push(withDocked(selected().id(), position.edge(), position.row(), index));
+            push(docking(selected().id(), position.edge(), position.row(), index));
         }
     }
 
@@ -350,7 +340,7 @@ final class ButtonEditorSession {
         }
         // Taking the only button out of a row removes that row, so the next one takes its number.
         int outwardRow = position.rowSize() == 1 ? position.row() : position.row() + 1;
-        push(withDocked(
+        push(docking(
                 selected().id(),
                 position.edge(),
                 outward ? outwardRow : position.row() - 1,
@@ -362,16 +352,22 @@ final class ButtonEditorSession {
         return selected != null ? dockPosition(selected.id()) : null;
     }
 
+    private StoreData docking(String buttonId, DockEdge edge, int row, int index) {
+        return data().mapActivePreset(preset -> withDocked(preset, buttonId, edge, row, index));
+    }
+
     /**
-     * Returns the layout with a button docked at a row and index that are counted without it. One
-     * row past the last starts a new row. The edge is renumbered, so saved orders never tie.
+     * Docks one of the preset's buttons at a row and index that are counted without it. One row past
+     * the last starts a new row. The edge is renumbered, so saved orders never tie.
      */
-    private StoreData withDocked(String buttonId, DockEdge edge, int row, int index) {
-        ShortcutButton button = findButton(buttonId);
+    private static Preset withDocked(Preset preset, String buttonId, DockEdge edge, int row, int index) {
+        ShortcutButton button = preset.findButton(buttonId);
         if (button == null) {
-            return data();
+            return preset;
         }
-        List<List<ShortcutButton>> rows = new ArrayList<>(dockRows(buttonId, edge));
+        List<ShortcutButton> others =
+                preset.buttons().stream().filter(other -> !other.id().equals(buttonId)).toList();
+        List<List<ShortcutButton>> rows = new ArrayList<>(ButtonLayout.dockRows(others, edge));
         if (row >= rows.size()) {
             rows.add(List.of(button));
         } else {
@@ -379,11 +375,12 @@ final class ButtonEditorSession {
             items.add(Math.clamp(index, 0, items.size()), button);
             rows.set(row, items);
         }
-        return renumbered(rows, edge, buttonId);
+        return renumbered(preset, rows, edge, buttonId);
     }
 
     /** Numbers {@code rows} from 0, keeping nudge offsets except for {@code movedId}. */
-    private StoreData renumbered(List<List<ShortcutButton>> rows, DockEdge edge, String movedId) {
+    private static Preset renumbered(
+            Preset preset, List<List<ShortcutButton>> rows, DockEdge edge, String movedId) {
         Map<String, Docked> placements = new HashMap<>();
         for (int row = 0; row < rows.size(); row++) {
             for (int index = 0; index < rows.get(row).size(); index++) {
@@ -394,15 +391,8 @@ final class ButtonEditorSession {
                         edge, row, index, old != null ? old.offsetX() : 0, old != null ? old.offsetY() : 0));
             }
         }
-        return mapButtons(placements.keySet(), button -> button.withPlacement(placements.get(button.id())));
-    }
-
-    private List<List<ShortcutButton>> dockRows(String excludedId, DockEdge edge) {
-        Preset active = activePreset();
-        return active == null
-                ? List.of()
-                : ButtonLayout.dockRows(
-                        active.buttons().stream().filter(b -> !b.id().equals(excludedId)).toList(), edge);
+        return mapButtons(
+                preset, placements.keySet(), button -> button.withPlacement(placements.get(button.id())));
     }
 
     // ── Dragging & live changes ───────────────────────────────────────────────────────────────
@@ -431,7 +421,7 @@ final class ButtonEditorSession {
 
     /** Docks the dragged button at the drop position; still part of the drag's single undo step. */
     void dropDocked(String buttonId, DockTarget target) {
-        history.replaceCurrent(withDocked(buttonId, target.edge(), target.row(), target.index()));
+        history.replaceCurrent(docking(buttonId, target.edge(), target.row(), target.index()));
     }
 
     /** Records everything since {@link #beginLiveEdit()} as one undo step. */
@@ -459,8 +449,7 @@ final class ButtonEditorSession {
     }
 
     void selectPreset(String presetId) {
-        Preset active = activePreset();
-        if (active == null || active.id().equals(presetId)) {
+        if (activePreset().id().equals(presetId)) {
             return;
         }
         push(data().withActivePreset(presetId));
@@ -475,39 +464,33 @@ final class ButtonEditorSession {
     /** Can be called for every typed character: a run of renames is one undo step. */
     void renameActivePreset(String name) {
         String trimmed = name.trim();
-        Preset active = activePreset();
-        if (active != null && !trimmed.isEmpty()) {
-            apply("preset_name:" + active.id(), data().mapActivePreset(preset -> preset.withName(trimmed)));
+        if (!trimmed.isEmpty()) {
+            apply("preset_name:" + activePreset().id(), data().mapActivePreset(preset -> preset.withName(trimmed)));
         }
     }
 
     /** The copy is not bound to any SkyBlock area, since two presets cannot share one. */
     void duplicateActivePreset(String name) {
         Preset active = activePreset();
-        if (active != null) {
-            appendAndActivate(new Preset(
-                    ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX),
-                    name,
-                    List.of(),
-                    active.buttons(),
-                    active.defaultStyle(),
-                    active.defaultSize(),
-                    active.defaultColor(),
-                    active.defaultShowIn(),
-                    active.showIn()));
-        }
+        appendAndActivate(new Preset(
+                ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX),
+                name,
+                List.of(),
+                active.buttons(),
+                active.defaultStyle(),
+                active.defaultSize(),
+                active.defaultColor(),
+                active.defaultShowIn(),
+                active.showIn()));
     }
 
     void deleteActivePreset() {
-        Preset active = activePreset();
-        if (active == null || data().presets().size() <= 1) {
+        if (data().presets().size() <= 1) {
             return;
         }
+        Preset active = activePreset();
         List<Preset> remaining =
                 data().presets().stream().filter(preset -> !preset.id().equals(active.id())).toList();
-        if (remaining.isEmpty()) {
-            return;
-        }
         push(data().withPresets(remaining.getFirst().id(), remaining));
         clearSelection();
     }
@@ -518,9 +501,8 @@ final class ButtonEditorSession {
         return data().presets().stream()
                 .filter(preset -> preset != active)
                 .findFirst()
-                .or(() -> Optional.ofNullable(active))
-                .map(Preset::id)
-                .orElse("");
+                .orElse(active)
+                .id();
     }
 
     /** The name of a preset, or null if it does not exist, such as after deleting it. */

@@ -10,6 +10,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme.Colors;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -21,7 +22,8 @@ import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Fills the editor's sidebar with cards from top to bottom. Most rows in a card have a label on the
- * left and a control on the right; {@link #nextRow()} moves on to the next one.
+ * left and a control on the right; {@link #nextRow()} moves on to the next one. The key of a control, which
+ * is its {@code tip} if it has one, lets it keep the keyboard focus when the sidebar is rebuilt.
  */
 final class SidebarBuilder {
 
@@ -75,22 +77,27 @@ final class SidebarBuilder {
     // ── Cards & text ───────────────────────────────────────────────────────────
 
     void beginCard() {
-        cardTop = y;
+        startCard();
         y += PADDING;
+    }
+
+    private void startCard() {
+        cardTop = y;
+        screen.controls().beginCard();
     }
 
     /** {@code info} is shown at the right end of the title. */
     void beginCard(Component title, Component info) {
-        cardTop = y;
-        area.addText(title.getVisualOrderText(), x + 1, y + PADDING, ButtonEditorScreen.THEME.colors().text());
+        startCard();
+        area.addText(title.getVisualOrderText(), x + 1, y + PADDING, Colors::text);
         int infoX = x + w - 1 - font.width(info);
-        area.addText(info.getVisualOrderText(), infoX, y + PADDING, ButtonEditorScreen.THEME.colors().textMuted());
+        area.addText(info.getVisualOrderText(), infoX, y + PADDING, Colors::textMuted);
         y += TITLE_H;
     }
 
     void endCard() {
         int height = y - cardTop + PADDING - UiTheme.GAP;
-        area.addBox(ButtonEditorScreen.THEME.card(), area.getX(), cardTop, CARD_W, height);
+        area.addCard(area.getX(), cardTop, CARD_W, height);
         y = cardTop + height + UiTheme.GAP;
     }
 
@@ -100,11 +107,11 @@ final class SidebarBuilder {
 
     /** A label centered beside a control taller than usual. */
     void label(Component text, int rowHeight) {
-        area.addText(text.getVisualOrderText(), x + 1, UiDraw.textY(y, rowHeight), ButtonEditorScreen.THEME.colors().text());
+        area.addText(text.getVisualOrderText(), x + 1, UiDraw.textY(y, rowHeight), Colors::text);
     }
 
     void labelAt(Component text, int labelX) {
-        area.addText(text.getVisualOrderText(), labelX, UiDraw.textY(y, CONTROL_H), ButtonEditorScreen.THEME.colors().text());
+        area.addText(text.getVisualOrderText(), labelX, UiDraw.textY(y, CONTROL_H), Colors::text);
     }
 
     /** Cuts the text if it is wider than {@code maxWidth}. */
@@ -114,7 +121,7 @@ final class SidebarBuilder {
 
     void paragraph(Component text) {
         for (FormattedCharSequence line : font.split(text, w - 2)) {
-            area.addText(line, x + 1, y, ButtonEditorScreen.THEME.colors().textMuted());
+            area.addText(line, x + 1, y, Colors::textMuted);
             y += 10;
         }
         y += UiTheme.GAP;
@@ -122,8 +129,8 @@ final class SidebarBuilder {
 
     /** A heading within a card, with a line explaining it. */
     void group(Component title, Component explanation) {
-        area.addText(title.getVisualOrderText(), x + 1, y, ButtonEditorScreen.THEME.colors().text());
-        area.addText(explanation.getVisualOrderText(), x + 1, y + 10, ButtonEditorScreen.THEME.colors().textMuted());
+        area.addText(title.getVisualOrderText(), x + 1, y, Colors::text);
+        area.addText(explanation.getVisualOrderText(), x + 1, y + 10, Colors::textMuted);
         y += 21;
     }
 
@@ -134,12 +141,13 @@ final class SidebarBuilder {
 
     // ── Controls ───────────────────────────────────────────────────────────────
 
-    <T extends AbstractWidget> T add(T widget) {
+    <T extends AbstractWidget> T add(String key, T widget) {
+        screen.controls().add(key, widget);
         return area.add(widget);
     }
 
     UiButton button(Variant variant, Component text, int buttonX, int width, String tip, Runnable onPress) {
-        UiButton button = add(new UiButton(
+        UiButton button = add(tip, new UiButton(
                 ButtonEditorScreen.THEME, variant, buttonX, y, width, CONTROL_H, text, onPress));
         ButtonEditorScreen.setTip(button, tip);
         return button;
@@ -177,12 +185,16 @@ final class SidebarBuilder {
                 .asDropdown();
     }
 
-    void segments(Component name, int segmentsX, int width, List<Segment> segments, int selected, IntConsumer pick) {
-        add(new UiSegmentedControl(
-                ButtonEditorScreen.THEME, segmentsX, y, width, CONTROL_H, name, segments, selected, index -> {
-                    pick.accept(index);
-                    screen.refresh();
-                }));
+    void segments(
+            String key,
+            Component name,
+            int segmentsX,
+            int width,
+            List<Segment> segments,
+            int selected,
+            IntConsumer pick) {
+        add(key, new UiSegmentedControl(
+                ButtonEditorScreen.THEME, segmentsX, y, width, CONTROL_H, name, segments, selected, index -> screen.edit(() -> pick.accept(index))));
     }
 
     /** A button that opens the color picker. {@code preview} is called for every change made there. */
@@ -203,7 +215,7 @@ final class SidebarBuilder {
 
     UiStepper stepper(
             Component name, int stepperX, int value, int min, int max, int step, String tip, IntConsumer onChange) {
-        UiStepper stepper = add(new UiStepper(
+        UiStepper stepper = add(tip, new UiStepper(
                 ButtonEditorScreen.THEME, stepperX, y, 50, CONTROL_H, name, value, min, max, step, onChange));
         ButtonEditorScreen.setTip(stepper, tip);
         return stepper;
@@ -224,6 +236,6 @@ final class SidebarBuilder {
         field.setValue(value);
         field.setResponder(onEdit);
         ButtonEditorScreen.setTip(field, tip);
-        return add(field);
+        return add(tip, field);
     }
 }

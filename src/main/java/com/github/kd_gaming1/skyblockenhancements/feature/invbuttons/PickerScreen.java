@@ -4,12 +4,12 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiModal;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiOptionRow;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import net.minecraft.client.gui.Font;
+import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 /** Dialog of the button editor with a searchable list, and Cancel and a confirm button below it. */
-abstract class PickerScreen extends Screen {
+abstract class PickerScreen extends UiScreen {
 
     static final UiTheme THEME = ButtonEditorScreen.THEME;
 
@@ -92,7 +92,6 @@ abstract class PickerScreen extends Screen {
         confirmButton = addRenderableWidget(new UiButton(
                 THEME, Variant.PRIMARY, confirmX, footerY, BUTTON_W, UiTheme.CONTROL_H, confirmText,
                 this::confirmAndClose));
-        confirmButton.setEmphasized(true);
         addRenderableWidget(new UiButton(
                 THEME, Variant.NEUTRAL, confirmX - BUTTON_W - 1, footerY, BUTTON_W, UiTheme.CONTROL_H,
                 CommonComponents.GUI_CANCEL, this::onClose));
@@ -127,7 +126,7 @@ abstract class PickerScreen extends Screen {
     }
 
     void addGroup(Component name) {
-        list.addText(name.getVisualOrderText(), list.getX() + 1, rowY + 3, THEME.colors().textMuted());
+        list.addText(name.getVisualOrderText(), list.getX() + 1, rowY + 3, UiTheme.Colors::textMuted);
         rowY += GROUP_H;
     }
 
@@ -136,7 +135,7 @@ abstract class PickerScreen extends Screen {
         return list.add(row);
     }
 
-    UiOptionRow newRow(int h, Component name, Component info, boolean infoOn, java.util.function.Consumer<Boolean> onPress) {
+    UiOptionRow newRow(int h, Component name, Component info, boolean infoOn, Consumer<Boolean> onPress) {
         return new UiOptionRow(THEME, list.getX(), rowY, rowWidth(), h, name, info, infoOn, onPress);
     }
 
@@ -147,7 +146,7 @@ abstract class PickerScreen extends Screen {
     void addHint(Component text) {
         rowY += 3;
         for (FormattedCharSequence line : font.split(text, rowWidth() - 2)) {
-            list.addText(line, list.getX() + 1, rowY, THEME.colors().textMuted());
+            list.addText(line, list.getX() + 1, rowY, UiTheme.Colors::textMuted);
             rowY += 10;
         }
         rowY += UiTheme.GAP;
@@ -166,30 +165,9 @@ abstract class PickerScreen extends Screen {
 
     // ── Screen ─────────────────────────────────────────────────────────────────
 
-    //? if >=26.4 {
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        renderFrame(graphics, font);
-        super.extractRenderState(graphics);
-    }
-    //?} else {
-    /*@Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        renderFrame(graphics, font);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-    *///?}
-
-    private void renderFrame(GuiGraphicsExtractor graphics, Font font) {
+    protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         modal.render(graphics, THEME, font, title, info(), width, height);
-    }
-
-    /** Ignores a list that was replaced while handling a click on it. */
-    @Override
-    public void setFocused(GuiEventListener listener) {
-        if (listener == null || children().contains(listener)) {
-            super.setFocused(listener);
-        }
     }
 
     @Override
@@ -202,11 +180,6 @@ abstract class PickerScreen extends Screen {
             return true;
         }
         return super.keyPressed(event);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 
     @Override

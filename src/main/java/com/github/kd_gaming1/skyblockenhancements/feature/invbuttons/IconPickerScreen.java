@@ -7,6 +7,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiModal;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
@@ -26,13 +27,14 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-public final class IconPickerScreen extends Screen {
+public final class IconPickerScreen extends UiScreen {
 
     private static final UiTheme THEME = ButtonEditorScreen.THEME;
     private static final int SLOT = UiTheme.SLOT_SIZE;
@@ -176,7 +178,7 @@ public final class IconPickerScreen extends Screen {
                 THEME, Variant.PRIMARY, selectX, y, buttonW, UiTheme.CONTROL_H, text("select"), this::confirm));
         addRenderableWidget(new UiButton(
                 THEME, Variant.NEUTRAL, selectX - buttonW - 1, y, buttonW, UiTheme.CONTROL_H,
-                Component.translatable("gui.cancel"), this::onClose));
+                CommonComponents.GUI_CANCEL, this::onClose));
     }
 
     private void openDyePicker() {
@@ -225,36 +227,12 @@ public final class IconPickerScreen extends Screen {
     // ── Rendering ──────────────────────────────────────────────────────────────
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
+    protected boolean isPopupOpen() {
+        return colorPicker.isOpen();
     }
 
-    // Widgets get no mouse position while the color picker is open, so nothing behind it reacts to hovering.
-    //? if >=26.4 {
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        renderFrame(graphics);
-        if (colorPicker.isOpen()) {
-            graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
-        } else {
-            super.extractRenderState(graphics);
-        }
-        renderForeground(graphics, graphics.mouseX(), graphics.mouseY());
-    }
-    //?} else {
-    /*@Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        renderFrame(graphics);
-        if (colorPicker.isOpen()) {
-            super.extractRenderState(graphics, Integer.MIN_VALUE, Integer.MIN_VALUE, partialTick);
-        } else {
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        }
-        renderForeground(graphics, mouseX, mouseY);
-    }
-    *///?}
-
-    private void renderForeground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (colorPicker.isOpen()) {
             colorPicker.render(graphics, mouseX, mouseY);
         } else {
@@ -262,7 +240,8 @@ public final class IconPickerScreen extends Screen {
         }
     }
 
-    private void renderFrame(GuiGraphicsExtractor graphics) {
+    @Override
+    protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         Component count = Component.translatable(
                 "skyblock_enhancements.invbuttons.icon_picker.count",
                 String.format(Locale.ROOT, "%,d", filtered.size()));
@@ -363,6 +342,13 @@ public final class IconPickerScreen extends Screen {
     @Override
     public void onClose() {
         minecraft.gui.setScreen(parent);
+    }
+
+    /** The preview has cached an icon for every dye color it has shown. */
+    @Override
+    public void removed() {
+        super.removed();
+        ButtonIcons.clearCache();
     }
 
     private void captureHeldItem() {

@@ -9,11 +9,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
@@ -41,7 +41,7 @@ import net.minecraft.sounds.SoundEvents;
  * {@link EditorToolbar} and the sidebar, which shows {@link ButtonInspector} for the selected button or
  * {@link PresetPanel} when there is none. {@link NewPresetPanel} replaces both while making a preset.
  */
-public final class ButtonEditorScreen extends Screen {
+public final class ButtonEditorScreen extends UiScreen {
 
     static final UiTheme THEME =
             new UiTheme(SkyblockEnhancements.MOD_ID, () -> SkyblockEnhancementsConfig.menuTheme);
@@ -72,13 +72,12 @@ public final class ButtonEditorScreen extends Screen {
     private UiScrollArea sidebar;
     /** What the sidebar shows, so it only keeps its scroll position while that stays the same. */
     private String sidebarContent;
+    private final EditorControls<AbstractWidget> controls = new EditorControls<>();
 
     public ButtonEditorScreen(Screen parent) {
         super(text("title"));
         this.parent = parent;
-        ButtonStore store = InventoryButtons.getStore();
-        StoreData initial = store != null ? store.getData() : ButtonStore.createDefaultStoreData();
-        this.session = new ButtonEditorSession(initial);
+        this.session = new ButtonEditorSession(InventoryButtons.getStore().getData());
         this.canvas = new EditorCanvas(session);
         this.toolbar = new EditorToolbar(this, session, canvas);
         this.inspector = new ButtonInspector(this, session);
@@ -107,10 +106,11 @@ public final class ButtonEditorScreen extends Screen {
 
         ShortcutButton selected = session.selected();
         Preset active = session.activePreset();
-        boolean empty = active == null || active.buttons().isEmpty();
+        boolean empty = active.buttons().isEmpty();
         sidebarVisible =
                 !compact || isMakingPreset() || (!canvas.isHoldingButton() && (empty || selected != null || presetPanelOpen));
 
+        controls.clear();
         toolbar.build(sidebarX);
         buildSidebar(selected, active);
     }
@@ -118,7 +118,7 @@ public final class ButtonEditorScreen extends Screen {
     private void buildSidebar(ShortcutButton selected, Preset active) {
         inspector.clear();
         presetPanel.clear();
-        String content = isMakingPreset() ? "new_preset" : selected != null ? selected.id() : active != null ? active.id() : "";
+        String content = isMakingPreset() ? "new_preset" : selected != null ? selected.id() : active.id();
         double scroll = sidebar != null && content.equals(sidebarContent) ? sidebar.scrollAmount() : 0;
         sidebarContent = content;
         sidebar = new UiScrollArea(
@@ -142,25 +142,38 @@ public final class ButtonEditorScreen extends Screen {
      * control reached with Tab keeps its focus, so the next arrow key does not move the button instead.
      */
     void refresh() {
-        AbstractWidget control = focusedControl();
+        refresh(false);
+    }
+
+    /** {@code keepTyping} also leaves the focus on a text field. */
+    private void refresh(boolean keepTyping) {
+        AbstractWidget focused = focusedWidget();
+        boolean typing = focused instanceof EditBox;
+        EditorControls.Place place = focused != null && (keepTyping || !typing)
+                ? controls.placeOf(focused)
+                : null;
         String content = sidebarContent;
         clearWidgets();
         clearFocus();
         init();
-        if (control != null && content.equals(sidebarContent)) {
-            focusInSidebar(control.getClass(), control.getMessage());
+        if (place == null) {
+            return;
+        }
+        if (place.isInToolbar() || content.equals(sidebarContent)) {
+            focusWidget(controls.at(place));
+        } else if (typing) {
+            focusField(place.key());
         }
     }
 
-    /**
-     * Ignores widgets removed by {@link #refresh()}. Vanilla focuses a clicked button after its
-     * handler has run, which would otherwise leave keyboard input going to a widget no longer shown.
-     */
+    /** Vanilla calls this after another screen closes, and would move the focus to the toolbar. */
     @Override
-    public void setFocused(GuiEventListener listener) {
-        if (listener == null || children().contains(listener)) {
-            super.setFocused(listener);
-        }
+    protected void rebuildWidgets() {
+        refresh();
+    }
+
+    EditorControls<AbstractWidget> controls() {
+        return controls;
     }
 
     <T extends AbstractWidget> T add(T widget) {
@@ -198,7 +211,8 @@ public final class ButtonEditorScreen extends Screen {
         }
     }
 
-    private boolean isPopupOpen() {
+    @Override
+    protected boolean isPopupOpen() {
         return popup.isOpen() || colorPicker.isOpen();
     }
 
@@ -213,38 +227,7 @@ public final class ButtonEditorScreen extends Screen {
     // ── Rendering ──────────────────────────────────────────────────────────────
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    // Widgets get no mouse position while a popup is open, so nothing behind it reacts to hovering.
-    //? if >=26.4 {
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        int mouseX = graphics.mouseX();
-        int mouseY = graphics.mouseY();
-        renderEditor(graphics, mouseX, mouseY);
-        if (isPopupOpen()) {
-            graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
-        } else {
-            super.extractRenderState(graphics);
-        }
-        renderEditorForeground(graphics, mouseX, mouseY);
-    }
-    //?} else {
-    /*@Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        renderEditor(graphics, mouseX, mouseY);
-        if (isPopupOpen()) {
-            super.extractRenderState(graphics, Integer.MIN_VALUE, Integer.MIN_VALUE, partialTick);
-        } else {
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        }
-        renderEditorForeground(graphics, mouseX, mouseY);
-    }
-    *///?}
-
-    private void renderEditor(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         toolbar.updateButtons();
         graphics.fill(0, 0, width, height, UiTheme.SCRIM);
         canvas.setHighlighted(presetPanel.hoveredButtonId());
@@ -269,7 +252,8 @@ public final class ButtonEditorScreen extends Screen {
         return !isPopupOpen() && !isMakingPreset() && isOverCanvas(mouseX, mouseY);
     }
 
-    private void renderEditorForeground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    @Override
+    protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (colorPicker.isOpen()) {
             colorPicker.render(graphics, mouseX, mouseY);
         } else if (popup.isOpen()) {
@@ -312,6 +296,9 @@ public final class ButtonEditorScreen extends Screen {
         }
         if (canvas.isHoldingButton()) {
             return true; // Another mouse button was pressed during a drag.
+        }
+        if (getFocused() != sidebar) {
+            setFocused(null); // Or the arrow keys would stay with the toolbar after picking a button.
         }
         if (super.mouseClicked(event, doubleClick) || isMakingPreset()) {
             return true;
@@ -562,7 +549,7 @@ public final class ButtonEditorScreen extends Screen {
         canvas.switchToShow(session.selected());
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
         refresh();
-        EditBox name = focusField(text("label"));
+        EditBox name = focusField("label");
         if (name != null) {
             name.moveCursorToEnd(false);
             name.setHighlightPos(0); // Typing replaces the default name.
@@ -570,13 +557,11 @@ public final class ButtonEditorScreen extends Screen {
     }
 
     void duplicateSelected() {
-        session.duplicateSelected();
-        refresh();
+        edit(session::duplicateSelected);
     }
 
     void deleteSelected() {
-        session.deleteSelected();
-        refresh();
+        edit(session::deleteSelected);
     }
 
     private void nudgeSelected(int dx, int dy) {
@@ -636,7 +621,7 @@ public final class ButtonEditorScreen extends Screen {
             newPresetPanel.open();
             refresh();
         }
-        focusField(text("preset_name"));
+        focusField("new_preset_name");
     }
 
     void closeNewPreset() {
@@ -659,7 +644,7 @@ public final class ButtonEditorScreen extends Screen {
         if (session.canUndo()) {
             session.undo();
             HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 0.9f);
-            refreshKeepingTextFocus();
+            refresh(true); // Backspace would delete the button if this ended typing.
         }
     }
 
@@ -667,50 +652,43 @@ public final class ButtonEditorScreen extends Screen {
         if (session.canRedo()) {
             session.redo();
             HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
-            refreshKeepingTextFocus();
-        }
-    }
-
-    /** Keeps typing in the same field after Ctrl+Z, so Backspace does not delete the button instead. */
-    private void refreshKeepingTextFocus() {
-        EditBox field = focusedField();
-        refresh();
-        if (field != null) {
-            focusField(field.getMessage());
+            refresh(true); // Backspace would delete the button if this ended typing.
         }
     }
 
     /** The text field being typed in, or null. */
     private EditBox focusedField() {
-        return getFocused() == sidebar && sidebar.getFocused() instanceof EditBox field ? field : null;
+        return focusedWidget() instanceof EditBox field ? field : null;
     }
 
-    /** The sidebar control reached with Tab, other than a text field, or null. */
+    /** The control reached with Tab, other than a text field, or null. */
     private AbstractWidget focusedControl() {
-        return getFocused() == sidebar
-                        && sidebar.getFocused() instanceof AbstractWidget control
-                        && !(control instanceof EditBox)
-                ? control
-                : null;
+        AbstractWidget focused = focusedWidget();
+        return focused instanceof EditBox ? null : focused;
     }
 
-    /** Focuses the sidebar's text field with this name. Returns null if there is none. */
-    private EditBox focusField(Component name) {
-        return focusInSidebar(EditBox.class, name);
+    /** In the toolbar or the sidebar. */
+    private AbstractWidget focusedWidget() {
+        GuiEventListener focused = getFocused() == sidebar ? sidebar.getFocused() : getFocused();
+        return focused instanceof AbstractWidget widget ? widget : null;
     }
 
-    private <T extends AbstractWidget> T focusInSidebar(Class<T> type, Component name) {
-        for (GuiEventListener child : sidebar.children()) {
-            if (type.isInstance(child)) {
-                T widget = type.cast(child);
-                if (widget.getMessage().equals(name)) {
-                    setFocused(sidebar);
-                    sidebar.setFocused(widget);
-                    return widget;
-                }
-            }
+    /** Focuses the sidebar's text field with this key. Returns null if there is none. */
+    private EditBox focusField(String key) {
+        if (!(controls.find(key) instanceof EditBox field)) {
+            return null;
         }
-        return null;
+        focusWidget(field);
+        return field;
+    }
+
+    private void focusWidget(AbstractWidget control) {
+        if (control != null && sidebar.children().contains(control)) {
+            setFocused(sidebar);
+            sidebar.setFocused(control);
+        } else if (control != null) {
+            setFocused(control);
+        }
     }
 
     /** Esc and Cancel both land here, and ask first if there are unsaved edits. */
@@ -730,11 +708,7 @@ public final class ButtonEditorScreen extends Screen {
     }
 
     void saveAndClose() {
-        ButtonStore store = InventoryButtons.getStore();
-        if (store != null) {
-            store.setData(session.data());
-            InventoryButtons.notifyStoreUpdated();
-        }
+        InventoryButtons.saveLayout(session.data());
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
         minecraft.gui.setScreen(parent);
     }

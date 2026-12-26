@@ -78,10 +78,7 @@ public final class ButtonActions {
 
     private static void showProblem(String buttonId, String key) {
         HudFeedback.playClick(false);
-        InventoryButtons.showButtonFeedback(
-                buttonId,
-                Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key)
-                        .withStyle(ChatFormatting.RED));
+        InventoryButtons.showButtonFeedback(buttonId, ButtonRenderer.problem(key));
     }
 
     /**
@@ -108,7 +105,7 @@ public final class ButtonActions {
         if (raw == null) {
             return null;
         }
-        String trimmed = stripNewlines(raw).trim();
+        String trimmed = firstLine(raw).trim();
         if (trimmed.isEmpty()) {
             return null;
         }
@@ -150,9 +147,6 @@ public final class ButtonActions {
     }
 
     private static boolean sendCommandOrChat(String raw) {
-        if (raw == null) {
-            return false;
-        }
         String singleLine = toChatMessage(raw);
         if (singleLine.isEmpty()) {
             return false;
@@ -175,20 +169,10 @@ public final class ButtonActions {
 
     /** Like the vanilla chat screen: the server disconnects players who send anything longer or with other characters. */
     static String toChatMessage(String raw) {
-        return StringUtil.trimChatMessage(StringUtil.filterText(stripNewlines(raw)).trim());
+        return StringUtil.trimChatMessage(StringUtil.filterText(firstLine(raw)).trim());
     }
 
-    private static String stripNewlines(String input) {
-        int cr = input.indexOf('\r');
-        int lf = input.indexOf('\n');
-        int cut = -1;
-        if (cr >= 0 && lf >= 0) {
-            cut = Math.min(cr, lf);
-        } else if (cr >= 0) {
-            cut = cr;
-        } else if (lf >= 0) {
-            cut = lf;
-        }
-        return cut >= 0 ? input.substring(0, cut) : input;
+    private static String firstLine(String input) {
+        return input.lines().findFirst().orElse("");
     }
 }

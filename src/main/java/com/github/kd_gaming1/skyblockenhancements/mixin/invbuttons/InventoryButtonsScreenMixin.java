@@ -59,9 +59,6 @@ public abstract class InventoryButtonsScreenMixin {
     private void sbe$onInventoryButtonClick(
             MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         this.sbe$swallowedButton = -1;
-        if (!InventoryButtons.isEnabled()) {
-            return;
-        }
         boolean consumed = InventoryButtons.handleClick(
                 (AbstractContainerScreen<?>) (Object) this,
                 leftPos,
@@ -75,7 +72,6 @@ public abstract class InventoryButtonsScreenMixin {
                 this.sbe$swallowedButton = event.button();
             } else {
                 this.skipNextRelease = false;
-                this.sbe$swallowedButton = -1;
             }
             cir.setReturnValue(true);
         }

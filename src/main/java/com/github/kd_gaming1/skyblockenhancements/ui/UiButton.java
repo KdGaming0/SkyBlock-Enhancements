@@ -187,11 +187,6 @@ public final class UiButton extends UiWidget {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!isActive() || !event.isSelection()) {
-            return false;
-        }
-        playClick();
-        onPress.run();
-        return true;
+        return pressWithKey(event, onPress);
     }
 }

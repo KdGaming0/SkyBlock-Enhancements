@@ -87,8 +87,9 @@ class ButtonStoreTest {
                 22,
                 new VanillaIcon("minecraft:compass", true, 0x33AAFF),
                 ButtonStyle.FLAT_DARK,
-                ScreenScope.ONLY_IN,
-                List.of(MenuTitle.containing("SkyBlock Menu"), new MenuTitle("^Bazaar", true)),
+                new ShowIn(
+                        ScreenScope.ONLY_IN,
+                        List.of(MenuTitle.containing("SkyBlock Menu"), new MenuTitle("^Bazaar", true))),
                 Map.of(
                         ClickTrigger.LEFT, new RunCommand("/warp hub"),
                         ClickTrigger.RIGHT, new CopyText("https://sky.shiiyu.moe/stats/{player}"),
@@ -103,8 +104,7 @@ class ButtonStoreTest {
                 20,
                 new SkyblockIcon("HYPERION", "minecraft:iron_sword", "hypixel_skyblock:hyperion", 7, null, null, true),
                 ButtonStyle.TRANSPARENT,
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                ShowIn.EVERYWHERE,
                 Map.of(ClickTrigger.LEFT, new OpenScreen("editor")));
 
         ShortcutButton b3 = new ShortcutButton(
@@ -114,8 +114,7 @@ class ButtonStoreTest {
                 18,
                 new SkullIcon("eyJ0ZXh0dXJlcyI6e319"),
                 ButtonStyle.SLOT,
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                ShowIn.EVERYWHERE,
                 Map.of());
 
         ShortcutButton b4 = new ShortcutButton(
@@ -125,8 +124,7 @@ class ButtonStoreTest {
                 24,
                 new CustomImageIcon("warp.png"),
                 ButtonStyle.TRANSPARENT,
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                ShowIn.EVERYWHERE,
                 Map.of());
 
         Preset main = new Preset("main", "Main", List.of("Hub", "Private Island"), List.of(b1, b2));
@@ -134,7 +132,8 @@ class ButtonStoreTest {
         StoreData original = new StoreData(ButtonModel.CURRENT_SCHEMA_VERSION, "dungeons", true, List.of(main, dungeons));
 
         ButtonStore writer = new ButtonStore(file);
-        writer.setDataSync(original);
+        writer.setData(original);
+        AtomicFiles.awaitWrites();
 
         ButtonStore reader = new ButtonStore(file);
         reader.load();
@@ -155,7 +154,7 @@ class ButtonStoreTest {
     @Test
     void defaultLookIsSavedAndTakenFromTheButtonsWhenMissing() {
         ShortcutButton big = new ShortcutButton(
-                "b", "", null, 26, null, ButtonStyle.SLOT, null, null, Map.of(), 0xABCDEF);
+                "b", "", null, 26, null, ButtonStyle.SLOT, null, Map.of(), 0xABCDEF);
         Preset saved = new Preset("p", "P", List.of(), List.of(big), ButtonStyle.TRANSPARENT, 18, 0x123456, null, null);
         String json = ButtonJson.GSON.toJson(saved, Preset.class);
         assertEquals(saved, ButtonJson.GSON.fromJson(json, Preset.class));
@@ -225,7 +224,7 @@ class ButtonStoreTest {
         store.load();
 
         assertEquals(2, store.getData().schemaVersion());
-        List<ShortcutButton> buttons = store.getActiveButtons();
+        List<ShortcutButton> buttons = store.getActivePreset().buttons();
         assertEquals(2, buttons.size());
 
         ShortcutButton folderBtn = buttons.get(0);
@@ -244,7 +243,8 @@ class ButtonStoreTest {
         assertInstanceOf(UnknownAction.class, mixedBtn.actionFor(ClickTrigger.RIGHT));
 
         // Re-save and verify every unknown JSON field survived verbatim.
-        store.saveSync();
+        store.setData(store.getData());
+        AtomicFiles.awaitWrites();
         JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
         JsonObject savedFolderBtn = root.getAsJsonArray("presets")
                 .get(0).getAsJsonObject()
@@ -314,7 +314,7 @@ class ButtonStoreTest {
                 ButtonModel.CURRENT_SCHEMA_VERSION, starter.id(), false, List.of(starter, dungeons));
 
         ButtonStore store = new ButtonStore(file);
-        store.setDataSync(initial);
+        store.setData(initial);
 
         assertNull(store.switchPreset("nonexistent"));
         assertEquals("starter", store.getActivePreset().id());

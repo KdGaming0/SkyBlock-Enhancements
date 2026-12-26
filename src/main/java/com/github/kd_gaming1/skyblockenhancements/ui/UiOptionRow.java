@@ -68,10 +68,6 @@ public final class UiOptionRow extends UiWidget {
         return this;
     }
 
-    public boolean isSelected() {
-        return selected;
-    }
-
     public void setSelected(boolean selected) {
         this.selected = selected;
     }
@@ -81,10 +77,6 @@ public final class UiOptionRow extends UiWidget {
         int x = getX();
         int y = getY();
         int h = getHeight();
-        // Lists can be long, and only a few entries are in view.
-        if (!graphics.containsPointInScissor(x, y) && !graphics.containsPointInScissor(x, y + h - 1)) {
-            return;
-        }
         int right = x + getWidth();
         boolean highlighted = isHovered() || isFocused();
         if (highlighted) {
@@ -142,11 +134,6 @@ public final class UiOptionRow extends UiWidget {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!isActive() || !event.isSelection()) {
-            return false;
-        }
-        playClick();
-        onPress.accept(false);
-        return true;
+        return pressWithKey(event, () -> onPress.accept(false));
     }
 }

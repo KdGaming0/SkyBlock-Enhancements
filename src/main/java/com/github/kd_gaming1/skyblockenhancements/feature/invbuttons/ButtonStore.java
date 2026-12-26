@@ -7,8 +7,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
@@ -52,11 +52,6 @@ public final class ButtonStore {
 
     public Preset getActivePreset() {
         return data.activePreset();
-    }
-
-    public List<ShortcutButton> getActiveButtons() {
-        Preset preset = data.activePreset();
-        return preset != null ? preset.buttons() : List.of();
     }
 
     public long getRevision() {
@@ -103,9 +98,7 @@ public final class ButtonStore {
     /** Loads from disk, initializing the starter preset if missing or quarantining corrupt JSON. */
     public void load() {
         if (!Files.exists(file)) {
-            this.data = createDefaultStoreData();
-            this.revision++;
-            saveAsync();
+            setData(createDefaultStoreData());
             return;
         }
         try {
@@ -129,9 +122,7 @@ public final class ButtonStore {
 
     private void replaceBrokenFile() {
         this.brokenFileInPlace = true;
-        this.data = createDefaultStoreData();
-        this.revision++;
-        saveAsync();
+        setData(createDefaultStoreData());
     }
 
     /** Tries again to move a broken file aside. False while it is still there and must not be overwritten. */
@@ -148,27 +139,13 @@ public final class ButtonStore {
         saveAsync();
     }
 
-    public void setDataSync(StoreData newData) throws IOException {
-        this.data = Objects.requireNonNull(newData, "newData");
-        this.revision++;
-        saveSync();
-    }
-
-    public void saveAsync() {
+    private void saveAsync() {
         if (!canWrite()) {
             SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the broken file {}", file);
             return;
         }
         String json = ButtonJson.GSON.toJson(data, StoreData.class);
         AtomicFiles.writeStringAsync(file, json);
-    }
-
-    public void saveSync() throws IOException {
-        if (!canWrite()) {
-            throw new IOException("Not saving inventory buttons, to keep the broken file " + file);
-        }
-        String json = ButtonJson.GSON.toJson(data, StoreData.class);
-        AtomicFiles.writeString(file, json);
     }
 
     public static StoreData createDefaultStoreData() {
@@ -196,8 +173,7 @@ public final class ButtonStore {
                 ButtonModel.DEFAULT_BUTTON_SIZE,
                 new VanillaIcon(itemId),
                 ButtonStyle.VANILLA,
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                ShowIn.EVERYWHERE,
                 Map.of(ClickTrigger.LEFT, new RunCommand(command)));
     }
 }

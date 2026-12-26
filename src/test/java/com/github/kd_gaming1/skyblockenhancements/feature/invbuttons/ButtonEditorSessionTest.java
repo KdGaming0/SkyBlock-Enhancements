@@ -402,7 +402,7 @@ class ButtonEditorSessionTest {
         assertFalse(session.canPasteStyle());
         session.select("a");
         session.editSelected(b -> b.withStyle(ButtonStyle.SLOT).withSize(18)
-                .withScope(ScreenScope.PLAYER_INVENTORY_ONLY));
+                .withShowIn(new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of())));
         session.copyStyle();
 
         session.select("b");
@@ -410,7 +410,7 @@ class ButtonEditorSessionTest {
         session.pasteStyle();
         assertEquals(ButtonStyle.SLOT, session.selected().style());
         assertEquals(18, session.selected().size());
-        assertEquals(ScreenScope.ALL_CONTAINERS, session.selected().scope());
+        assertEquals(ScreenScope.ALL_CONTAINERS, session.selected().showIn().scope());
     }
 
     @Test
@@ -473,7 +473,7 @@ class ButtonEditorSessionTest {
 
     private static ShortcutButton docked(String id, int order) {
         return new ShortcutButton(
-                id, id, new Docked(DockEdge.TOP, 0, order, 0, 0), 20, null, null, null, null, Map.of());
+                id, id, new Docked(DockEdge.TOP, 0, order, 0, 0), 20, null, null, null, Map.of());
     }
 
     private static List<List<String>> topRows(ButtonEditorSession session) {

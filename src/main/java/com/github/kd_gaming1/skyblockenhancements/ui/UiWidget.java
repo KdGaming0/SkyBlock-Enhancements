@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -34,16 +35,28 @@ public abstract class UiWidget extends AbstractWidget {
     //? if >=26.4 {
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        if (isScrolledOut(graphics)) {
+            return;
+        }
         render(graphics, graphics.mouseX(), graphics.mouseY());
         handleCursor(graphics);
     }
     //?} else {
     /*@Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (isScrolledOut(graphics)) {
+            return;
+        }
         render(graphics, mouseX, mouseY);
         handleCursor(graphics);
     }
     *///?}
+
+    /** Lists can be long, with only a few widgets in view. None is taller than the area that scrolls it. */
+    private boolean isScrolledOut(GuiGraphicsExtractor graphics) {
+        return !graphics.containsPointInScissor(getX(), getY())
+                && !graphics.containsPointInScissor(getX(), getY() + getHeight() - 1);
+    }
 
     /** Turns off the click sound, for actions that play their own. */
     public void setSilent() {
@@ -59,6 +72,16 @@ public abstract class UiWidget extends AbstractWidget {
         if (!silent) {
             playClickSound();
         }
+    }
+
+    /** Runs {@code press} if the key is one that clicks a focused button. */
+    protected final boolean pressWithKey(KeyEvent event, Runnable press) {
+        if (!isActive() || !event.isSelection()) {
+            return false;
+        }
+        playClick();
+        press.run();
+        return true;
     }
 
     static void playClickSound() {

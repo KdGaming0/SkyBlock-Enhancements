@@ -94,6 +94,7 @@ final class EditorToolbar {
         }
         int presetW = Math.clamp(room, SIZE, MAX_PRESET_W);
         presetButton = addButton(
+                        "preset_menu",
                         Variant.NEUTRAL,
                         presetName(),
                         MARGIN,
@@ -104,7 +105,7 @@ final class EditorToolbar {
 
         int newX = MARGIN + presetW + GAP;
         UiButton newPreset =
-                addButton(Variant.NEUTRAL, Component.literal("+"), newX, SIZE, screen::openNewPreset);
+                addButton("preset_new", Variant.NEUTRAL, Component.literal("+"), newX, SIZE, screen::openNewPreset);
         newPreset.setSelected(screen.isMakingPreset());
         ButtonEditorScreen.setTip(newPreset, "preset_new");
 
@@ -125,22 +126,22 @@ final class EditorToolbar {
     }
 
     private void addCancelAndSave(int x, int w) {
-        addButton(Variant.NEUTRAL, CommonComponents.GUI_CANCEL, x, w, screen::onClose);
-        saveButton = addButton(Variant.PRIMARY, text("save"), x + w + ACTION_GAP, w, screen::saveAndClose);
+        addButton("cancel", Variant.NEUTRAL, CommonComponents.GUI_CANCEL, x, w, screen::onClose);
+        saveButton = addButton("save", Variant.PRIMARY, text("save"), x + w + ACTION_GAP, w, screen::saveAndClose);
         saveButton.setSilent(); // These three play their own sounds.
     }
 
     private void addThemeButton(int x) {
         UiThemeMode mode = ButtonEditorScreen.THEME.mode();
-        UiButton button = addButton(Variant.NEUTRAL, text("theme"), x, SIZE, screen::switchTheme)
+        UiButton button = addButton("theme", Variant.NEUTRAL, text("theme"), x, SIZE, screen::switchTheme)
                 .withPicture(ButtonEditorScreen.THEME.modeIcon());
         ButtonEditorScreen.setTip(button, "theme." + mode.name().toLowerCase(Locale.ROOT));
     }
 
     private void addHistory(int x) {
-        undoButton = addButton(Variant.NEUTRAL, text("undo"), x, SIZE, screen::performUndo)
+        undoButton = addButton("undo", Variant.NEUTRAL, text("undo"), x, SIZE, screen::performUndo)
                 .withIcon(ButtonEditorScreen.THEME.icon("undo"));
-        redoButton = addButton(Variant.NEUTRAL, text("redo"), x + SIZE + GAP, SIZE, screen::performRedo)
+        redoButton = addButton("redo", Variant.NEUTRAL, text("redo"), x + SIZE + GAP, SIZE, screen::performRedo)
                 .withIcon(ButtonEditorScreen.THEME.icon("redo"));
         ButtonEditorScreen.setTip(undoButton, "undo");
         ButtonEditorScreen.setTip(redoButton, "redo");
@@ -167,6 +168,7 @@ final class EditorToolbar {
         // Shows the snap distance while on, and an icon while off.
         int step = canvas.gridStep();
         gridButton = addButton(
+                "grid",
                 Variant.NEUTRAL,
                 Component.literal(String.valueOf(step)),
                 x,
@@ -180,10 +182,7 @@ final class EditorToolbar {
     }
 
     private void addToggle(String key, Item item, int x, boolean enabled, boolean on, Runnable toggle) {
-        UiButton button = addButton(Variant.NEUTRAL, Component.empty(), x, SIZE, () -> {
-                    toggle.run();
-                    screen.refresh();
-                })
+        UiButton button = addButton(key, Variant.NEUTRAL, Component.empty(), x, SIZE, () -> screen.edit(toggle))
                 .withItem(new ItemStack(item));
         button.active = enabled;
         button.setSelected(on);
@@ -199,15 +198,10 @@ final class EditorToolbar {
                 case 18 -> text("grid.slot", step);
                 default -> text("grid.pixels", step);
             };
-            items.add(UiPopupMenu.Item.option(name, step == canvas.gridStep(), () -> {
-                canvas.setGridStep(step);
-                screen.refresh();
-            }));
+            items.add(UiPopupMenu.Item.option(
+                    name, step == canvas.gridStep(), () -> screen.edit(() -> canvas.setGridStep(step))));
         }
-        items.add(UiPopupMenu.Item.option(text("grid.align"), canvas.isAligning(), () -> {
-                    canvas.toggleAligning();
-                    screen.refresh();
-                })
+        items.add(UiPopupMenu.Item.option(text("grid.align"), canvas.isAligning(), () -> screen.edit(canvas::toggleAligning))
                 .withDivider());
         return items;
     }
@@ -215,8 +209,7 @@ final class EditorToolbar {
     // ── Presets ────────────────────────────────────────────────────────────────
 
     private Component presetName() {
-        Preset active = session.activePreset();
-        return Component.literal(active != null ? active.name() : "-");
+        return Component.literal(session.activePreset().name());
     }
 
     private List<UiPopupMenu.Item> presetMenuItems() {
@@ -230,9 +223,12 @@ final class EditorToolbar {
         return items;
     }
 
-    private UiButton addButton(Variant variant, Component text, int x, int w, Runnable onPress) {
-        return screen.add(new UiButton(
+    /** {@code key} lets the button keep the keyboard focus when the toolbar is rebuilt. */
+    private UiButton addButton(String key, Variant variant, Component text, int x, int w, Runnable onPress) {
+        UiButton button = screen.add(new UiButton(
                 ButtonEditorScreen.THEME, variant, x, BUTTON_Y, w, SIZE, text, onPress));
+        screen.controls().add(key, button);
+        return button;
     }
 
     private static Component text(String key, Object... args) {

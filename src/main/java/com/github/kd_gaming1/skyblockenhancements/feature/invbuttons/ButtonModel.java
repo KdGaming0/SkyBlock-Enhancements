@@ -158,6 +158,9 @@ public final class ButtonModel {
     /** {@code cornerPicked} is true once the user chose the corner, which dragging then leaves alone. */
     public record Anchored(Anchor anchor, int offsetX, int offsetY, boolean cornerPicked) implements Placement {
 
+        /** Just above the menu. */
+        public static final Anchored DEFAULT = new Anchored(Anchor.TOP_LEFT, 0, -24);
+
         public Anchored(Anchor anchor, int offsetX, int offsetY) {
             this(anchor, offsetX, offsetY, false);
         }
@@ -182,8 +185,12 @@ public final class ButtonModel {
     public sealed interface IconSpec permits VanillaIcon, SkyblockIcon, SkullIcon, CustomImageIcon, UnknownIcon {}
 
     public record VanillaIcon(String itemId, boolean glint, Integer dyeColor) implements IconSpec {
+
+        private static final String DEFAULT_ITEM = "minecraft:stone";
+        public static final VanillaIcon DEFAULT = new VanillaIcon(DEFAULT_ITEM);
+
         public VanillaIcon {
-            itemId = (itemId == null || itemId.isBlank()) ? "minecraft:stone" : itemId;
+            itemId = (itemId == null || itemId.isBlank()) ? DEFAULT_ITEM : itemId;
         }
 
         public VanillaIcon(String itemId) {
@@ -201,7 +208,7 @@ public final class ButtonModel {
             boolean glint) implements IconSpec {
         public SkyblockIcon {
             skyblockId = skyblockId != null ? skyblockId : "";
-            itemId = (itemId == null || itemId.isBlank()) ? "minecraft:stone" : itemId;
+            itemId = (itemId == null || itemId.isBlank()) ? VanillaIcon.DEFAULT_ITEM : itemId;
         }
     }
 
@@ -311,22 +318,19 @@ public final class ButtonModel {
             int size,
             IconSpec icon,
             ButtonStyle style,
-            ScreenScope scope,
-            List<MenuTitle> menus,
+            ShowIn showIn,
             Map<ClickTrigger, ButtonAction> actions,
             int color) {
 
         public ShortcutButton {
             id = (id == null || id.isBlank()) ? "button" : id;
             label = label != null ? label : "";
-            placement = placement != null ? placement : new Anchored(Anchor.TOP_LEFT, 0, -24);
+            placement = placement != null ? placement : Anchored.DEFAULT;
             size = clampSize(size);
-            icon = icon != null ? icon : new VanillaIcon("minecraft:stone");
+            icon = icon != null ? icon : VanillaIcon.DEFAULT;
             style = style != null ? style : ButtonStyle.VANILLA;
             color &= 0xFFFFFF;
-            ShowIn showIn = new ShowIn(scope, menus);
-            scope = showIn.scope();
-            menus = showIn.menus();
+            showIn = showIn != null ? showIn : ShowIn.EVERYWHERE;
             if (actions == null || actions.isEmpty()) {
                 actions = Map.of();
             } else {
@@ -347,10 +351,9 @@ public final class ButtonModel {
                 int size,
                 IconSpec icon,
                 ButtonStyle style,
-                ScreenScope scope,
-                List<MenuTitle> menus,
+                ShowIn showIn,
                 Map<ClickTrigger, ButtonAction> actions) {
-            this(id, label, placement, size, icon, style, scope, menus, actions, DEFAULT_BUTTON_COLOR);
+            this(id, label, placement, size, icon, style, showIn, actions, DEFAULT_BUTTON_COLOR);
         }
 
         public static int clampSize(int size) {
@@ -374,45 +377,36 @@ public final class ButtonModel {
         }
 
         public ShortcutButton withId(String id) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withLabel(String label) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withPlacement(Placement placement) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withSize(int size) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withIcon(IconSpec icon) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withStyle(ButtonStyle style) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         /** The background color for {@link ButtonStyle#COLOR}, as {@code 0xRRGGBB}. */
         public ShortcutButton withColor(int color) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
-        }
-
-        public ShortcutButton withScope(ScreenScope scope) {
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, actions, color);
-        }
-
-        public ShowIn showIn() {
-            return new ShowIn(scope, menus);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         public ShortcutButton withShowIn(ShowIn showIn) {
-            return new ShortcutButton(
-                    id, label, placement, size, icon, style, showIn.scope(), showIn.menus(), actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
 
         /** Binds {@code action} to {@code trigger}, or clears the binding when {@code action} is null. */
@@ -424,7 +418,7 @@ public final class ButtonModel {
             } else {
                 updated.put(trigger, action);
             }
-            return new ShortcutButton(id, label, placement, size, icon, style, scope, menus, updated, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, updated, color);
         }
     }
 
@@ -591,6 +585,7 @@ public final class ButtonModel {
             }
         }
 
+        /** Null only without presets, which {@link ButtonStore} never loads and the editor never leaves behind. */
         public Preset activePreset() {
             if (presets.isEmpty()) {
                 return null;

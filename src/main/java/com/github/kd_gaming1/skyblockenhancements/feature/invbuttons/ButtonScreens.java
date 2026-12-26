@@ -80,12 +80,7 @@ final class ButtonScreens {
 
     /** Returns false if the target cannot be opened. An open container is only closed if it can. */
     static boolean open(String target) {
-        String name = target.trim();
-        if (name.equals(EDITOR)) {
-            InventoryButtons.openEditor(null);
-            return true;
-        }
-        Screen screen = create(name);
+        Screen screen = create(target.trim());
         if (screen == null) {
             return false;
         }
@@ -101,6 +96,7 @@ final class ButtonScreens {
         try {
             return switch (target) {
                 case CONFIG -> MidnightConfig.getScreen(null, SkyblockEnhancements.MOD_ID);
+                case EDITOR -> new ButtonEditorScreen(null);
                 case OPTIONS -> new OptionsScreen(null, Minecraft.getInstance().options);
                 case MOD_LIST -> ModMenuCompat.createModList();
                 default -> ModMenuCompat.createConfigScreen(target.substring(MOD_PREFIX.length()));

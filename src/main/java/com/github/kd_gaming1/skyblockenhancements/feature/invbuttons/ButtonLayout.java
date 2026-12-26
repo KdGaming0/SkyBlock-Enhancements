@@ -159,12 +159,19 @@ public final class ButtonLayout {
     /** {@code depth} is how far the lines reach out, including the gap after the last one. */
     private record EdgeLayout(List<DockLine> lines, int depth) {}
 
+    /** The visible buttons of a preset, which are none in a menu the preset itself is not shown in. */
+    static List<ResolvedButton> resolve(Preset preset, ScreenGeometry geometry) {
+        return preset.showIn().includes(geometry.playerInventory(), geometry.menuTitle())
+                ? resolve(preset.buttons(), geometry)
+                : List.of();
+    }
+
     /**
      * Resolves all visible buttons for {@code geometry}, preserving the input draw order so
      * overlapping buttons hit-test deterministically.
      */
     public static List<ResolvedButton> resolve(List<ShortcutButton> buttons, ScreenGeometry geometry) {
-        if (buttons == null || buttons.isEmpty() || geometry == null) {
+        if (buttons.isEmpty()) {
             return List.of();
         }
 
@@ -173,7 +180,7 @@ public final class ButtonLayout {
 
         for (int i = 0; i < buttons.size(); i++) {
             ShortcutButton button = buttons.get(i);
-            if (button == null || !isVisibleInScope(button, geometry)) {
+            if (!isVisibleInScope(button, geometry)) {
                 continue;
             }
             switch (button.placement()) {
@@ -281,8 +288,7 @@ public final class ButtonLayout {
         TreeMap<Integer, List<IndexedDocked>> groups = new TreeMap<>();
         for (int i = 0; i < buttons.size(); i++) {
             ShortcutButton button = buttons.get(i);
-            if (button != null
-                    && button.placement() instanceof Docked docked
+            if (button.placement() instanceof Docked docked
                     && docked.edge() == edge
                     && (geometry == null || isVisibleInScope(button, geometry))) {
                 groups.computeIfAbsent(docked.group(), _ -> new ArrayList<>())
@@ -644,7 +650,7 @@ public final class ButtonLayout {
             DockEdge edge, int row, int group, List<ShortcutButton> buttons, int size, ScreenGeometry geometry) {
         List<ShortcutButton> withNew = new ArrayList<>(buttons);
         withNew.add(new ShortcutButton(
-                "", "", new Docked(edge, group, Integer.MAX_VALUE, 0, 0), size, null, null, null, null, Map.of()));
+                "", "", new Docked(edge, group, Integer.MAX_VALUE, 0, 0), size, null, null, null, Map.of()));
         ResolvedButton landed = resolve(withNew, geometry).getLast();
         return new DockSlot(edge, row, landed.x(), landed.y(), size);
     }
@@ -702,12 +708,10 @@ public final class ButtonLayout {
             boolean horizontal,
             int threshold) {
         SnapAxis best = snapToSpan(null, coord, size, containerStart, containerSpan, DEFAULT_EDGE_GAP, threshold);
-        if (others != null) {
-            for (ResolvedButton other : others) {
-                int start = horizontal ? other.x() : other.y();
-                int span = horizontal ? other.width() : other.height();
-                best = snapToSpan(best, coord, size, start, span, DEFAULT_STRIP_GAP, threshold);
-            }
+        for (ResolvedButton other : others) {
+            int start = horizontal ? other.x() : other.y();
+            int span = horizontal ? other.width() : other.height();
+            best = snapToSpan(best, coord, size, start, span, DEFAULT_STRIP_GAP, threshold);
         }
         return best;
     }
@@ -744,17 +748,9 @@ public final class ButtonLayout {
             if (revision != lastRevision || !geometry.equals(lastGeometry)) {
                 lastRevision = revision;
                 lastGeometry = geometry;
-                cached = preset.showIn().includes(geometry.playerInventory(), geometry.menuTitle())
-                        ? resolve(preset.buttons(), geometry)
-                        : List.of();
+                cached = resolve(preset, geometry);
             }
             return cached;
-        }
-
-        public void invalidate() {
-            lastRevision = Long.MIN_VALUE;
-            lastGeometry = null;
-            cached = List.of();
         }
     }
 }

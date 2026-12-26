@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,12 +13,12 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Clipped area that scrolls its widgets and text vertically. Add everything at the position it has
- * when scrolled to the top. Override {@link #renderContent} for anything else.
+ * when scrolled to the top, and then call {@link #setContentHeight}. Override {@link #renderContent} for
+ * anything else.
  */
 public class UiScrollArea extends AbstractContainerWidget {
 
@@ -25,9 +26,9 @@ public class UiScrollArea extends AbstractContainerWidget {
 
     private static final int SCROLL_RATE = 18;
 
-    private record Text(FormattedCharSequence text, int x, int y, int color) {}
+    private record Text(FormattedCharSequence text, int x, int y, ToIntFunction<UiTheme.Colors> color) {}
 
-    private record Box(Identifier sprite, int x, int y, int w, int h) {}
+    private record Card(int x, int y, int w, int h) {}
 
     private record Line(int x, int y, int w) {}
 
@@ -37,7 +38,7 @@ public class UiScrollArea extends AbstractContainerWidget {
     private final List<Child> placed = new ArrayList<>();
     private final List<AbstractWidget> widgets = new ArrayList<>();
     private final List<Text> texts = new ArrayList<>();
-    private final List<Box> boxes = new ArrayList<>();
+    private final List<Card> cards = new ArrayList<>();
     private final List<Line> lines = new ArrayList<>();
     private int contentHeight;
 
@@ -49,24 +50,24 @@ public class UiScrollArea extends AbstractContainerWidget {
     public <T extends AbstractWidget> T add(T widget) {
         placed.add(new Child(widget, widget.getY()));
         widgets.add(widget);
-        contentHeight = Math.max(contentHeight, widget.getY() + widget.getHeight() - getY());
         return widget;
     }
 
-    public void addText(FormattedCharSequence text, int x, int y, int color) {
+    /** {@code color} is asked for while drawing, since the user can switch the theme at any time. */
+    public void addText(FormattedCharSequence text, int x, int y, ToIntFunction<UiTheme.Colors> color) {
         texts.add(new Text(text, x, y, color));
     }
 
-    /** Adds a surface behind everything else. */
-    public void addBox(Identifier sprite, int x, int y, int w, int h) {
-        boxes.add(new Box(sprite, x, y, w, h));
+    /** Adds a card behind everything else. */
+    public void addCard(int x, int y, int w, int h) {
+        cards.add(new Card(x, y, w, h));
     }
 
     public void addLine(int x, int y, int w) {
         lines.add(new Line(x, y, w));
     }
 
-    /** Set this after adding everything, for content below the last widget. */
+    /** How far the content reaches down from the top of this area, which is how far it can scroll. */
     public void setContentHeight(int height) {
         contentHeight = height;
     }
@@ -97,8 +98,8 @@ public class UiScrollArea extends AbstractContainerWidget {
     private void beginContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         graphics.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
         int scroll = (int) scrollAmount();
-        for (Box box : boxes) {
-            UiDraw.sprite(graphics, box.sprite(), box.x(), box.y() - scroll, box.w(), box.h());
+        for (Card card : cards) {
+            UiDraw.sprite(graphics, theme.card(), card.x(), card.y() - scroll, card.w(), card.h());
         }
         for (Line line : lines) {
             int y = line.y() - scroll;
@@ -107,7 +108,8 @@ public class UiScrollArea extends AbstractContainerWidget {
         renderContent(graphics, mouseX, mouseY, scroll);
         Font font = Minecraft.getInstance().font;
         for (Text text : texts) {
-            graphics.text(font, text.text(), text.x(), text.y() - scroll, text.color(), theme.colors().textShadow());
+            int color = text.color().applyAsInt(theme.colors());
+            graphics.text(font, text.text(), text.x(), text.y() - scroll, color, theme.colors().textShadow());
         }
     }
 

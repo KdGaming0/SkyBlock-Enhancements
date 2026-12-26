@@ -17,6 +17,7 @@ import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -27,7 +28,6 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
 
 /** Renders Inventory Buttons in every style with cached hover tooltips. */
 public final class ButtonRenderer {
@@ -61,12 +61,7 @@ public final class ButtonRenderer {
             long storeRevision,
             List<ResolvedButton> buttons,
             int mouseX,
-            int mouseY,
-            String feedbackButtonId,
-            Component feedbackLine) {
-        if (buttons.isEmpty()) {
-            return;
-        }
+            int mouseY) {
         if (cachedTooltipRevision != storeRevision) {
             TOOLTIP_CACHE.clear();
             cachedTooltipRevision = storeRevision;
@@ -74,27 +69,17 @@ public final class ButtonRenderer {
 
         ResolvedButton hovered = ButtonLayout.hitTest(buttons, mouseX, mouseY);
 
-        for (int i = 0, size = buttons.size(); i < size; i++) {
-            ResolvedButton resolved = buttons.get(i);
-            ShortcutButton button = resolved.button();
-            boolean isHovered = resolved == hovered;
-            boolean disabled = button.isDisabledUnknown();
-
-            drawBackground(graphics, button.style(), button.color(), resolved.x(), resolved.y(), resolved.width(),
-                    resolved.height(), isHovered, disabled);
-
-            ItemStack icon = ButtonIcons.getItemStack(button.icon());
-            int iconX = resolved.x() + (resolved.width() - 16) / 2;
-            int iconY = resolved.y() + (resolved.height() - 16) / 2;
-            graphics.item(icon, iconX, iconY);
+        for (ResolvedButton button : buttons) {
+            drawBackground(graphics, button, button == hovered);
+            drawIcon(graphics, button);
         }
 
-        if (hovered != null && font != null) {
-            List<Component> baseLines = TOOLTIP_CACHE.computeIfAbsent(
+        if (hovered != null) {
+            List<Component> lines = TOOLTIP_CACHE.computeIfAbsent(
                     hovered.button(), button -> buildTooltip(button, InventoryButtons::resolvePresetDisplayName));
-            List<Component> lines = baseLines;
-            if (feedbackLine != null && hovered.button().id().equals(feedbackButtonId)) {
-                lines = withFeedbackLine(baseLines, feedbackLine);
+            Component feedback = InventoryButtons.feedbackFor(hovered.button().id());
+            if (feedback != null) {
+                lines = withFeedbackLine(lines, feedback);
             }
             if (!lines.isEmpty()) {
                 graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
@@ -102,9 +87,17 @@ public final class ButtonRenderer {
         }
     }
 
-    public static void clearCache() {
-        TOOLTIP_CACHE.clear();
-        cachedTooltipRevision = Long.MIN_VALUE;
+    static void drawBackground(GuiGraphicsExtractor graphics, ResolvedButton resolved, boolean hovered) {
+        ShortcutButton button = resolved.button();
+        drawBackground(graphics, button.style(), button.color(), resolved.x(), resolved.y(), resolved.width(),
+                resolved.height(), hovered, button.isDisabledUnknown());
+    }
+
+    static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved) {
+        graphics.item(
+                ButtonIcons.getItemStack(resolved.button().icon()),
+                resolved.x() + (resolved.width() - 16) / 2,
+                resolved.y() + (resolved.height() - 16) / 2);
     }
 
     /** {@code color} is only used by {@link ButtonStyle#COLOR}. */
@@ -176,8 +169,7 @@ public final class ButtonRenderer {
             lines.add(Component.literal(button.label()).withStyle(ChatFormatting.WHITE));
         }
         if (button.isDisabledUnknown()) {
-            lines.add(Component.translatable("skyblock_enhancements.invbuttons.tooltip.unsupported")
-                    .withStyle(ChatFormatting.RED));
+            lines.add(problem("unsupported"));
             return List.copyOf(lines);
         }
 
@@ -207,8 +199,8 @@ public final class ButtonRenderer {
         return List.copyOf(lines);
     }
 
-    /** Something the button needs that is no longer there. */
-    static Component missing(String key, Object... args) {
+    /** Why the button cannot do something. */
+    static Component problem(String key, Object... args) {
         return Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key, args)
                 .withStyle(ChatFormatting.RED);
     }
@@ -229,38 +221,31 @@ public final class ButtonRenderer {
             case SwitchPreset(var presetId) -> {
                 String name = presetName.apply(presetId);
                 yield name == null
-                        ? missing("missing_preset")
+                        ? problem("missing_preset")
                         : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.preset", name)
                                 .withStyle(ChatFormatting.GOLD);
             }
             case OpenScreen(var target) -> {
                 Component name = ButtonScreens.label(target);
                 yield name == null
-                        ? missing("missing_screen", target)
+                        ? problem("missing_screen", target)
                         : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.screen", name)
                                 .withStyle(ChatFormatting.YELLOW);
             }
             case ToggleSetting(var id) -> {
                 ButtonSettings.Setting setting = ButtonSettings.find(id);
                 yield setting == null
-                        ? missing("missing_setting", id)
+                        ? problem("missing_setting", id)
                         : Component.translatable(
                                         "skyblock_enhancements.invbuttons.tooltip.action.toggle", setting.name())
                                 .withStyle(ChatFormatting.GREEN);
             }
-            case UnknownAction _ -> Component.translatable("skyblock_enhancements.invbuttons.tooltip.unsupported")
-                    .withStyle(ChatFormatting.RED);
+            case UnknownAction _ -> problem("unsupported");
         };
     }
 
     private static String triggerKey(ClickTrigger trigger) {
-        return switch (trigger) {
-            case LEFT -> "skyblock_enhancements.invbuttons.tooltip.trigger.left";
-            case RIGHT -> "skyblock_enhancements.invbuttons.tooltip.trigger.right";
-            case SHIFT_LEFT -> "skyblock_enhancements.invbuttons.tooltip.trigger.shift_left";
-            case SHIFT_RIGHT -> "skyblock_enhancements.invbuttons.tooltip.trigger.shift_right";
-            case MIDDLE -> "skyblock_enhancements.invbuttons.tooltip.trigger.middle";
-        };
+        return "skyblock_enhancements.invbuttons.tooltip.trigger." + trigger.name().toLowerCase(Locale.ROOT);
     }
 
     private static String truncate(String value) {

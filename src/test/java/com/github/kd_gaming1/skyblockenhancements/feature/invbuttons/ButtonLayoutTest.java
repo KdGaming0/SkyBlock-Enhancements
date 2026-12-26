@@ -400,10 +400,10 @@ class ButtonLayoutTest {
     void dockTargetCountsButtonsHiddenOnThisScreen() {
         ScreenGeometry chest = new ScreenGeometry(640, 360, 232, 69, 176, 222, 0, 0, false);
         List<ShortcutButton> others = List.of(
-                docked("hidden_row", DockEdge.TOP, 0, 0, 20).withScope(ScreenScope.PLAYER_INVENTORY_ONLY),
-                docked("hidden_first", DockEdge.TOP, 1, 0, 20).withScope(ScreenScope.PLAYER_INVENTORY_ONLY),
+                docked("hidden_row", DockEdge.TOP, 0, 0, 20).withShowIn(new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of())),
+                docked("hidden_first", DockEdge.TOP, 1, 0, 20).withShowIn(new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of())),
                 docked("shown", DockEdge.TOP, 1, 1, 20),
-                docked("hidden_last", DockEdge.TOP, 1, 2, 20).withScope(ScreenScope.PLAYER_INVENTORY_ONLY));
+                docked("hidden_last", DockEdge.TOP, 1, 2, 20).withShowIn(new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of())));
 
         // Only "shown" is visible, centered at x = 242 in the row closest to the chest.
         assertDocks(DockEdge.TOP, 1, 1, ButtonLayout.findDockTarget(236, 55, 20, others, chest));
@@ -443,7 +443,7 @@ class ButtonLayoutTest {
     void dockSlotsSkipHiddenRowsAndCoveredPlaces() {
         ScreenGeometry chest = new ScreenGeometry(640, 360, 232, 69, 176, 222, 0, 0, false);
         List<ShortcutButton> buttons = List.of(
-                docked("hidden", DockEdge.TOP, 0, 0, 20).withScope(ScreenScope.PLAYER_INVENTORY_ONLY),
+                docked("hidden", DockEdge.TOP, 0, 0, 20).withShowIn(new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of())),
                 anchored("on_bottom_slot", Anchor.BOTTOM_LEFT, 5, 5, ScreenScope.ALL_CONTAINERS));
         List<DockSlot> slots = ButtonLayout.dockSlots(buttons, 20, chest);
         assertEquals(new DockSlot(DockEdge.TOP, 1, 232, 45, 20), slots.getFirst());
@@ -652,8 +652,7 @@ class ButtonLayoutTest {
                 size,
                 new VanillaIcon("minecraft:stone"),
                 ButtonStyle.VANILLA,
-                ScreenScope.ALL_CONTAINERS,
-                null,
+                ShowIn.EVERYWHERE,
                 Map.of());
     }
 
@@ -666,8 +665,7 @@ class ButtonLayoutTest {
                 ButtonModel.DEFAULT_BUTTON_SIZE,
                 new VanillaIcon("minecraft:stone"),
                 ButtonStyle.VANILLA,
-                scope,
-                null,
+                new ShowIn(scope, List.of()),
                 Map.of());
     }
 }

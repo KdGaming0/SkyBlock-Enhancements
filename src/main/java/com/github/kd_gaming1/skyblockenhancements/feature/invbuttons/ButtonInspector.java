@@ -4,7 +4,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonEdito
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
@@ -76,7 +75,6 @@ final class ButtonInspector {
     }
 
     void build(UiScrollArea area, ShortcutButton selected) {
-        clear();
         SidebarBuilder builder = new SidebarBuilder(screen, area);
         addIdentity(builder, selected);
         addClickAction(builder, selected);
@@ -92,7 +90,7 @@ final class ButtonInspector {
         builder.beginCard();
         int rowY = builder.y;
         int slotX = builder.x + 17;
-        UiButton icon = builder.add(new UiButton(
+        UiButton icon = builder.add("pick_icon", new UiButton(
                         ButtonEditorScreen.THEME,
                         Variant.SLOT,
                         slotX,
@@ -139,7 +137,7 @@ final class ButtonInspector {
                         enumLabel("tip.trigger", trigger),
                         selected.actionFor(trigger) == null))
                 .toList();
-        builder.segments(text("section.click_action"), builder.x, builder.w, segments, activeTrigger.ordinal(),
+        builder.segments("trigger", text("section.click_action"), builder.x, builder.w, segments, activeTrigger.ordinal(),
                 index -> {
                     activeTrigger = triggers[index];
                     session.endTypingRun();
@@ -203,7 +201,7 @@ final class ButtonInspector {
     }
 
     private static Component orMissing(Component name, String key, Object... args) {
-        return name != null ? name : ButtonRenderer.missing(key, args);
+        return name != null ? name : ButtonRenderer.problem(key, args);
     }
 
     private void openScreenPicker(String target) {
@@ -247,27 +245,17 @@ final class ButtonInspector {
     private void addAppearance(SidebarBuilder builder, ShortcutButton selected) {
         boolean custom = session.isSelectedCustom();
         builder.beginCard(text("section.appearance"), custom ? text("custom") : Component.empty());
-        builder.label(text("style"), StyleSwatchPicker.HEIGHT);
-        builder.add(new StyleSwatchPicker(
-                ButtonEditorScreen.THEME,
-                builder.controlX(),
-                builder.y,
-                text("style"),
+        UiStepper stepper = LookControls.add(
+                builder,
+                screen,
                 selected.style(),
                 selected.color(),
+                selected.size(),
                 ButtonIcons.getItemStack(selected.icon()),
-                style -> screen.edit(() -> session.editSelected(button -> button.withStyle(style)))));
-        builder.nextRow(StyleSwatchPicker.HEIGHT);
-        if (selected.style() == ButtonStyle.COLOR) {
-            builder.label(text("color"));
-            builder.color(selected.color(), session::previewSelectedColor);
-            builder.nextRow();
-        }
-
-        builder.label(text("size"));
-        UiStepper stepper = builder.stepper(text("size"), builder.controlX(), selected.size(),
-                ButtonModel.MIN_BUTTON_SIZE, ButtonModel.MAX_BUTTON_SIZE, 2, "size",
-                size -> screen.edit(() -> session.editSelected(button -> button.withSize(size))));
+                "size",
+                style -> session.editSelected(button -> button.withStyle(style)),
+                session::previewSelectedColor,
+                size -> session.editSelected(button -> button.withSize(size)));
         if (custom) {
             Component reset = text("reset_look");
             builder.button(Variant.NEUTRAL, reset, stepper.getX() + stepper.getWidth() + 4,
@@ -306,6 +294,7 @@ final class ButtonInspector {
         boolean docked = selected.placement() instanceof Docked;
         builder.label(text("mode"));
         builder.segments(
+                "mode",
                 text("mode"),
                 builder.controlX(),
                 builder.controlW(),
@@ -332,7 +321,7 @@ final class ButtonInspector {
     private void addDockControls(SidebarBuilder builder, ShortcutButton selected, Docked placement) {
         builder.label(text("edge"));
         DockEdge[] edges = DockEdge.values();
-        builder.segments(text("edge"), builder.controlX(), builder.controlW(), enumSegments("edge", edges),
+        builder.segments("edge", text("edge"), builder.controlX(), builder.controlW(), enumSegments("edge", edges),
                 placement.edge().ordinal(), index -> session.dockSelected(edges[index]));
         builder.nextRow();
 
@@ -462,8 +451,7 @@ final class ButtonInspector {
     private Item choice(Component name, boolean selected, Runnable edit) {
         return Item.option(name, selected, () -> {
             if (!selected) {
-                edit.run();
-                screen.refresh();
+                screen.edit(edit);
             }
         });
     }

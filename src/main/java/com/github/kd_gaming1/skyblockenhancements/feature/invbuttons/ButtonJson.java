@@ -52,24 +52,17 @@ import java.util.Set;
  */
 public final class ButtonJson {
 
-    public static final Gson GSON = createGson(true);
-    public static final Gson COMPACT_GSON = createGson(false);
+    public static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(Placement.class, new PlacementAdapter())
+            .registerTypeAdapter(IconSpec.class, new IconSpecAdapter())
+            .registerTypeAdapter(ButtonAction.class, new ButtonActionAdapter())
+            .registerTypeAdapter(ShortcutButton.class, new ShortcutButtonAdapter())
+            .registerTypeAdapter(Preset.class, new PresetAdapter())
+            .registerTypeAdapter(StoreData.class, new StoreDataAdapter())
+            .setPrettyPrinting()
+            .create();
 
     private ButtonJson() {}
-
-    private static Gson createGson(boolean pretty) {
-        GsonBuilder builder = new GsonBuilder()
-                .registerTypeAdapter(Placement.class, new PlacementAdapter())
-                .registerTypeAdapter(IconSpec.class, new IconSpecAdapter())
-                .registerTypeAdapter(ButtonAction.class, new ButtonActionAdapter())
-                .registerTypeAdapter(ShortcutButton.class, new ShortcutButtonAdapter())
-                .registerTypeAdapter(Preset.class, new PresetAdapter())
-                .registerTypeAdapter(StoreData.class, new StoreDataAdapter());
-        if (pretty) {
-            builder.setPrettyPrinting();
-        }
-        return builder.create();
-    }
 
     private static final class PlacementAdapter implements JsonSerializer<Placement>, JsonDeserializer<Placement> {
         @Override
@@ -100,7 +93,7 @@ public final class ButtonJson {
         @Override
         public Placement deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx) {
             if (json == null || !json.isJsonObject()) {
-                return new Anchored(Anchor.TOP_LEFT, 0, -24);
+                return Anchored.DEFAULT;
             }
             JsonObject obj = json.getAsJsonObject();
             String type = getString(obj, "type", "anchored").toLowerCase(Locale.ROOT);
@@ -117,7 +110,7 @@ public final class ButtonJson {
             return new Anchored(
                     anchor,
                     getInt(obj, "offsetX", 0),
-                    getInt(obj, "offsetY", -24),
+                    getInt(obj, "offsetY", Anchored.DEFAULT.offsetY()),
                     getBoolean(obj, "cornerPicked", false));
         }
     }
@@ -125,9 +118,6 @@ public final class ButtonJson {
     private static final class IconSpecAdapter implements JsonSerializer<IconSpec>, JsonDeserializer<IconSpec> {
         @Override
         public JsonElement serialize(IconSpec src, Type typeOfSrc, JsonSerializationContext ctx) {
-            if (src instanceof UnknownIcon unknown) {
-                return unknown.raw();
-            }
             JsonObject obj = new JsonObject();
             switch (src) {
                 case VanillaIcon v -> {
@@ -168,7 +158,9 @@ public final class ButtonJson {
                     obj.addProperty("type", "custom_image");
                     obj.addProperty("fileName", c.fileName());
                 }
-                case UnknownIcon _ -> {}
+                case UnknownIcon unknown -> {
+                    return unknown.raw();
+                }
             }
             return obj;
         }
@@ -176,18 +168,18 @@ public final class ButtonJson {
         @Override
         public IconSpec deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext ctx) {
             if (json == null || !json.isJsonObject()) {
-                return new VanillaIcon("minecraft:stone");
+                return VanillaIcon.DEFAULT;
             }
             JsonObject obj = json.getAsJsonObject();
             String type = getString(obj, "type", "vanilla");
             return switch (type.toLowerCase(Locale.ROOT)) {
                 case "vanilla" -> new VanillaIcon(
-                        getString(obj, "itemId", "minecraft:stone"),
+                        getString(obj, "itemId", null),
                         getBoolean(obj, "glint", false),
                         getNullableInt(obj, "dyeColor"));
                 case "skyblock" -> new SkyblockIcon(
                         getString(obj, "skyblockId", ""),
-                        getString(obj, "itemId", "minecraft:stone"),
+                        getString(obj, "itemId", null),
                         getString(obj, "itemModel", null),
                         getNullableInt(obj, "customModelData"),
                         getString(obj, "skullTexture", null),
@@ -204,9 +196,6 @@ public final class ButtonJson {
             implements JsonSerializer<ButtonAction>, JsonDeserializer<ButtonAction> {
         @Override
         public JsonElement serialize(ButtonAction src, Type typeOfSrc, JsonSerializationContext ctx) {
-            if (src instanceof UnknownAction unknown) {
-                return unknown.raw();
-            }
             JsonObject obj = new JsonObject();
             switch (src) {
                 case RunCommand a -> {
@@ -233,7 +222,9 @@ public final class ButtonJson {
                     obj.addProperty("type", "toggle_setting");
                     obj.addProperty("setting", a.setting());
                 }
-                case UnknownAction _ -> {}
+                case UnknownAction unknown -> {
+                    return unknown.raw();
+                }
             }
             return obj;
         }
@@ -290,13 +281,9 @@ public final class ButtonJson {
             JsonObject obj = json.getAsJsonObject();
             String id = getString(obj, "id", "button");
             String label = getString(obj, "label", "");
-            Placement placement = obj.has("placement")
-                    ? ctx.deserialize(obj.get("placement"), Placement.class)
-                    : new Anchored(Anchor.TOP_LEFT, 0, -24);
+            Placement placement = ctx.deserialize(obj.get("placement"), Placement.class);
             int size = getInt(obj, "size", ButtonModel.DEFAULT_BUTTON_SIZE);
-            IconSpec icon = obj.has("icon")
-                    ? ctx.deserialize(obj.get("icon"), IconSpec.class)
-                    : new VanillaIcon("minecraft:stone");
+            IconSpec icon = ctx.deserialize(obj.get("icon"), IconSpec.class);
             ButtonStyle style = parseEnum(ButtonStyle.class, getString(obj, "style", null), ButtonStyle.VANILLA);
             ShowIn showIn = readShowIn(obj);
 
@@ -311,7 +298,7 @@ public final class ButtonJson {
             }
 
             int color = getInt(obj, "color", ButtonModel.DEFAULT_BUTTON_COLOR);
-            return new ShortcutButton(id, label, placement, size, icon, style, showIn.scope(), showIn.menus(), actions, color);
+            return new ShortcutButton(id, label, placement, size, icon, style, showIn, actions, color);
         }
     }
 
@@ -482,15 +469,8 @@ public final class ButtonJson {
     }
 
     private static int getInt(JsonObject obj, String key, int fallback) {
-        JsonElement el = obj.get(key);
-        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
-            try {
-                return el.getAsInt();
-            } catch (NumberFormatException ignored) {
-                return fallback;
-            }
-        }
-        return fallback;
+        Integer value = getNullableInt(obj, key);
+        return value != null ? value : fallback;
     }
 
     private static Integer getNullableInt(JsonObject obj, String key) {

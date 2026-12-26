@@ -1,12 +1,12 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockSlot;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.DockTarget;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ResolvedButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ScreenGeometry;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.SnapGuide;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.SnapResult;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
@@ -18,7 +18,6 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -96,6 +95,14 @@ final class EditorCanvas {
     private int topRoom = PREVIEW_MARGIN;
     private int bottomRoom = PREVIEW_MARGIN;
 
+    /** What {@link #resolved} and {@link #slots} were made from. */
+    private List<ShortcutButton> resolvedFrom;
+    private ScreenGeometry resolvedGeometry;
+    private int resolvedSlotSize;
+    private List<ResolvedButton> resolved = List.of();
+    /** The {@code +} places, or null until they are needed. */
+    private List<DockSlot> slots;
+
     // Drag state
     private String draggingButtonId;
     private double dragPressX;
@@ -165,7 +172,7 @@ final class EditorCanvas {
     /** Whether the preset is shown there at all. At least one of the two previews always is. */
     boolean canPreview(boolean inventory) {
         Preset active = session.activePreset();
-        return previewOnly != null || active == null || active.showIn().includes(inventory, null);
+        return previewOnly != null || active.showIn().includes(inventory, null);
     }
 
     /** Leaves a preview the preset is not shown in. */
@@ -286,15 +293,27 @@ final class EditorCanvas {
     }
 
     private List<ShortcutButton> buttons() {
-        if (previewOnly != null) {
-            return previewOnly;
-        }
-        Preset active = session.activePreset();
-        return active != null ? active.buttons() : List.of();
+        return previewOnly != null ? previewOnly : session.activePreset().buttons();
     }
 
     private List<ResolvedButton> resolve() {
-        return ButtonLayout.resolve(buttons(), geometry());
+        updateLayout();
+        return resolved;
+    }
+
+    /** Both lists are needed several times per frame, but only change with an edit or the preview. */
+    private void updateLayout() {
+        List<ShortcutButton> buttons = buttons();
+        ScreenGeometry geometry = geometry();
+        int size = session.defaultSize();
+        // An edit always makes a new list, so there is no need to compare every button.
+        if (buttons != resolvedFrom || size != resolvedSlotSize || !geometry.equals(resolvedGeometry)) {
+            resolvedFrom = buttons;
+            resolvedSlotSize = size;
+            resolvedGeometry = geometry;
+            resolved = ButtonLayout.resolve(buttons, geometry);
+            slots = null;
+        }
     }
 
     ResolvedButton buttonAt(double mouseX, double mouseY) {
@@ -317,12 +336,16 @@ final class EditorCanvas {
     }
 
     private List<DockSlot> slots() {
-        if (session.activePreset() == null || previewOnly != null) {
+        if (previewOnly != null) {
             return List.of();
         }
-        return ButtonLayout.dockSlots(buttons(), session.defaultSize(), geometry()).stream()
-                .filter(slot -> slot.y() >= top && slot.y() + slot.size() <= bottom)
-                .toList();
+        updateLayout();
+        if (slots == null) {
+            slots = ButtonLayout.dockSlots(resolvedFrom, resolvedSlotSize, resolvedGeometry).stream()
+                    .filter(slot -> slot.y() >= top && slot.y() + slot.size() <= bottom)
+                    .toList();
+        }
+        return slots;
     }
 
     /** A free placement for a new button centered on the mouse. */
@@ -355,7 +378,7 @@ final class EditorCanvas {
                 }
             }
         }
-        return new Anchored(Anchor.TOP_LEFT, 0, -24);
+        return Anchored.DEFAULT;
     }
 
     // ── Rendering ──────────────────────────────────────────────────────────────
@@ -397,7 +420,7 @@ final class EditorCanvas {
         } else {
             DockSlot slot = slotAt(mouseX, mouseY);
             if (slot != null) {
-                lines = List.of(ButtonEditorScreen.text("add_slot." + slot.edge().name().toLowerCase(Locale.ROOT)));
+                lines = List.of(ButtonInspector.enumLabel("add_slot", slot.edge()));
             }
         }
         if (!lines.isEmpty()) {
@@ -414,11 +437,14 @@ final class EditorCanvas {
         int offset = ButtonLayout.gridOffset(gridStep);
         int startX = (previewLeft + offset) % spacing;
         int startY = top + (previewTop + offset - top) % spacing;
-        for (int x = startX; x < width; x += spacing) {
-            for (int y = startY; y < bottom; y += spacing) {
-                graphics.fill(x, y, x + 1, y + 1, color);
-            }
-        }
+        // One repeating sprite, since the game compares every element drawn with all the ones before it.
+        graphics.blitSprite(
+                GuiPipeline.TEXTURED, gridSprite(spacing), startX, startY, width - startX, bottom - startY, color);
+    }
+
+    /** A dot in the top left corner of a square. There is one for every spacing the grid can have. */
+    private static Identifier gridSprite(int spacing) {
+        return Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "button_editor/grid_" + spacing);
     }
 
     private void renderInventory(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -502,16 +528,7 @@ final class EditorCanvas {
             ShortcutButton button = item.button();
             boolean selected = session.isSelected(button.id());
             boolean highlighted = item == hovered || selected || button.id().equals(highlightedId);
-            ButtonRenderer.drawBackground(
-                    graphics,
-                    button.style(),
-                    button.color(),
-                    item.x(),
-                    item.y(),
-                    item.width(),
-                    item.height(),
-                    highlighted,
-                    button.isDisabledUnknown());
+            ButtonRenderer.drawBackground(graphics, item, highlighted);
             if (button.style() == ButtonStyle.TRANSPARENT && !highlighted) {
                 UiDraw.sprite(
                         graphics,
@@ -521,10 +538,7 @@ final class EditorCanvas {
                         item.width(),
                         item.height());
             }
-            graphics.item(
-                    ButtonIcons.getItemStack(button.icon()),
-                    item.x() + (item.width() - 16) / 2,
-                    item.y() + (item.height() - 16) / 2);
+            ButtonRenderer.drawIcon(graphics, item);
             if (highlighted) {
                 UiTheme theme = ButtonEditorScreen.THEME;
                 UiDraw.sprite(

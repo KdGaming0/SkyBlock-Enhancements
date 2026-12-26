@@ -45,16 +45,7 @@ public final class ButtonIcons {
     private ButtonIcons() {}
 
     public static ItemStack getItemStack(IconSpec spec) {
-        if (spec == null) {
-            return fallbackStack();
-        }
-        ItemStack cached = STACK_CACHE.get(spec);
-        if (cached != null) {
-            return cached;
-        }
-        ItemStack built = bakeStack(spec);
-        STACK_CACHE.put(spec, built);
-        return built;
+        return STACK_CACHE.computeIfAbsent(spec, ButtonIcons::bakeStack);
     }
 
     static boolean isDyeable(String itemId) {
@@ -106,7 +97,7 @@ public final class ButtonIcons {
         return switch (spec) {
             case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
             case SkyblockIcon s -> bakeSkyblock(s);
-            case SkullIcon(var base64) -> bakeSkull(base64, false);
+            case SkullIcon(var base64) -> bakeSkull(base64);
             case CustomImageIcon _ -> new ItemStack(Items.PAINTING);
             case UnknownIcon _ -> fallbackStack();
         };
@@ -122,7 +113,7 @@ public final class ButtonIcons {
     private static ItemStack bakeSkyblock(SkyblockIcon icon) {
         ItemStack stack;
         if (icon.skullTexture() != null && !icon.skullTexture().isBlank()) {
-            stack = bakeSkull(icon.skullTexture(), icon.glint());
+            stack = bakeSkull(icon.skullTexture());
         } else {
             stack = new ItemStack(resolveItem(icon.itemId()));
         }
@@ -141,7 +132,7 @@ public final class ButtonIcons {
         return stack;
     }
 
-    private static ItemStack bakeSkull(String textureBase64, boolean glint) {
+    private static ItemStack bakeSkull(String textureBase64) {
         ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
         if (textureBase64 != null && !textureBase64.isBlank()) {
             String trimmed = textureBase64.trim();
@@ -149,9 +140,6 @@ public final class ButtonIcons {
             PropertyMap properties = new PropertyMap(ImmutableMultimap.of("textures", new Property("textures", trimmed)));
             GameProfile profile = new GameProfile(uuid, "sbe_icon", properties);
             stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile));
-        }
-        if (glint) {
-            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, Boolean.TRUE);
         }
         return stack;
     }

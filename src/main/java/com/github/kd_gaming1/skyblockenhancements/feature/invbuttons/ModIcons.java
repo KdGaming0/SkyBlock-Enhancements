@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -22,7 +21,7 @@ import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 /** Icons of installed mods, loaded when first drawn. Call {@link #close()} when they are no longer shown. */
-final class ModIcons implements AutoCloseable {
+final class ModIcons {
 
     private static final int WANTED_SIZE = 32;
 
@@ -62,10 +61,9 @@ final class ModIcons implements AutoCloseable {
         *///?}
     }
 
-    @Override
-    public void close() {
+    void close() {
         TextureManager textures = Minecraft.getInstance().getTextureManager();
-        icons.values().stream().map(icon -> icon.orElse(null)).filter(Objects::nonNull).forEach(textures::release);
+        icons.values().stream().flatMap(Optional::stream).forEach(textures::release);
         icons.clear();
     }
 }

@@ -9,6 +9,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -70,6 +71,7 @@ final class NewPresetPanel {
         builder.label(label);
         int segmentsX = builder.x + builder.widthFor(label);
         builder.segments(
+                "start_with",
                 label,
                 segmentsX,
                 builder.x + builder.w - segmentsX,
@@ -81,7 +83,7 @@ final class NewPresetPanel {
         builder.y += UiTheme.GAP;
 
         int w = (builder.w - 2) / 2;
-        builder.button(Variant.NEUTRAL, Component.translatable("gui.cancel"), builder.x, w, "new_preset_cancel",
+        builder.button(Variant.NEUTRAL, CommonComponents.GUI_CANCEL, builder.x, w, "new_preset_cancel",
                 screen::closeNewPreset);
         builder.button(Variant.PRIMARY, text("create"), builder.x + w + 2, w, "new_preset_create",
                 screen::createPreset);

@@ -1,7 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
@@ -53,11 +52,7 @@ final class PresetPanel {
     }
 
     void build(UiScrollArea area) {
-        clear();
         Preset active = session.activePreset();
-        if (active == null) {
-            return;
-        }
         SidebarBuilder builder = new SidebarBuilder(screen, area);
         addPreset(builder, active);
         addButtonList(builder, active);
@@ -133,7 +128,7 @@ final class PresetPanel {
     private void addRows(SidebarBuilder builder, List<ShortcutButton> buttons) {
         for (ShortcutButton button : buttons) {
             Component name = button.label().isBlank() ? text("unnamed") : Component.literal(button.label());
-            UiListRow row = builder.add(new UiListRow(
+            UiListRow row = builder.add("button", new UiListRow(
                     ButtonEditorScreen.THEME,
                     builder.x,
                     builder.y,
@@ -150,8 +145,8 @@ final class PresetPanel {
 
     /** The edge of a docked button, and whether it is hidden in some menus. */
     private static Component info(ShortcutButton button) {
-        boolean everywhere = button.scope() == ScreenScope.ALL_CONTAINERS;
-        String key = "scope_info." + (button.scope().usesMenus() ? "some_menus" : "inventory");
+        boolean everywhere = button.showIn().scope() == ScreenScope.ALL_CONTAINERS;
+        String key = "scope_info." + (button.showIn().scope().usesMenus() ? "some_menus" : "inventory");
         if (!(button.placement() instanceof Docked docked)) {
             return everywhere ? Component.empty() : text(key);
         }
@@ -164,33 +159,17 @@ final class PresetPanel {
         long custom = active.buttons().stream().filter(active::isCustom).count();
         builder.beginCard(
                 text("section.defaults"), custom > 0 ? text("custom_count", custom) : Component.empty());
-        builder.label(text("style"), StyleSwatchPicker.HEIGHT);
-        builder.add(new StyleSwatchPicker(
-                ButtonEditorScreen.THEME,
-                builder.controlX(),
-                builder.y,
-                text("style"),
+        LookControls.add(
+                builder,
+                screen,
                 active.defaultStyle(),
                 active.defaultColor(),
-                ItemStack.EMPTY,
-                style -> screen.edit(() -> session.setDefaultStyle(style))));
-        builder.nextRow(StyleSwatchPicker.HEIGHT);
-        if (active.defaultStyle() == ButtonStyle.COLOR) {
-            builder.label(text("color"));
-            builder.color(active.defaultColor(), session::previewDefaultColor);
-            builder.nextRow();
-        }
-
-        builder.label(text("size"));
-        builder.stepper(
-                text("size"),
-                builder.controlX(),
                 active.defaultSize(),
-                ButtonModel.MIN_BUTTON_SIZE,
-                ButtonModel.MAX_BUTTON_SIZE,
-                2,
+                ItemStack.EMPTY,
                 "default_size",
-                value -> screen.edit(() -> session.setDefaultSize(value)));
+                session::setDefaultStyle,
+                session::previewDefaultColor,
+                session::setDefaultSize);
         builder.nextRow();
         ShowInControls.add(
                 builder, screen, text("scope"), "default_scope", active.defaultShowIn(), session::setDefaultShowIn, null);

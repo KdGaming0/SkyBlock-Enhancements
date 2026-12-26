@@ -8,6 +8,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -56,9 +57,10 @@ public final class InventoryButtons {
     private static final ButtonLayout.Cache LAYOUT_CACHE = new ButtonLayout.Cache();
     private static final ClickDebouncer CLICK_DEBOUNCER = new ClickDebouncer(CLICK_DEBOUNCE_NANOS);
 
-    private static String feedbackButtonId;
-    private static Component feedbackLine;
-    private static long feedbackExpiresNanos;
+    /** A line shown for a moment in the tooltip of the button that was clicked, or null. */
+    private static Feedback feedback;
+
+    private record Feedback(String buttonId, Component line, long expiresNanos) {}
 
     private static int cachedEffectsTick = Integer.MIN_VALUE;
     private static int cachedEffectsAvailable = -1;
@@ -84,18 +86,11 @@ public final class InventoryButtons {
     }
 
     private static void onEndTick(Minecraft client) {
-        if (openEditorKey == null) {
-            return;
-        }
-        if (!SkyblockEnhancementsConfig.modEnabled) {
-            while (openEditorKey.consumeClick()) {}
-            return;
-        }
         boolean pressed = false;
         while (openEditorKey.consumeClick()) {
             pressed = true;
         }
-        if (pressed && client.gui.screen() == null) {
+        if (pressed && SkyblockEnhancementsConfig.modEnabled && client.gui.screen() == null) {
             openEditor(null);
         }
     }
@@ -126,14 +121,14 @@ public final class InventoryButtons {
         }
     }
 
-    public static void notifyStoreUpdated() {
-        LAYOUT_CACHE.invalidate();
+    /** Replaces the whole layout with one from the editor. */
+    static void saveLayout(StoreData layout) {
+        store.setData(layout);
         ButtonIcons.clearCache();
-        ButtonRenderer.clearCache();
-        clearFeedback();
+        feedback = null;
     }
 
-    public static boolean isEnabled() {
+    static boolean isEnabled() {
         return SkyblockEnhancementsConfig.modEnabled
                 && SkyblockEnhancementsConfig.enableInventoryButtons
                 && store != null;
@@ -153,19 +148,15 @@ public final class InventoryButtons {
         }
         Preset switched = store.switchPreset(idOrName);
         if (switched != null) {
-            LAYOUT_CACHE.invalidate();
-            ButtonRenderer.clearCache();
-            clearFeedback();
+            feedback = null;
         }
         return switched;
     }
 
     public static void clearTransientState() {
         CLICK_DEBOUNCER.reset();
-        clearFeedback();
+        feedback = null;
         cachedEffectsTick = Integer.MIN_VALUE;
-        LAYOUT_CACHE.invalidate();
-        ButtonRenderer.clearCache();
     }
 
     public static void render(
@@ -177,39 +168,12 @@ public final class InventoryButtons {
             int imageHeight,
             int mouseX,
             int mouseY) {
-        if (!isEnabled()) {
-            return;
+        List<ResolvedButton> resolved =
+                resolveForScreen(screen, leftPos, topPos, imageWidth, imageHeight);
+        if (!resolved.isEmpty()) {
+            ButtonRenderer.render(
+                    graphics, Minecraft.getInstance().font, store.getRevision(), resolved, mouseX, mouseY);
         }
-        Preset preset = store.getActivePreset();
-        if (preset == null || preset.buttons().isEmpty()) {
-            return;
-        }
-        List<ResolvedButton> resolved = resolveForScreen(
-                screen, preset, leftPos, topPos, imageWidth, imageHeight);
-        if (resolved.isEmpty()) {
-            return;
-        }
-
-        String activeFeedbackId = null;
-        Component activeFeedbackLine = null;
-        if (feedbackButtonId != null) {
-            if (System.nanoTime() < feedbackExpiresNanos) {
-                activeFeedbackId = feedbackButtonId;
-                activeFeedbackLine = feedbackLine;
-            } else {
-                clearFeedback();
-            }
-        }
-
-        ButtonRenderer.render(
-                graphics,
-                Minecraft.getInstance().font,
-                store.getRevision(),
-                resolved,
-                mouseX,
-                mouseY,
-                activeFeedbackId,
-                activeFeedbackLine);
     }
 
     public static boolean handleClick(
@@ -219,18 +183,8 @@ public final class InventoryButtons {
             int imageWidth,
             int imageHeight,
             MouseButtonEvent event) {
-        if (!isEnabled()) {
-            return false;
-        }
-        Preset preset = store.getActivePreset();
-        if (preset == null || preset.buttons().isEmpty()) {
-            return false;
-        }
-        List<ResolvedButton> resolved = resolveForScreen(
-                screen, preset, leftPos, topPos, imageWidth, imageHeight);
-        if (resolved.isEmpty()) {
-            return false;
-        }
+        List<ResolvedButton> resolved =
+                resolveForScreen(screen, leftPos, topPos, imageWidth, imageHeight);
         ResolvedButton hit = ButtonLayout.hitTest(resolved, event.x(), event.y());
         if (hit == null) {
             return false;
@@ -267,13 +221,16 @@ public final class InventoryButtons {
         return preset != null ? preset.name() : null;
     }
 
+    /** The buttons to show, which are none while the feature is off. */
     private static List<ResolvedButton> resolveForScreen(
-            AbstractContainerScreen<?> screen,
-            Preset preset,
-            int leftPos,
-            int topPos,
-            int imageWidth,
-            int imageHeight) {
+            AbstractContainerScreen<?> screen, int leftPos, int topPos, int imageWidth, int imageHeight) {
+        if (!isEnabled()) {
+            return List.of();
+        }
+        Preset preset = store.getActivePreset();
+        if (preset.buttons().isEmpty()) {
+            return List.of();
+        }
         int recipeBookWidth = detectRecipeBookWidth(screen, leftPos, imageWidth);
         int effectsWidth = detectEffectsColumnWidth(screen, leftPos, imageWidth);
         ScreenGeometry geometry = new ScreenGeometry(
@@ -359,15 +316,16 @@ public final class InventoryButtons {
     }
 
     static void showButtonFeedback(String buttonId, Component line) {
-        feedbackButtonId = buttonId;
-        feedbackLine = line;
-        feedbackExpiresNanos = System.nanoTime() + TOOLTIP_FEEDBACK_NANOS;
+        feedback = new Feedback(buttonId, line, System.nanoTime() + TOOLTIP_FEEDBACK_NANOS);
     }
 
-    private static void clearFeedback() {
-        feedbackButtonId = null;
-        feedbackLine = null;
-        feedbackExpiresNanos = 0L;
+    /** What the last click on this button did, or null if there is nothing to show anymore. */
+    static Component feedbackFor(String buttonId) {
+        return feedback != null
+                        && feedback.buttonId().equals(buttonId)
+                        && System.nanoTime() - feedback.expiresNanos() < 0
+                ? feedback.line()
+                : null;
     }
 
     /** Monotonic click debouncer preventing accidental double-sends within {@code windowNanos}. */

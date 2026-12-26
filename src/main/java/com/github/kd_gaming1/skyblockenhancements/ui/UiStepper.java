@@ -37,10 +37,6 @@ public final class UiStepper extends UiWidget {
         this.onChange = onChange;
     }
 
-    public int value() {
-        return value;
-    }
-
     @Override
     protected void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int x = getX();
