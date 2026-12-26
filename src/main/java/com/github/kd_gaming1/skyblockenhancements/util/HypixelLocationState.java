@@ -7,10 +7,13 @@ import net.azureaaron.hmapi.network.packet.s2c.HypixelS2CPacket;
 import net.azureaaron.hmapi.network.packet.v1.s2c.LocationUpdateS2CPacket;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Tracks the player's current Hypixel / SkyBlock location via HM-API location packets.
@@ -26,7 +29,10 @@ public final class HypixelLocationState {
     private static boolean onHypixel;
     private static boolean onSkyblock;
     private static boolean inDungeon;
+    /** Unlike the rest, this stays the same while changing servers, until the new location arrives. */
+    private static String island;
 
+    private static final List<Consumer<String>> islandListeners = new ArrayList<>();
     private static final List<Runnable> skyblockEnterListeners = new ArrayList<>();
     private static final List<Runnable> skyblockLeaveListeners = new ArrayList<>();
 
@@ -63,12 +69,18 @@ public final class HypixelLocationState {
                     listener.run();
                 }
             }
+            setIsland(onSkyblock ? location.mode().map(SkyblockIslands::keyOf).orElse(null) : null);
         });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
                 client.execute(HypixelLocationState::reset));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
-        ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onDisconnect(client));
+        ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> onDisconnect(client));
+    }
+
+    private static void onDisconnect(Minecraft client) {
+        reset();
+        client.execute(() -> setIsland(null)); // Fabric can fire this on the network thread.
     }
 
     /** Registers a callback invoked on the client thread whenever the player enters SkyBlock. */
@@ -79,6 +91,26 @@ public final class HypixelLocationState {
     /** Registers a callback invoked on the client thread whenever the player leaves SkyBlock. */
     public static void onLeaveSkyblock(Runnable listener) {
         skyblockLeaveListeners.add(listener);
+    }
+
+    /**
+     * Registers a callback invoked on the client thread with the key of each new island, see
+     * {@link SkyblockIslands}, or null after leaving SkyBlock.
+     */
+    public static void onIslandChange(Consumer<String> listener) {
+        islandListeners.add(listener);
+    }
+
+    private static void setIsland(String newIsland) {
+        if (!Objects.equals(newIsland, island)) {
+            island = newIsland;
+            islandListeners.forEach(listener -> listener.accept(newIsland));
+        }
+    }
+
+    /** The key of the island the player is on, or null when not on SkyBlock. */
+    public static String getIsland() {
+        return island;
     }
 
     public static boolean isOnHypixel() {
