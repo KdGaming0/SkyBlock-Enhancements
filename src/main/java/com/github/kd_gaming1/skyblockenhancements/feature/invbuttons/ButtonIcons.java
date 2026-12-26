@@ -76,7 +76,10 @@ public final class ButtonIcons {
         boolean glint = stack.hasFoil();
         DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
         Integer dyeColor = dyed != null ? (dyed.rgb() & 0xFFFFFF) : null;
-        Identifier itemModel = stack.get(DataComponents.ITEM_MODEL);
+        // Every item has a model of its own by default, which says nothing about this stack.
+        Identifier itemModel = stack.hasNonDefault(DataComponents.ITEM_MODEL)
+                ? stack.get(DataComponents.ITEM_MODEL)
+                : null;
         CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
         Integer cmdFloat = (cmd != null && !cmd.floats().isEmpty()) ? Math.round(cmd.floats().getFirst()) : null;
         String skullTexture = extractSkullTexture(stack);

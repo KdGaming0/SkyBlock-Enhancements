@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -14,6 +15,9 @@ import java.util.function.UnaryOperator;
 public final class ButtonModel {
 
     public static final int CURRENT_SCHEMA_VERSION = 1;
+    static final String BUTTON_ID_PREFIX = "btn_";
+    static final String PRESET_ID_PREFIX = "preset_";
+
     public static final int DEFAULT_BUTTON_SIZE = 20;
     public static final int MIN_BUTTON_SIZE = 16;
     public static final int MAX_BUTTON_SIZE = 32;
@@ -136,6 +140,10 @@ public final class ButtonModel {
         public JsonObject raw() {
             return raw.deepCopy();
         }
+    }
+
+    static String newId(String prefix) {
+        return prefix + UUID.randomUUID().toString().substring(0, 8);
     }
 
     // ── Actions ────────────────────────────────────────────────────────────────
@@ -382,6 +390,10 @@ public final class ButtonModel {
                 }
             }
             return null;
+        }
+
+        Preset withId(String id) {
+            return new Preset(id, name, areas, buttons, defaultStyle, defaultSize, defaultColor);
         }
 
         public Preset withName(String name) {

@@ -305,4 +305,21 @@ class ButtonStoreTest {
         assertNotNull(byId);
         assertEquals("starter", reloaded.getActivePreset().id());
     }
+
+    @Test
+    void repeatedAndMissingIdsBecomeUnique() {
+        String json = """
+                {"activePresetId": "main", "presets": [
+                  {"id": "main", "name": "First", "buttons": [
+                    {"id": "hub", "label": "A"}, {"id": "hub", "label": "B"}, {"label": "C"}, {"label": "D"}]},
+                  {"id": "main", "name": "Second", "buttons": [{"id": "hub", "label": "E"}]}]}
+                """;
+        StoreData data = ButtonJson.GSON.fromJson(json, StoreData.class);
+
+        assertEquals("First", data.activePreset().name());
+        assertEquals("hub", data.activePreset().buttons().getFirst().id());
+        assertEquals(4, data.activePreset().buttons().stream().map(ShortcutButton::id).distinct().count());
+        assertEquals(2, data.presets().stream().map(Preset::id).distinct().count());
+        assertEquals("hub", data.presets().getLast().buttons().getFirst().id()); // Only unique within a preset.
+    }
 }

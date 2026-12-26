@@ -38,9 +38,11 @@ import com.google.gson.JsonSerializer;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * JSON format for {@link ButtonModel}. Unknown icon and action types are preserved as raw JSON so
@@ -361,11 +363,16 @@ public final class ButtonJson {
                 }
             }
 
+            // Copying a button by hand easily leaves two with the same id, and edits go by id.
+            Set<String> buttonIds = new HashSet<>();
             List<ShortcutButton> buttons = new ArrayList<>();
             if (obj.has("buttons") && obj.get("buttons").isJsonArray()) {
                 for (JsonElement el : obj.getAsJsonArray("buttons")) {
                     if (el.isJsonObject()) {
-                        buttons.add(ctx.deserialize(el, ShortcutButton.class));
+                        ShortcutButton button = ctx.deserialize(el, ShortcutButton.class);
+                        buttons.add(buttonIds.add(button.id())
+                                ? button
+                                : button.withId(ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX)));
                     }
                 }
             }
@@ -408,11 +415,15 @@ public final class ButtonJson {
             String activePresetId = getString(obj, "activePresetId", "");
             boolean autoSwitch = getBoolean(obj, "autoSwitchPresets", false);
 
+            Set<String> presetIds = new HashSet<>();
             List<Preset> presets = new ArrayList<>();
             if (obj.has("presets") && obj.get("presets").isJsonArray()) {
                 for (JsonElement el : obj.getAsJsonArray("presets")) {
                     if (el.isJsonObject()) {
-                        presets.add(ctx.deserialize(el, Preset.class));
+                        Preset preset = ctx.deserialize(el, Preset.class);
+                        presets.add(presetIds.add(preset.id())
+                                ? preset
+                                : preset.withId(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX)));
                     }
                 }
             }

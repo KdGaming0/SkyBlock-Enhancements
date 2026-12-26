@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 /**
@@ -137,7 +136,7 @@ final class ButtonEditorSession {
             return null;
         }
         ShortcutButton button = new ShortcutButton(
-                newId("btn_"),
+                ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX),
                 label,
                 placement,
                 active.defaultSize(),
@@ -161,7 +160,7 @@ final class ButtonEditorSession {
             case Docked docked -> docked;
         };
         DockPosition position = dockPosition(selected.id());
-        ShortcutButton copy = selected.withId(newId("btn_")).withPlacement(shifted);
+        ShortcutButton copy = selected.withId(ButtonModel.newId(ButtonModel.BUTTON_ID_PREFIX)).withPlacement(shifted);
         appendAndSelect(copy);
         if (position != null) {
             // Same undo step as adding it.
@@ -440,7 +439,7 @@ final class ButtonEditorSession {
 
     /** Adds and activates a preset that starts out with {@code buttons}. */
     void createPreset(String name, List<ShortcutButton> buttons) {
-        appendAndActivate(new Preset(newId("preset_"), name, List.of(), buttons));
+        appendAndActivate(new Preset(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX), name, List.of(), buttons));
     }
 
     /** Can be called for every typed character: a run of renames is one undo step. */
@@ -457,7 +456,7 @@ final class ButtonEditorSession {
         Preset active = activePreset();
         if (active != null) {
             appendAndActivate(new Preset(
-                    newId("preset_"),
+                    ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX),
                     name,
                     List.of(),
                     active.buttons(),
@@ -506,10 +505,6 @@ final class ButtonEditorSession {
         presets.add(preset);
         push(data().withPresets(preset.id(), presets));
         clearSelection();
-    }
-
-    private static String newId(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 8);
     }
 
     // ── Undo / Redo ────────────────────────────────────────────────────────────
