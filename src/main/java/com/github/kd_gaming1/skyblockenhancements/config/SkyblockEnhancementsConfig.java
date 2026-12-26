@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.config;
 
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.confirmdisconnect.ConfirmDisconnectMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.EnchantTooltipMode;
@@ -13,6 +14,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOut
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.HorizontalScrollMode;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
+import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;
 import eu.midnightdust.lib.config.MidnightConfigListWidget;
 import eu.midnightdust.lib.config.MidnightConfigScreen;
@@ -224,6 +226,21 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     /** Removes dev-only options from the config UI outside a development environment. */
     public static void hideDevOnlyEntries(String modId) {
         entries.remove(modId + ":hideTextureErrors");
+    }
+
+    /**
+     * Changes the theme from outside the config screen. While that screen is open in the background it
+     * keeps its own copy of every value, so there this is one more change to confirm with Done.
+     */
+    public static void setMenuTheme(UiThemeMode mode, boolean configScreenOpen) {
+        menuTheme = mode;
+        EntryInfo entry = entries.get(SkyblockEnhancements.MOD_ID + ":menuTheme");
+        if (entry != null) {
+            entry.setValue(mode);
+        }
+        if (!configScreenOpen) {
+            write(SkyblockEnhancements.MOD_ID);
+        }
     }
 
     @Override

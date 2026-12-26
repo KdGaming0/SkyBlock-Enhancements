@@ -182,13 +182,10 @@ public final class ButtonActions {
                 : Component.literal(key);
     }
 
-    /** Closes the container first so a server close packet cannot discard unsaved edits in SBE screens. */
     private static void openSbeScreen(String target) {
         Minecraft client = Minecraft.getInstance();
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0f);
-        if (client.player != null) {
-            client.player.closeContainer();
-        }
+        InventoryButtons.closeOpenContainer();
         if (isEditorTarget(target)) {
             InventoryButtons.openEditor(null);
         } else {

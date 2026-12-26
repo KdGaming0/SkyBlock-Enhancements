@@ -50,6 +50,7 @@ public final class Commands {
         // Schedule to next tick so the chat screen closes before the config screen opens.
         client.schedule(() -> {
             try {
+                InventoryButtons.closeOpenContainer(); // The command may come from a button in one.
                 client.gui.setScreen(MidnightConfig.getScreen(client.gui.screen(), SkyblockEnhancements.MOD_ID));
             } catch (Exception e) {
                 SkyblockEnhancements.LOGGER.error("Failed to open config menu", e);

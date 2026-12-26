@@ -107,7 +107,21 @@ public final class InventoryButtons {
         if (store == null || client.player == null) {
             return;
         }
+        closeOpenContainer();
         client.gui.setScreen(new ButtonEditorScreen(parent));
+    }
+
+    /**
+     * Call this before replacing a container with another screen. The server would still have it open
+     * otherwise, and closing it later would also close the new screen and lose unsaved edits.
+     */
+    public static void closeOpenContainer() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null
+                && (client.gui.screen() instanceof AbstractContainerScreen<?>
+                        || client.player.containerMenu != client.player.inventoryMenu)) {
+            client.player.closeContainer();
+        }
     }
 
     public static void notifyStoreUpdated() {

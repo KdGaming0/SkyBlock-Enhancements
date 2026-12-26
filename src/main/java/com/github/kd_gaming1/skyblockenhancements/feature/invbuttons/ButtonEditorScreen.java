@@ -18,6 +18,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.mojang.blaze3d.platform.InputConstants;
+import eu.midnightdust.lib.config.MidnightConfigScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -135,11 +136,19 @@ public final class ButtonEditorScreen extends Screen {
         sidebar.setScrollAmount(scroll);
     }
 
-    /** Rebuilds every widget from the session. Use this instead of calling {@link #init()} directly. */
+    /**
+     * Rebuilds every widget from the session. Use this instead of calling {@link #init()} directly. A
+     * control reached with Tab keeps its focus, so the next arrow key does not move the button instead.
+     */
     void refresh() {
+        AbstractWidget control = focusedControl();
+        String content = sidebarContent;
         clearWidgets();
         clearFocus();
         init();
+        if (control != null && content.equals(sidebarContent)) {
+            focusInSidebar(control.getClass(), control.getMessage());
+        }
     }
 
     /**
@@ -475,19 +484,21 @@ public final class ButtonEditorScreen extends Screen {
             return super.keyPressed(event);
         }
         if (event.hasControlDown()) {
-            if (event.key() == InputConstants.KEY_Y || (event.key() == InputConstants.KEY_Z && event.hasShiftDown())) {
+            // The letter on the key. key() is its position, which has other letters on other keyboard layouts.
+            int letter = Character.toLowerCase(event.shortcutKey());
+            if (letter == 'y' || (letter == 'z' && event.hasShiftDown())) {
                 performRedo();
                 return true;
             }
-            if (event.key() == InputConstants.KEY_Z) {
+            if (letter == 'z') {
                 performUndo();
                 return true;
             }
-            if (event.key() == InputConstants.KEY_D && !typing) {
+            if (letter == 'd' && !typing) {
                 duplicateSelected();
                 return true;
             }
-            if (event.key() == InputConstants.KEY_N) {
+            if (letter == 'n') {
                 addButtonNearSelected();
                 return true;
             }
@@ -495,6 +506,9 @@ public final class ButtonEditorScreen extends Screen {
         if (typing && (event.isEscape() || event.isConfirmation())) {
             setFocused(null);
             return true;
+        }
+        if (focusedControl() != null && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())) {
+            return super.keyPressed(event); // These belong to the control reached with Tab, not to the button.
         }
         if (!typing && session.selected() != null && handleSelectionKey(event)) {
             return true;
@@ -623,8 +637,7 @@ public final class ButtonEditorScreen extends Screen {
     }
 
     void switchTheme() {
-        SkyblockEnhancementsConfig.menuTheme = THEME.mode().next();
-        SkyblockEnhancementsConfig.write(SkyblockEnhancements.MOD_ID);
+        SkyblockEnhancementsConfig.setMenuTheme(THEME.mode().next(), parent instanceof MidnightConfigScreen);
         refresh();
     }
 
@@ -658,13 +671,29 @@ public final class ButtonEditorScreen extends Screen {
         return getFocused() == sidebar && sidebar.getFocused() instanceof EditBox field ? field : null;
     }
 
+    /** The sidebar control reached with Tab, other than a text field, or null. */
+    private AbstractWidget focusedControl() {
+        return getFocused() == sidebar
+                        && sidebar.getFocused() instanceof AbstractWidget control
+                        && !(control instanceof EditBox)
+                ? control
+                : null;
+    }
+
     /** Focuses the sidebar's text field with this name. Returns null if there is none. */
     private EditBox focusField(Component name) {
+        return focusInSidebar(EditBox.class, name);
+    }
+
+    private <T extends AbstractWidget> T focusInSidebar(Class<T> type, Component name) {
         for (GuiEventListener child : sidebar.children()) {
-            if (child instanceof EditBox field && field.getMessage().equals(name)) {
-                setFocused(sidebar);
-                sidebar.setFocused(field);
-                return field;
+            if (type.isInstance(child)) {
+                T widget = type.cast(child);
+                if (widget.getMessage().equals(name)) {
+                    setFocused(sidebar);
+                    sidebar.setFocused(widget);
+                    return widget;
+                }
             }
         }
         return null;
