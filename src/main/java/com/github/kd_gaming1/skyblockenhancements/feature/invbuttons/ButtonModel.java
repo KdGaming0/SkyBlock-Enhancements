@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -302,7 +303,9 @@ public final class ButtonModel {
 
         public ShowOn {
             scope = scope != null ? scope : IslandScope.ALL;
-            islands = islands == null || scope == IslandScope.ALL ? List.of() : List.copyOf(islands);
+            islands = islands == null || scope == IslandScope.ALL
+                    ? List.of()
+                    : List.copyOf(new LinkedHashSet<>(islands)); // Shared ones can have an island twice.
         }
 
         /** {@code island} is null when not on SkyBlock, which is none of the islands. */

@@ -293,6 +293,15 @@ class SkyblockItemCatalogTest {
     }
 
     @Test
+    void flagsOfAnyKindDoNotBreakTheListOrItsSavedCopy() {
+        for (String flag : new String[] {"true", "null", "{\"a\": 1}", "\"COAL\""}) {
+            String list = LIST.replace("\"material\": \"PAPER\"", "\"material\": \"PAPER\", \"generator\": " + flag);
+            assertEquals(SkyblockGroup.MINIONS, loaded(new FetchResult(list, V1)).items().get(2).group(), flag);
+            assertEquals(SkyblockGroup.MINIONS, loaded(null).items().get(2).group(), flag);
+        }
+    }
+
+    @Test
     void oddNumbersDoNotBreakTheList() {
         for (String number : new String[] {"1.5", "3000000000", "-1", "1e400"}) {
             String list = LIST.replace("\"material\": \"PAPER\"", "\"material\": \"PAPER\", \"durability\": " + number);

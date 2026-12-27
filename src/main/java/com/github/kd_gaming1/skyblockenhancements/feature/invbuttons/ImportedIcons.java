@@ -49,6 +49,9 @@ record ImportedIcons(
     /** Such as {@code INK_SACK-4}, where the number tells variants of an item apart. */
     private static final Pattern VARIANT = Pattern.compile("(.+)[-:;](\\d{1,5})");
 
+    /** How many items there are, at the end of a {@code /give} command. */
+    private static final Pattern COUNT = Pattern.compile("\\s+\\d+$");
+
     /** Something similar for the pictures that NEU and Inventory Buttons come with, which are not copied. */
     private static final Map<String, String> PICTURES = Map.ofEntries(
             Map.entry("accessory", "amethyst_shard"),
@@ -138,7 +141,7 @@ record ImportedIcons(
             }
             name = name.substring(0, components);
         }
-        name = name.strip();
+        name = COUNT.matcher(name.strip()).replaceFirst("");
         // NEU's names are in capitals and from before 1.13, where some meant another item than today.
         boolean legacy = !name.equals(name.toLowerCase(Locale.ROOT));
         if (name.regionMatches(true, 0, NAMESPACE, 0, NAMESPACE.length())) {

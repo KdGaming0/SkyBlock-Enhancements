@@ -47,6 +47,8 @@ final class ButtonImportExport {
     static final int MAX_BUTTONS = 500;
     /** Different regular expressions in the menus of a preset, and the length of each, as in the menu picker. */
     static final int MAX_EXPRESSIONS = 200;
+    /** All different menus of a preset, with those that are not expressions. */
+    static final int MAX_MENUS = 1_000;
     static final int MAX_EXPRESSION_LENGTH = 128;
 
     private static final String CODE_PREFIX = "SBEBTN:";
@@ -325,7 +327,7 @@ final class ButtonImportExport {
             throw new ImportException(Problem.UNREADABLE);
         }
         checkCount(preset.buttons().size());
-        checkExpressions(preset);
+        checkMenus(preset);
         return new Result(Source.SBE, preset.name(), preset, Set.of(), Set.of());
     }
 
@@ -339,16 +341,15 @@ final class ButtonImportExport {
     }
 
     /** They all run whenever a menu opens. */
-    private static void checkExpressions(Preset preset) throws ImportException {
-        Set<String> expressions = Stream.concat(
+    private static void checkMenus(Preset preset) throws ImportException {
+        Set<MenuTitle> menus = Stream.concat(
                         Stream.of(preset.showIn(), preset.defaultShowIn()),
                         preset.buttons().stream().map(ShortcutButton::showIn))
                 .flatMap(showIn -> showIn.menus().stream())
-                .filter(MenuTitle::regex)
-                .map(MenuTitle::text)
                 .collect(Collectors.toSet());
-        if (expressions.size() > MAX_EXPRESSIONS
-                || expressions.stream().anyMatch(text -> text.length() > MAX_EXPRESSION_LENGTH)) {
+        if (menus.size() > MAX_MENUS
+                || menus.stream().filter(MenuTitle::regex).count() > MAX_EXPRESSIONS
+                || menus.stream().anyMatch(menu -> menu.text().length() > MAX_EXPRESSION_LENGTH)) {
             throw new ImportException(Problem.TOO_LARGE);
         }
     }

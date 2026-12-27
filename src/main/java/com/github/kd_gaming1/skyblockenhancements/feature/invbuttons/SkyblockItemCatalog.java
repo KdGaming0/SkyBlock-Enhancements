@@ -697,8 +697,11 @@ final class SkyblockItemCatalog {
 
     private static String nextStringOrNull(JsonReader in) throws IOException {
         JsonToken token = in.peek();
-        if (token == JsonToken.STRING || token == JsonToken.NUMBER || token == JsonToken.BOOLEAN) {
+        if (token == JsonToken.STRING || token == JsonToken.NUMBER) {
             return in.nextString();
+        }
+        if (token == JsonToken.BOOLEAN) { // nextString() throws for these.
+            return String.valueOf(in.nextBoolean());
         }
         in.skipValue();
         return null;

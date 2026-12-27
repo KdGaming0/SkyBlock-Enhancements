@@ -325,6 +325,12 @@ class ButtonImportExportTest {
                 .mapToObj(Integer::toString)
                 .toList();
         assertProblem(Problem.TOO_LARGE, ButtonImportExport.export(withExpressions(tooMany)));
+
+        List<MenuTitle> titles = IntStream.rangeClosed(0, ButtonImportExport.MAX_MENUS)
+                .mapToObj(number -> MenuTitle.containing("Menu " + number))
+                .toList();
+        assertProblem(Problem.TOO_LARGE, ButtonImportExport.export(
+                preset().withShowIn(new ShowIn(ScreenScope.ONLY_IN, titles))));
     }
 
     @Test
@@ -454,6 +460,8 @@ class ButtonImportExportTest {
         assertIcon("minecraft:writable_book", false, "minecraft:book_and_quill");
         assertIcon("othermod:gear", false, "othermod:gear");
         assertIcon("minecraft:chest", true, "/give @p minecraft:chest[custom_name=\"a b\"] 1");
+        assertIcon("minecraft:chest", false, "/give @p minecraft:chest 1");
+        assertIcon("minecraft:chest", false, "/give @p chest 64");
         assertIcon("minecraft:cat_spawn_egg", true, "inventorybuttons:textures/icons/custom/pet.png");
         assertIcon("minecraft:amethyst_shard", true, "extra:accessory");
         assertIcon("minecraft:barrier", true, null);

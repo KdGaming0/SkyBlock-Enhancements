@@ -511,6 +511,12 @@ class ButtonEditorSessionTest {
     }
 
     @Test
+    void anIslandIsOnlyKeptOnce() {
+        assertEquals(List.of("hub", "garden"),
+                new ShowOn(IslandScope.ONLY_ON, List.of("hub", "garden", "hub")).islands());
+    }
+
+    @Test
     void typingAPresetNameIsOneUndoStepAndNeverBlank() {
         ButtonEditorSession session = stripSession();
         session.renameActivePreset("D");
