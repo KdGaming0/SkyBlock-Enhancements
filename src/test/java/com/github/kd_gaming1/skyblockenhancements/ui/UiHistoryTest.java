@@ -1,17 +1,16 @@
-package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+package com.github.kd_gaming1.skyblockenhancements.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonEditorSession.History;
 import org.junit.jupiter.api.Test;
 
-class ButtonEditorHistoryTest {
+class UiHistoryTest {
 
     @Test
     void undoAndRedoTraverseSnapshotsAndClearRedoOnNewEdit() {
-        History<String> history = new History<>("v0", 50);
+        UiHistory<String> history = new UiHistory<>("v0", 50);
         assertFalse(history.canUndo());
         assertFalse(history.canRedo());
         assertFalse(history.isDirty());
@@ -41,7 +40,7 @@ class ButtonEditorHistoryTest {
 
     @Test
     void skipsNoOpPushesAndRespectsMaxDepth() {
-        History<Integer> history = new History<>(0, 3);
+        UiHistory<Integer> history = new UiHistory<>(0, 3);
         history.push(0);
         assertFalse(history.canUndo());
 
@@ -60,7 +59,7 @@ class ButtonEditorHistoryTest {
 
     @Test
     void replaceCurrentSupportsLiveDragPreviewAndSingleUndoCommit() {
-        History<String> history = new History<>("start", 10);
+        UiHistory<String> history = new UiHistory<>("start", 10);
         String beforeDrag = history.current();
 
         history.replaceCurrent("drag-1");
@@ -81,7 +80,7 @@ class ButtonEditorHistoryTest {
     @Test
     void isDirtyTracksEqualDistinctInstancesAcrossReplaceUndoAndRedo() {
         String initial = new String("initial");
-        History<String> history = new History<>(initial, 10);
+        UiHistory<String> history = new UiHistory<>(initial, 10);
         assertFalse(history.isDirty());
 
         history.replaceCurrent(new String("initial"));

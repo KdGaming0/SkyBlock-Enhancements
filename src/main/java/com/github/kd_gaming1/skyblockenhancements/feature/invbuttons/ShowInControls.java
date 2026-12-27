@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -18,7 +19,7 @@ final class ShowInControls {
 
     /** {@code reset} is null if there is nothing to reset. */
     static void add(
-            SidebarBuilder builder,
+            UiSidebar builder,
             ButtonEditorScreen screen,
             Component label,
             String tip,
@@ -50,12 +51,12 @@ final class ShowInControls {
     }
 
     private static void addMenus(
-            SidebarBuilder builder, ButtonEditorScreen screen, ShowIn current, Consumer<ShowIn> change) {
-        int removeX = builder.controlX() + builder.controlW() - SidebarBuilder.CONTROL_H;
+            UiSidebar builder, ButtonEditorScreen screen, ShowIn current, Consumer<ShowIn> change) {
+        int removeX = builder.controlX() + builder.controlW() - UiSidebar.CONTROL_H;
         for (MenuTitle menu : current.menus()) {
             builder.labelAt(
                     MenuPickerScreen.label(menu), builder.controlX() + 4, removeX - builder.controlX() - 8);
-            builder.button(Variant.NEUTRAL, Component.literal("×"), removeX, SidebarBuilder.CONTROL_H, "remove_menu",
+            builder.button(Variant.NEUTRAL, Component.literal("×"), removeX, UiSidebar.CONTROL_H, "remove_menu",
                     () -> change.accept(current.without(menu)));
             builder.nextRow();
         }

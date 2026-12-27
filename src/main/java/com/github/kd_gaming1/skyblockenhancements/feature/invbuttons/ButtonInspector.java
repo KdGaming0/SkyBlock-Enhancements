@@ -21,6 +21,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
@@ -81,7 +82,7 @@ final class ButtonInspector {
     }
 
     void build(UiScrollArea area, ShortcutButton selected) {
-        SidebarBuilder builder = new SidebarBuilder(screen, area);
+        UiSidebar builder = new UiSidebar(screen, area);
         addIdentity(builder, selected);
         addClickAction(builder, selected);
         addAppearance(builder, selected);
@@ -92,7 +93,7 @@ final class ButtonInspector {
 
     // ── Sections ───────────────────────────────────────────────────────────────
 
-    private void addIdentity(SidebarBuilder builder, ShortcutButton selected) {
+    private void addIdentity(UiSidebar builder, ShortcutButton selected) {
         builder.beginCard();
         Component presetName = Component.literal(session.activePreset().name());
         int backW = Math.min(builder.w, UiButton.widthWithIcon(screen.getFont(), presetName));
@@ -115,7 +116,7 @@ final class ButtonInspector {
         ButtonEditorScreen.setTip(icon, "pick_icon");
 
         builder.y = rowY + 1;
-        int size = SidebarBuilder.CONTROL_H;
+        int size = UiSidebar.CONTROL_H;
         int deleteX = builder.x + builder.w - size;
         int duplicateX = deleteX - 1 - size;
         builder.iconButton(Variant.NEUTRAL, "copy", text("duplicate"), duplicateX, "duplicate",
@@ -137,7 +138,7 @@ final class ButtonInspector {
         builder.endCard();
     }
 
-    private void addClickAction(SidebarBuilder builder, ShortcutButton selected) {
+    private void addClickAction(UiSidebar builder, ShortcutButton selected) {
         ClickTrigger[] triggers = ClickTrigger.values();
         builder.beginCard(
                 text("section.click_action"), text("actions_set", selected.actions().size(), triggers.length));
@@ -172,7 +173,7 @@ final class ButtonInspector {
     }
 
     private void addActionValue(
-            SidebarBuilder builder, ShortcutButton selected, ButtonAction action, ActionKind kind) {
+            UiSidebar builder, ShortcutButton selected, ButtonAction action, ActionKind kind) {
         if (action == null || action instanceof UnknownAction) {
             return;
         }
@@ -228,9 +229,9 @@ final class ButtonInspector {
     }
 
     private void addTextValue(
-            SidebarBuilder builder, ShortcutButton selected, ActionKind kind, String placeholder, String value) {
+            UiSidebar builder, ShortcutButton selected, ActionKind kind, String placeholder, String value) {
         ClickTrigger trigger = activeTrigger;
-        int placeholdersX = builder.controlX() + builder.controlW() - SidebarBuilder.CONTROL_H;
+        int placeholdersX = builder.controlX() + builder.controlW() - UiSidebar.CONTROL_H;
         UiTextField[] field = new UiTextField[1];
         field[0] = builder.field(
                 text("action_value"),
@@ -252,7 +253,7 @@ final class ButtonInspector {
         }
         UiButton[] placeholders = new UiButton[1];
         placeholders[0] = builder.button(
-                Variant.NEUTRAL, Component.literal("{}"), placeholdersX, SidebarBuilder.CONTROL_H, "placeholders",
+                Variant.NEUTRAL, Component.literal("{}"), placeholdersX, UiSidebar.CONTROL_H, "placeholders",
                 () -> screen.openActions(placeholders[0], placeholderItems(field[0])));
     }
 
@@ -276,7 +277,7 @@ final class ButtonInspector {
         return kind == ActionKind.OPEN_URL && !value.isBlank() && !ButtonActions.isUsableLink(value);
     }
 
-    private void addAppearance(SidebarBuilder builder, ShortcutButton selected) {
+    private void addAppearance(UiSidebar builder, ShortcutButton selected) {
         boolean custom = session.isSelectedCustom();
         builder.beginCard(text("section.appearance"), custom ? text("custom") : Component.empty());
         UiStepper stepper = LookControls.add(
@@ -300,7 +301,7 @@ final class ButtonInspector {
         builder.endCard();
     }
 
-    private void addShowIn(SidebarBuilder builder, ShortcutButton selected) {
+    private void addShowIn(UiSidebar builder, ShortcutButton selected) {
         boolean custom = session.hasSelectedCustomShowIn();
         builder.beginCard(text("scope"), custom ? text("custom") : Component.empty());
         ShowInControls.add(
@@ -326,7 +327,7 @@ final class ButtonInspector {
         builder.endCard();
     }
 
-    private void addPlacement(SidebarBuilder builder, ShortcutButton selected) {
+    private void addPlacement(UiSidebar builder, ShortcutButton selected) {
         builder.beginCard(text("section.placement"), Component.empty());
         boolean docked = selected.placement() instanceof Docked;
         builder.label(text("mode"));
@@ -355,7 +356,7 @@ final class ButtonInspector {
         builder.endCard();
     }
 
-    private void addDockControls(SidebarBuilder builder, ShortcutButton selected, Docked placement) {
+    private void addDockControls(UiSidebar builder, ShortcutButton selected, Docked placement) {
         builder.label(text("edge"));
         DockEdge[] edges = DockEdge.values();
         builder.segments("edge", text("edge"), builder.controlX(), builder.controlW(), enumSegments("edge", edges),
@@ -386,7 +387,7 @@ final class ButtonInspector {
         }
     }
 
-    private void addFreeControls(SidebarBuilder builder, ShortcutButton selected, Anchored placement) {
+    private void addFreeControls(UiSidebar builder, ShortcutButton selected, Anchored placement) {
         builder.label(text("anchor"));
         builder.dropdown(enumLabel("anchor", placement.anchor()), "anchor", () -> Arrays.stream(Anchor.values())
                 // Also picks the current corner, so that dragging keeps it.
@@ -405,7 +406,7 @@ final class ButtonInspector {
     }
 
     private UiTextField addOffsetField(
-            SidebarBuilder builder, ShortcutButton selected, int x, int width, int value, boolean horizontal) {
+            UiSidebar builder, ShortcutButton selected, int x, int width, int value, boolean horizontal) {
         String key = horizontal ? "offset_x" : "offset_y";
         builder.labelAt(text(key), x);
         return builder.field(text(key), x + 10, width - 10, Component.literal("0"), 5, String.valueOf(value), key,

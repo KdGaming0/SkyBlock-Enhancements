@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import java.util.ArrayList;
@@ -79,7 +80,7 @@ final class EditorToolbar {
     void build(int sidebarX, int canvasW, boolean withPreset) {
         int minLeftW = MIN_LEFT_W + (withPreset ? MIN_PRESET_W + GROUP_GAP : 0);
         // Cancel and Save fill the space above the sidebar, but shrink when the rest needs some of it.
-        int right = sidebarX + SidebarBuilder.CARD_W;
+        int right = sidebarX + UiSidebar.CARD_W;
         int themeW = GROUP_GAP + SIZE;
         int actionW = actionWidth(right - minLeftW - themeW);
         boolean showTheme = right - actionsWidth(actionW) >= minLeftW + themeW;
@@ -127,7 +128,7 @@ final class EditorToolbar {
     private int actionWidth(int space) {
         Font font = screen.getFont();
         int min = Math.max(font.width(CommonComponents.GUI_CANCEL), font.width(text("save"))) + 10;
-        int max = (SidebarBuilder.CARD_W - ACTION_GAP) / 2;
+        int max = (UiSidebar.CARD_W - ACTION_GAP) / 2;
         return Math.clamp((space - ACTION_GAP) / 2, Math.min(min, max), max);
     }
 

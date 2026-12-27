@@ -1,16 +1,16 @@
-package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
+package com.github.kd_gaming1.skyblockenhancements.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.EditorControls.Place;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiControls.Place;
 import org.junit.jupiter.api.Test;
 
-class EditorControlsTest {
+class UiControlsTest {
 
-    private final EditorControls<String> controls = new EditorControls<>();
+    private final UiControls<String> controls = new UiControls<>();
 
     /** Every card is a list of {@code key=control}. */
     private void build(String... cards) {

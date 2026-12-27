@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiSegmentedControl.Segment;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.List;
 import java.util.Set;
@@ -54,7 +55,7 @@ final class NewPresetPanel {
     }
 
     void build(UiScrollArea area) {
-        SidebarBuilder builder = new SidebarBuilder(screen, area);
+        UiSidebar builder = new UiSidebar(screen, area);
         builder.beginCard(text("preset_new"), Component.empty());
         builder.field(
                 text("preset_name"),

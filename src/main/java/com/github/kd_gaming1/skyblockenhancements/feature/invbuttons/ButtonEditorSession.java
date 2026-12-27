@@ -14,9 +14,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
-import java.util.ArrayDeque;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiHistory;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,7 +32,7 @@ final class ButtonEditorSession {
 
     private static final int MAX_UNDO_DEPTH = 100;
 
-    private final History<StoreData> history;
+    private final UiHistory<StoreData> history;
     private final String openedPresetId;
 
     /** Set-based selection (single item in v2.1; ready for v2.2 box multi-select). */
@@ -48,7 +47,7 @@ final class ButtonEditorSession {
     private record StyleClipboard(ButtonStyle style, int size, int color) {}
 
     ButtonEditorSession(StoreData initial) {
-        this.history = new History<>(initial, MAX_UNDO_DEPTH);
+        this.history = new UiHistory<>(initial, MAX_UNDO_DEPTH);
         this.openedPresetId = initial.activePreset().id();
     }
 
@@ -646,84 +645,5 @@ final class ButtonEditorSession {
     private void push(StoreData next) {
         endTypingRun();
         history.push(next);
-    }
-
-    /** Bounded Undo/Redo snapshot stack for editor state. */
-    static final class History<T> {
-
-        private final T initial;
-        private final int maxDepth;
-        private final Deque<T> undoStack = new ArrayDeque<>();
-        private final Deque<T> redoStack = new ArrayDeque<>();
-        private T current;
-        private T dirtyCheckedState;
-        private boolean cachedDirty;
-
-        public History(T initial, int maxDepth) {
-            this.initial = Objects.requireNonNull(initial, "initial");
-            this.current = initial;
-            this.dirtyCheckedState = initial;
-            this.cachedDirty = false;
-            this.maxDepth = Math.max(1, maxDepth);
-        }
-
-        public T current() {
-            return current;
-        }
-
-        public boolean isDirty() {
-            if (current == initial) {
-                return false;
-            }
-            if (current != dirtyCheckedState) {
-                dirtyCheckedState = current;
-                cachedDirty = !Objects.equals(initial, current);
-            }
-            return cachedDirty;
-        }
-
-        public boolean canUndo() {
-            return !undoStack.isEmpty();
-        }
-
-        public boolean canRedo() {
-            return !redoStack.isEmpty();
-        }
-
-        public void push(T next) {
-            Objects.requireNonNull(next, "next");
-            if (Objects.equals(current, next)) {
-                return;
-            }
-            undoStack.push(current);
-            while (undoStack.size() > maxDepth) {
-                undoStack.removeLast();
-            }
-            current = next;
-            redoStack.clear();
-        }
-
-        /** Updates the current snapshot in place (for live drag/typing previews before commit). */
-        public void replaceCurrent(T state) {
-            this.current = Objects.requireNonNull(state, "state");
-        }
-
-        public T undo() {
-            if (undoStack.isEmpty()) {
-                return current;
-            }
-            redoStack.push(current);
-            current = undoStack.pop();
-            return current;
-        }
-
-        public T redo() {
-            if (redoStack.isEmpty()) {
-                return current;
-            }
-            undoStack.push(current);
-            current = redoStack.pop();
-            return current;
-        }
     }
 }

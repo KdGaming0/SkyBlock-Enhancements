@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiStepper;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -19,7 +20,7 @@ final class LookControls {
      * Returns the size control, and leaves it to the caller to end that row.
      */
     static UiStepper add(
-            SidebarBuilder builder,
+            UiSidebar builder,
             ButtonEditorScreen screen,
             ButtonStyle style,
             int color,

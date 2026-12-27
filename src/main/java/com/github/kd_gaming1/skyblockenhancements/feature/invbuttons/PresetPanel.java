@@ -13,6 +13,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiListRow;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.ArrayList;
@@ -73,7 +74,7 @@ final class PresetPanel {
 
     void build(UiScrollArea area) {
         Preset active = session.activePreset();
-        SidebarBuilder builder = new SidebarBuilder(screen, area);
+        UiSidebar builder = new UiSidebar(screen, area);
         if (InventoryButtons.getStore().isReadOnly()) {
             builder.beginCard(text("section.not_saved"), Component.empty());
             builder.paragraph(text("not_saved"));
@@ -85,7 +86,7 @@ final class PresetPanel {
         builder.finish();
     }
 
-    private void addPreset(SidebarBuilder builder, Preset active) {
+    private void addPreset(UiSidebar builder, Preset active) {
         builder.beginCard(text("section.preset"), text("button_count", active.buttons().size()));
         UiButton[] picker = new UiButton[1];
         picker[0] = builder.button(
@@ -127,7 +128,7 @@ final class PresetPanel {
     }
 
     /** The two ways to get another preset. */
-    private void addNewPresetActions(SidebarBuilder builder) {
+    private void addNewPresetActions(UiSidebar builder) {
         int w = (builder.w - 2) / 2;
         builder.button(Variant.NEUTRAL, text("preset_new"), builder.x, w, "preset_new", screen::openNewPreset);
         UiButton[] importButton = new UiButton[1];
@@ -138,7 +139,7 @@ final class PresetPanel {
     }
 
     /** What can be done with this preset. */
-    private void addPresetActions(SidebarBuilder builder, Preset active) {
+    private void addPresetActions(UiSidebar builder, Preset active) {
         int w = (builder.w - 4) / 3;
         int deleteX = builder.x + builder.w - w;
         builder.button(Variant.NEUTRAL, text("duplicate"), builder.x, w, "preset_action.duplicate", () -> screen.edit(
@@ -183,7 +184,7 @@ final class PresetPanel {
         return items;
     }
 
-    private void addButtonList(SidebarBuilder builder, Preset active) {
+    private void addButtonList(UiSidebar builder, Preset active) {
         int top = builder.y;
         builder.beginCard(text("section.buttons"), Component.empty());
         int listTop = builder.y + 3;
@@ -216,7 +217,7 @@ final class PresetPanel {
         builder.endCard();
     }
 
-    private void addRows(SidebarBuilder builder, List<ShortcutButton> buttons) {
+    private void addRows(UiSidebar builder, List<ShortcutButton> buttons) {
         for (ShortcutButton button : buttons) {
             Component name = button.label().isBlank() ? unnamed(button) : Component.literal(button.label());
             UiListRow row = builder.add("button", new UiListRow(
@@ -264,7 +265,7 @@ final class PresetPanel {
     }
 
     /** The look and menus of new buttons, and of all others without their own. */
-    private void addDefaults(SidebarBuilder builder, Preset active) {
+    private void addDefaults(UiSidebar builder, Preset active) {
         long custom = active.buttons().stream().filter(active::isCustom).count();
         builder.beginCard(
                 text("section.defaults"), custom > 0 ? text("custom_count", custom) : Component.empty());

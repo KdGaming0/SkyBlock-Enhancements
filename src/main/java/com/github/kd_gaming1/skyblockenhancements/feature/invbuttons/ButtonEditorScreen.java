@@ -11,11 +11,13 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiControls;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiScrollArea;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiSuggestionList;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
@@ -48,14 +50,14 @@ import net.minecraft.sounds.SoundEvents;
  * {@link EditorToolbar} and the sidebar, which shows {@link ButtonInspector} for the selected button or
  * {@link PresetPanel} when there is none. {@link NewPresetPanel} replaces both while making a preset.
  */
-public final class ButtonEditorScreen extends UiScreen {
+public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host {
 
     static final UiTheme THEME =
             new UiTheme(SkyblockEnhancements.MOD_ID, () -> SkyblockEnhancementsConfig.menuTheme);
 
     private static final int STATUS_BAR_H = 16;
     /** The cards, and the scrollbar in the margin beside them. */
-    private static final int SIDEBAR_W = SidebarBuilder.CARD_W + 6;
+    private static final int SIDEBAR_W = UiSidebar.CARD_W + 6;
 
     private final Screen parent;
     private final ButtonEditorSession session;
@@ -87,7 +89,7 @@ public final class ButtonEditorScreen extends UiScreen {
     private UiScrollArea sidebar;
     /** What the sidebar shows, so it only keeps its scroll position while that stays the same. */
     private String sidebarContent;
-    private final EditorControls<AbstractWidget> controls = new EditorControls<>();
+    private final UiControls<AbstractWidget> controls = new UiControls<>();
     private long iconGeneration = ButtonIcons.getCacheGeneration();
 
     public ButtonEditorScreen(Screen parent) {
@@ -168,7 +170,7 @@ public final class ButtonEditorScreen extends UiScreen {
     private void refresh(boolean keepTyping) {
         AbstractWidget focused = focusedWidget();
         boolean typing = focused instanceof EditBox;
-        EditorControls.Place place = focused != null && (keepTyping || !typing)
+        UiControls.Place place = focused != null && (keepTyping || !typing)
                 ? controls.placeOf(focused)
                 : null;
         String content = sidebarContent;
@@ -202,7 +204,8 @@ public final class ButtonEditorScreen extends UiScreen {
         refresh();
     }
 
-    EditorControls<AbstractWidget> controls() {
+    @Override
+    public UiControls<AbstractWidget> controls() {
         return controls;
     }
 
@@ -210,7 +213,8 @@ public final class ButtonEditorScreen extends UiScreen {
         return addRenderableWidget(widget);
     }
 
-    void openPopup(AbstractWidget anchor, List<Item> items) {
+    @Override
+    public void openPopup(AbstractWidget anchor, List<Item> items) {
         showPopup(() -> popup.open(font, anchor, items, width, height));
     }
 
@@ -254,7 +258,8 @@ public final class ButtonEditorScreen extends UiScreen {
     }
 
     /** The change is one undo step, however long the picker is open. {@code preview} gets every color. */
-    void openColorPicker(AbstractWidget anchor, int color, IntConsumer preview) {
+    @Override
+    public void openColorPicker(AbstractWidget anchor, int color, IntConsumer preview) {
         session.beginLiveEdit();
         colorPicker.open(anchor, color, false, new UiColorPicker.Listener() {
             @Override
@@ -283,6 +288,16 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     protected boolean isPopupOpen() {
         return popup.isOpen() || colorPicker.isOpen() || suggestions.isOpen();
+    }
+
+    @Override
+    public UiTheme theme() {
+        return THEME;
+    }
+
+    @Override
+    public Component tip(String key) {
+        return text("tip." + key);
     }
 
     static void setTip(AbstractWidget widget, String key) {
@@ -508,7 +523,8 @@ public final class ButtonEditorScreen extends UiScreen {
     }
 
     /** Makes a change and shows the result. */
-    void edit(Runnable change) {
+    @Override
+    public void edit(Runnable change) {
         change.run();
         refresh();
     }

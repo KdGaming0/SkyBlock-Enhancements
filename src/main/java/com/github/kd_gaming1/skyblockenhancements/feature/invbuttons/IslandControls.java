@@ -7,6 +7,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu.Item;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
 import java.util.Arrays;
@@ -28,7 +29,7 @@ final class IslandControls {
     private IslandControls() {}
 
     /** The islands a preset is for, and what is shown on the others. */
-    static void addForPreset(SidebarBuilder builder, ButtonEditorScreen screen, ButtonEditorSession session) {
+    static void addForPreset(UiSidebar builder, ButtonEditorScreen screen, ButtonEditorSession session) {
         builder.label(text("islands"));
         addChecklist(builder, screen, "preset_islands", () -> withoutIslands(builder, screen, session),
                 () -> session.activePreset().areas(), session::toggleIsland, allIslands(session),
@@ -41,7 +42,7 @@ final class IslandControls {
 
     /** Where a preset without islands is shown: everywhere that no other preset is for, if it is the normal one. */
     private static Component withoutIslands(
-            SidebarBuilder builder, ButtonEditorScreen screen, ButtonEditorSession session) {
+            UiSidebar builder, ButtonEditorScreen screen, ButtonEditorSession session) {
         if (normalPreset(session) != session.activePreset()) {
             return text("islands.none");
         }
@@ -83,7 +84,7 @@ final class IslandControls {
 
     /** Only offers the islands that the preset is shown on. */
     static void addForButton(
-            SidebarBuilder builder, ButtonEditorScreen screen, ButtonEditorSession session, ShowOn current) {
+            UiSidebar builder, ButtonEditorScreen screen, ButtonEditorSession session, ShowOn current) {
         List<String> presetIslands = session.activePreset().areas();
         builder.label(text("islands"));
         UiButton scopes = builder.dropdown(
@@ -142,7 +143,7 @@ final class IslandControls {
 
     /** {@code offered} cannot change while the list is open. */
     private static void addChecklist(
-            SidebarBuilder builder,
+            UiSidebar builder,
             ButtonEditorScreen screen,
             String tip,
             Supplier<Component> whenEmpty,
