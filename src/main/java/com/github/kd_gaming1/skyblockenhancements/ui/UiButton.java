@@ -23,6 +23,9 @@ public final class UiButton extends UiWidget {
         SLOT
     }
 
+    private static final int DROPDOWN_TEXT_X = 6;
+    private static final int DROPDOWN_ARROW_W = 14;
+
     private final Variant variant;
     private final Runnable onPress;
     /** Null if this shows something else. */
@@ -81,6 +84,11 @@ public final class UiButton extends UiWidget {
     public UiButton asDropdown() {
         dropdown = true;
         return this;
+    }
+
+    /** How wide the text of a dropdown of this width can be before it is cut off. */
+    public static int dropdownTextWidth(int w) {
+        return w - DROPDOWN_TEXT_X - DROPDOWN_ARROW_W;
     }
 
     /** Shows a color and its hex code, for buttons that open a {@link UiColorPicker}. */
@@ -178,13 +186,13 @@ public final class UiButton extends UiWidget {
             return;
         }
         if (dropdown) {
-            int textX = 6;
+            int textX = DROPDOWN_TEXT_X;
             if (this.color != null) {
                 graphics.fill(x + 3, y + 3, x + 3 + SWATCH_W, y + h - 3, 0xFF000000);
                 graphics.fill(x + 4, y + 4, x + 2 + SWATCH_W, y + h - 4, 0xFF000000 | this.color);
                 textX = SWATCH_W + 7;
             }
-            Component text = UiDraw.fitText(font, getMessage(), w - textX - 14);
+            Component text = UiDraw.fitText(font, getMessage(), w - textX - DROPDOWN_ARROW_W);
             theme.drawText(graphics, font, text, x + textX, UiDraw.textY(y, h), color);
             UiDraw.dropdownArrow(graphics, x + w, y, h, color);
             return;

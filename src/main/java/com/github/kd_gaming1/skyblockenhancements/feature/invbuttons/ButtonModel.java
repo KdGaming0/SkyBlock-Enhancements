@@ -810,6 +810,11 @@ public final class ButtonModel {
             return null;
         }
 
+        /** The islands that have a preset of their own, where those without islands are not shown. */
+        public List<String> islandsWithPreset() {
+            return presets.stream().flatMap(preset -> preset.areas().stream()).distinct().toList();
+        }
+
         /** Whether a preset is shown on an island: one of its own, or if it has none, one that is not taken. */
         public boolean isShownOn(Preset preset, String island) {
             Preset owner = presetFor(island);

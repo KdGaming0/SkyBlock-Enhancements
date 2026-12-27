@@ -131,6 +131,19 @@ class IslandPresetTest {
     }
 
     @Test
+    void theEditorKnowsWhereAPresetWithoutIslandsIsShown() {
+        ButtonEditorSession elsewhere = openEditor();
+        assertEquals(List.of("garden"), elsewhere.data().islandsWithPreset());
+        elsewhere.selectPreset("other");
+        assertEquals("other", store.normalAfterSaving(elsewhere.data(), elsewhere.openedPresetId()).id());
+
+        store.setIsland("garden");
+        ButtonEditorSession onGarden = openEditor();
+        onGarden.selectPreset("other"); // Only switched to by hand there.
+        assertEquals("main", store.normalAfterSaving(onGarden.data(), onGarden.openedPresetId()).id());
+    }
+
+    @Test
     void deletingTheNormalPresetPrefersOneWithoutIslands() {
         List<Preset> remaining = store.getData().presets().subList(1, 3);
         save(store.dataToEdit().withPresets("farming", remaining));

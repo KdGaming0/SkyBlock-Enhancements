@@ -27,17 +27,58 @@ final class IslandControls {
 
     private IslandControls() {}
 
-    /** The islands a preset is for, and what is shown everywhere else. */
+    /** The islands a preset is for, and what is shown on the others. */
     static void addForPreset(SidebarBuilder builder, ButtonEditorScreen screen, ButtonEditorSession session) {
         builder.label(text("islands"));
-        addChecklist(builder, screen, "preset_islands", "islands.all",
+        addChecklist(builder, screen, "preset_islands", () -> withoutIslands(builder, screen, session),
                 () -> session.activePreset().areas(), session::toggleIsland, allIslands(session),
                 item -> withOwner(item, screen, session));
-        if (session.activePreset().areas().isEmpty()) {
-            return;
+        Component explanation = explainIslands(session);
+        if (explanation != null) {
+            builder.paragraph(explanation);
         }
-        Preset normal = InventoryButtons.getStore().normalAfterSaving(session.data(), session.openedPresetId());
-        builder.paragraph(normal != null ? text("islands.elsewhere", normal.name()) : text("islands.nothing_elsewhere"));
+    }
+
+    /** Where a preset without islands is shown: everywhere that no other preset is for, if it is the normal one. */
+    private static Component withoutIslands(
+            SidebarBuilder builder, ButtonEditorScreen screen, ButtonEditorSession session) {
+        if (normalPreset(session) != session.activePreset()) {
+            return text("islands.none");
+        }
+        List<String> taken = session.data().islandsWithPreset();
+        if (taken.isEmpty()) {
+            return text("islands.all");
+        }
+        if (taken.size() > 1) {
+            return text("islands.all_except.some", taken.size());
+        }
+        Component named = text("islands.all_except", SkyblockIslands.name(taken.getFirst()));
+        boolean fits = screen.getFont().width(named) <= UiButton.dropdownTextWidth(builder.controlW());
+        return fits ? named : text("islands.all_except.one");
+    }
+
+    /** Null if the preset is simply shown everywhere. */
+    private static Component explainIslands(ButtonEditorSession session) {
+        Preset active = session.activePreset();
+        Preset normal = normalPreset(session);
+        if (!active.areas().isEmpty()) {
+            return normal != null ? text("islands.elsewhere", normal.name()) : text("islands.nothing_elsewhere");
+        }
+        if (normal != active) {
+            return text("islands.only_by_hand", normal.name());
+        }
+        List<String> taken = session.data().islandsWithPreset();
+        return switch (taken.size()) {
+            case 0 -> null;
+            case 1 -> text("islands.has_preset", SkyblockIslands.name(taken.getFirst()),
+                    session.data().presetFor(taken.getFirst()).name());
+            default -> text("islands.have_presets");
+        };
+    }
+
+    /** The preset for everywhere without one of its own. Null if all have islands, so never for one without. */
+    private static Preset normalPreset(ButtonEditorSession session) {
+        return InventoryButtons.getStore().normalAfterSaving(session.data(), session.openedPresetId());
     }
 
     /** Only offers the islands that the preset is shown on. */
@@ -69,7 +110,7 @@ final class IslandControls {
                         || presetIslands.contains(island)
                         || current.islands().contains(island))
                 .toList();
-        addChecklist(builder, screen, "choose_islands", "choose_islands",
+        addChecklist(builder, screen, "choose_islands", () -> text("choose_islands"),
                 () -> session.selected().islands().islands(),
                 island -> session.editSelected(button -> button.withIslands(button.islands().toggle(island))),
                 offered,
@@ -104,7 +145,7 @@ final class IslandControls {
             SidebarBuilder builder,
             ButtonEditorScreen screen,
             String tip,
-            String emptyKey,
+            Supplier<Component> whenEmpty,
             Supplier<List<String>> chosen,
             Consumer<String> toggle,
             List<String> offered,
@@ -114,13 +155,13 @@ final class IslandControls {
             boolean isChosen = chosen.get().contains(island);
             Item item = Item.check(SkyblockIslands.name(island), isChosen, () -> {
                 toggle.accept(island);
-                button[0].setMessage(summary(chosen.get(), emptyKey));
+                button[0].setMessage(summary(chosen.get(), whenEmpty));
             });
             return style.apply(new Choice(island, isChosen, item));
         };
         button[0] = builder.button(
                         Variant.NEUTRAL,
-                        summary(chosen.get(), emptyKey),
+                        summary(chosen.get(), whenEmpty),
                         builder.controlX(),
                         builder.controlW(),
                         tip,
@@ -169,9 +210,9 @@ final class IslandControls {
         return List.copyOf(islands);
     }
 
-    private static Component summary(List<String> islands, String emptyKey) {
+    private static Component summary(List<String> islands, Supplier<Component> whenEmpty) {
         return switch (islands.size()) {
-            case 0 -> text(emptyKey);
+            case 0 -> whenEmpty.get();
             case 1 -> SkyblockIslands.name(islands.getFirst());
             default -> text("islands.some", islands.size());
         };
