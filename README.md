@@ -62,12 +62,18 @@ Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen
 
 ### Inventory Buttons
 
-Add customizable shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default — open the editor with `/sbe buttons` (or switch presets) to enable them.
+Add customizable shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default; opening the editor (`/sbe buttons`) enables them.
 
-- **5 Click Triggers & 6 Action Types:** Bind separate actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click — **Run Command / Chat** (with `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders plus Tab command suggestions), **Copy Text**, **Open URL**, **Switch Preset**, **Open Screen** (Minecraft options, SBE config, Button Editor, or other mods' config screens via Mod Menu), or **Toggle Setting** (SBE, vanilla, and MidnightLib mod settings).
-- **Visual Button Editor:** Drag-and-drop **Docked** (edge/row) or **Free** (corner-anchored) placement with optional grid and alignment snapping, live previews for **Inventory**, **Chest**, **Recipe Book**, and **Potion Effects**, **Undo / Redo**, 5 button styles (**Vanilla**, **Slot**, **Flat Dark**, **Transparent**, **Color**), and **Dark / Light / Transparent** menu themes.
-- **Icon Picker:** Pick from **SkyBlock items**, **Vanilla items**, **Custom PNG images** (via folder or drag-and-drop), **Base64 player heads**, or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
-- **Presets, Island & Menu Rules:** Create multiple presets, assign presets to **SkyBlock islands** so they switch automatically when you warp, and restrict presets or individual buttons to specific islands or container menus (by title, recent menus, or regular expression).
+- **5 Click Triggers & 6 Action Types:** You can assign independent actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click for each button with the action types:
+  - **Run a Command / send a Chat message** with support for `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders in the command.
+  - **Copy Text** with support for the same placeholders.
+  - **Open URL** with placeholder support and vanilla's link confirmation prompt.
+  - **Switch Preset** so you can with the click of one button change what buttons you have available.
+  - **Open Screen** (Minecraft options, SBE config, Button Editor, Mod Menu, or any other mod's config screen via Mod Menu).
+  - **Toggle Setting** (SBE settings, selected vanilla options, and other mods' MidnightLib settings).
+- **Visual Button Editor:** Open with `/sbe buttons`, the configurable keybind, or the config screen. Supports **Docked** (edge/row) and **Free** (corner-anchored) buttons with drag-and-drop placement, optional grid and alignment snapping, live previews, a sidebar for editing button properties, **Undo / Redo**, 5 button styles (**Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color**) with adjustable sizes (icons grow with larger buttons), and **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
+- **Icon Picker:** Pick from **SkyBlock items**, **Vanilla items**, **Custom PNG images** (drag-and-drop or icons folder), **player heads** (Base64, texture link, or `/give` command), or **Use Held Item**, with optional enchantment glint and leather armor dye colors. Includes smart search that understands short names like `aotv` or `hpb`, words in any order, missing spaces (`darkclaymore`), and small typos.
+- **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, assign presets to **SkyBlock islands** so they switch automatically when you warp, and restrict presets or individual buttons to specific SkyBlock islands or container menus (by title, listing recent open menus, with regular expression support).
 - **Import, Export & Migration:** Share presets using `SBEBTN` codes, or import presets and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a safety preview before importing. Existing setups from the **Inventory Buttons** mod are imported automatically on first start.
 
 ### Missing & Not-Maxed Enchantments

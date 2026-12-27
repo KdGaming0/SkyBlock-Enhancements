@@ -1,32 +1,29 @@
 ## Update 2.1.0
 
-SkyBlock Enhancements 2.1 introduces **Inventory Buttons** — customizable shortcut buttons around your inventory and container screens, inspired by [Inventory Buttons](https://github.com/afranz29/Inventory-Buttons) (by afranz29) and [NotEnoughUpdates (NEU)](https://github.com/NotEnoughUpdates/NotEnoughUpdates) and built for deeper customization on the latest Minecraft versions — along with performance and reliability improvements.
+SkyBlock Enhancements 2.1 introduces **Inventory Buttons**. This feature is heavily inspired by [Inventory Buttons](https://github.com/afranz29/Inventory-Buttons) (by afranz29) and [NotEnoughUpdates (NEU)](https://github.com/NotEnoughUpdates/NotEnoughUpdates) and built for deeper customization on the latest Minecraft versions.
 
 ### **Inventory Buttons**
-- **Customizable Shortcut Buttons:** Add shortcut buttons around your inventory and container menus. Disabled by default for new installs; opening the editor (`/sbe buttons`) or switching presets turns them on automatically.
-- **5 Click Triggers & 6 Action Types:** Assign independent actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click:
-  - **Run Command / Chat** (with `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders, plus live Tab command suggestions in the editor including server and mod commands)
-  - **Copy Text** (with the same placeholders)
-  - **Open URL** (with placeholder support and vanilla's link confirmation prompt)
-  - **Switch Preset**
-  - **Open Screen** (Minecraft options, SBE config, Button Editor, Mod Menu, or any other mod's config screen via Mod Menu)
-  - **Toggle Setting** (SBE settings, selected vanilla options, and other mods' MidnightLib settings)
-- **Visual Button Editor:** Open with `/sbe buttons`, the configurable keybind, or the config screen:
+- **Customizable Shortcut Buttons:** Add shortcut buttons around your inventory and container menus. Disabled by default for new installs; opening the editor (`/sbe buttons`) enables them.
+- **5 Click Triggers & 6 Action Types:** You can assign independent actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click for each button:
+  - **Run a Command / send a Chat message** with support for `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders in the command.
+  - **Copy Text** with support for the same placeholders.
+  - **Open URL** with placeholder support and vanilla's link confirmation prompt.
+  - **Switch Preset** so you can with the click of one button change what buttons you have available.
+  - **Open Screen** Minecraft options, SBE config, Button Editor, Mod Menu, or any other mod's config screen via Mod Menu.
+  - **Toggle Setting** SBE settings, selected vanilla options, and other mods' MidnightLib settings.
+- **Visual Button Editor:** Open with `/sbe buttons`, the configurable keybind, or the config screen. With support for **Docked** and **Free** buttons, live previews, drag-and-drop placement, and a sidebar for editing button properties:
   - **Docked** edge/row placement (automatically wrapping rows when space is tight and avoiding the Recipe Book, potion effects, and creative tabs) or **Free** corner-anchored placement with optional grid and alignment snapping.
-  - Live previews for **Inventory**, **Chest**, **Recipe Book**, and **Potion Effects**.
-  - **Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color** button styles with adjustable sizes, plus **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
-  - Full **Undo / Redo**, right-click context menu, keyboard navigation, mouse **Back / Forward** navigation, and unsaved-changes protection.
-  - Everything about presets in one place: switch, create, import, rename, share, and delete them from the same card.
-- **Rich Icon Picker:** Choose from **SkyBlock items** (via Hypixel's public item list), **Vanilla items**, **Custom PNG images** (drag-and-drop or icons folder), **Base64 player heads**, or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
-- **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, auto-switch presets by **SkyBlock island**, and limit presets or individual buttons to specific SkyBlock islands or container menus (by title, recent menus, or regular expression).
+  - **Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color** button styles with adjustable sizes (icons grow with larger buttons), plus **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
+  - Full **Undo / Redo**, right-click context menu, keyboard navigation, mouse **Back / Forward** navigation.
+- **Rich Icon Picker:** Choose from **SkyBlock items** (via Hypixel's public item list), **Vanilla items**, **Custom PNG images** (drag-and-drop or icons folder), **player heads** (Base64, texture link, or `/give` command), or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
+- **Smart Icon Search:** Type `aotv` for Aspect of the Void or `hpb` for Hot Potato Book, put words in any order, or leave out the space (`darkclaymore`). The best matches come first, and small typos are okay.
+- **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, auto-switch presets by **SkyBlock island**, and limit presets or individual buttons to specific SkyBlock islands or container menus (pick a recently opened menu, type text to match every menu with it in the title, or use a regular expression). The editor tells you when a preset hides a button in some of its menus.
 - **Import, Export & Automatic Migration:** Share presets via `SBEBTN` codes, or import codes and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a pre-import action preview. Existing layouts and profiles from the **Inventory Buttons** mod are automatically imported on first start.
-- **Matching Icons for Imported Buttons:** Buttons imported from **Firmament** and **NEU** now keep their icons, including pets, enchanted books, NPCs, mobs, and custom heads. Icons that still cannot be found are marked in the import preview, which also has a **Try again** button if a download fails.
-- **Named Imports:** You now name each imported preset yourself, so several imports are easy to tell apart.
 
 ### **Performance & Reliability**
 - **Background Loading:** Per-profile slot lock files and the SkyBlock item catalog now load in the background (slots remain safely protected from accidental drops while your profile loads, and the SkyBlock item list is streamed to reduce memory usage).
 - **Lower UI & Frame Overhead:** Isolated GUI rendering strata, reduced per-frame render, tooltip, and tick allocations, and released unused textures, item data, and caches automatically on disconnect.
-- **Safer Storage & Filtering:** Added read retries and safeguards so unreadable layout or slot lock files are never overwritten (with a clear notice in the button editor), and added execution timeouts to menu title regular expressions so complex patterns cannot freeze the game.
+- **Safer Storage & Filtering:** Added read retries and safeguards so unreadable layout or slot lock files are never overwritten (with a clear notice in the button editor), a chat message if your buttons cannot be saved, and execution timeouts to menu title regular expressions so complex patterns cannot freeze the game.
 
 ## Update 2.0.0
 
