@@ -466,7 +466,8 @@ final class ButtonEditorSession {
 
     /** Adds and activates a preset that starts out with {@code buttons}. */
     void createPreset(String name, List<ShortcutButton> buttons) {
-        appendAndActivate(new Preset(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX), name, List.of(), buttons));
+        appendAndActivate(
+                new Preset(ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX), newName(name), List.of(), buttons));
     }
 
     /**
@@ -475,7 +476,7 @@ final class ButtonEditorSession {
      * It keeps its id if that is free, so that presets that switch to each other can be imported one by one.
      */
     void importPreset(Preset preset) {
-        Preset imported = withFreeId(preset).withAreas(
+        Preset imported = withFreeId(preset).withName(newName(preset.name())).withAreas(
                 preset.areas().stream().filter(island -> data().presetFor(island) == null).toList());
         append(imported, hasOnlyTakenIslands(preset) ? activePreset().id() : imported.id());
     }
@@ -509,8 +510,37 @@ final class ButtonEditorSession {
     void renameActivePreset(String name) {
         String trimmed = name.trim();
         if (!trimmed.isEmpty()) {
-            apply("preset_name:" + activePreset().id(), data().mapActivePreset(preset -> preset.withName(trimmed)));
+            Preset active = activePreset();
+            String free = freeName(trimmed, active);
+            apply("preset_name:" + active.id(), data().mapActivePreset(preset -> preset.withName(free)));
         }
+    }
+
+    /** For a preset that is about to be added. */
+    private String newName(String name) {
+        return freeName(cut(name.trim(), ButtonModel.MAX_PRESET_NAME), null);
+    }
+
+    /**
+     * With a number if another preset than {@code own} has this name, since presets can be switched to by name,
+     * which ignores case.
+     */
+    private String freeName(String name, Preset own) {
+        String free = name;
+        for (int number = 2; isNameTaken(free, own); number++) {
+            String suffix = " " + number;
+            int room = Math.max(name.length(), ButtonModel.MAX_PRESET_NAME) - suffix.length();
+            free = cut(name, room) + suffix;
+        }
+        return free;
+    }
+
+    private boolean isNameTaken(String name, Preset own) {
+        return data().presets().stream().anyMatch(preset -> preset != own && preset.name().equalsIgnoreCase(name));
+    }
+
+    private static String cut(String name, int maxLength) {
+        return name.length() > maxLength ? name.substring(0, maxLength).trim() : name;
     }
 
     /** Gives a SkyBlock island to the active preset, or takes it away. Another preset's stays there. */
@@ -532,7 +562,7 @@ final class ButtonEditorSession {
         Preset active = activePreset();
         appendAndActivate(new Preset(
                 ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX),
-                name,
+                newName(name),
                 List.of(),
                 active.buttons(),
                 active.defaultStyle(),

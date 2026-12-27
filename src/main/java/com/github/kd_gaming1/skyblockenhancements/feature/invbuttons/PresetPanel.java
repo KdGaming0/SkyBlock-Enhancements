@@ -89,7 +89,7 @@ final class PresetPanel {
                 builder.controlX(),
                 builder.controlW(),
                 text("preset_name"),
-                32,
+                Math.max(ButtonModel.MAX_PRESET_NAME, active.name().length()), // Older ones can be longer.
                 active.name(),
                 "preset_name",
                 value -> {

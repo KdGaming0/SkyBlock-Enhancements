@@ -511,6 +511,24 @@ class ButtonEditorSessionTest {
     }
 
     @Test
+    void presetNamesStayUniqueAndShort() {
+        ButtonEditorSession session = stripSession();
+        session.duplicateActivePreset("P Copy");
+        session.selectPreset("p");
+        session.duplicateActivePreset("P Copy");
+        assertEquals("P Copy 2", session.activePreset().name());
+
+        session.renameActivePreset("p copy"); // Switching by name ignores case.
+        assertEquals("p copy 2", session.activePreset().name());
+
+        String longest = "x".repeat(ButtonModel.MAX_PRESET_NAME);
+        session.createPreset(longest + " Copy", List.of());
+        assertEquals(longest, session.activePreset().name());
+        session.createPreset(longest, List.of());
+        assertEquals("x".repeat(ButtonModel.MAX_PRESET_NAME - 2) + " 2", session.activePreset().name());
+    }
+
+    @Test
     void anIslandIsOnlyKeptOnce() {
         assertEquals(List.of("hub", "garden"),
                 new ShowOn(IslandScope.ONLY_ON, List.of("hub", "garden", "hub")).islands());

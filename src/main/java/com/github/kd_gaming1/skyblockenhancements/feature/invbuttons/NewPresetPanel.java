@@ -61,7 +61,7 @@ final class NewPresetPanel {
                 builder.x,
                 builder.w,
                 Component.literal(unusedName()),
-                32,
+                ButtonModel.MAX_PRESET_NAME,
                 name,
                 "new_preset_name",
                 value -> name = value);

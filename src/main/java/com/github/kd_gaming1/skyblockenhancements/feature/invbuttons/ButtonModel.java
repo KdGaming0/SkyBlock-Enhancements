@@ -20,6 +20,8 @@ public final class ButtonModel {
     static final String BUTTON_ID_PREFIX = "btn_";
     static final String PRESET_ID_PREFIX = "preset_";
 
+    static final int MAX_PRESET_NAME = 32;
+
     public static final int DEFAULT_BUTTON_SIZE = 20;
     public static final int MIN_BUTTON_SIZE = 16;
     public static final int MAX_BUTTON_SIZE = 32;

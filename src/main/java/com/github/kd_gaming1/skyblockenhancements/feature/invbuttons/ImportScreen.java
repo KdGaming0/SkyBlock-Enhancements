@@ -212,6 +212,11 @@ final class ImportScreen extends PickerScreen {
         }
     }
 
+    @Override
+    int maxQueryLength() {
+        return ButtonModel.MAX_PRESET_NAME;
+    }
+
     /** The list does not depend on the name. */
     @Override
     void onTyped() {

@@ -29,7 +29,7 @@ final class InventoryButtonsMod {
     static final String MOD_ID = "inventorybuttons";
     static final String NAME = "Inventory Buttons";
 
-    static final int MAX_NAME_LENGTH = 32;
+    static final int MAX_NAME_LENGTH = ButtonModel.MAX_PRESET_NAME;
     private static final String CURRENT_FILE = "invbuttons.json";
     private static final String PROFILE_EXTENSION = ".json";
 

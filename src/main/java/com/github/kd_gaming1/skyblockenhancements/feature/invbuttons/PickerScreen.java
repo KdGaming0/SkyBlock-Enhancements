@@ -71,6 +71,10 @@ abstract class PickerScreen extends UiScreen {
 
     void addSearchControls(int x, int y) {}
 
+    int maxQueryLength() {
+        return 128;
+    }
+
     /** After {@link #query} changed, which the list usually depends on. */
     void onTyped() {
         rebuildList(false);
@@ -92,7 +96,7 @@ abstract class PickerScreen extends UiScreen {
         int extraW = searchControlsWidth();
         searchField = new UiTextField(
                 x, y, w - (extraW > 0 ? extraW + UiTheme.GAP : 0), UiTheme.CONTROL_H, searchHint, searchHint, true);
-        searchField.setMaxLength(128);
+        searchField.setMaxLength(maxQueryLength());
         searchField.setValue(query);
         searchField.setResponder(value -> {
             query = value;
