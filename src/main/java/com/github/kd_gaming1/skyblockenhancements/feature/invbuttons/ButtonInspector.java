@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonActions.PlaceholderContext;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonEditorSession.DockPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchor;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Anchored;
@@ -229,11 +230,12 @@ final class ButtonInspector {
     private void addTextValue(
             SidebarBuilder builder, ShortcutButton selected, ActionKind kind, String placeholder, String value) {
         ClickTrigger trigger = activeTrigger;
+        int placeholdersX = builder.controlX() + builder.controlW() - SidebarBuilder.CONTROL_H;
         UiTextField[] field = new UiTextField[1];
         field[0] = builder.field(
                 text("action_value"),
                 builder.controlX(),
-                builder.controlW(),
+                placeholdersX - 1 - builder.controlX(),
                 Component.literal(placeholder),
                 kind == ActionKind.RUN_COMMAND ? MAX_CHAT_LENGTH : MAX_TEXT_LENGTH,
                 value,
@@ -248,6 +250,26 @@ final class ButtonInspector {
         if (kind == ActionKind.RUN_COMMAND) {
             screen.completeCommands(field[0]);
         }
+        UiButton[] placeholders = new UiButton[1];
+        placeholders[0] = builder.button(
+                Variant.NEUTRAL, Component.literal("{}"), placeholdersX, SidebarBuilder.CONTROL_H, "placeholders",
+                () -> screen.openActions(placeholders[0], placeholderItems(field[0])));
+    }
+
+    /** Each adds a placeholder where the cursor is, and shows what it would be now. */
+    private List<Item> placeholderItems(UiTextField field) {
+        PlaceholderContext now = PlaceholderContext.current(Minecraft.getInstance());
+        return ButtonActions.PLACEHOLDERS.stream()
+                .map(name -> {
+                    String token = "{" + name + "}";
+                    String value = ButtonActions.placeholderValue(name, now);
+                    Item item = Item.action(Component.literal(token), () -> {
+                        field.insertText(token);
+                        screen.focusWidget(field);
+                    });
+                    return item.withHint(value.isEmpty() ? text("placeholder_empty") : Component.literal(value));
+                })
+                .toList();
     }
 
     private static boolean isUnusable(ActionKind kind, String value) {

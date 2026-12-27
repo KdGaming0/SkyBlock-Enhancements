@@ -15,7 +15,8 @@ final class IconFilter {
     /** Icons under one heading, or without one if {@code group} is null. */
     record Section(Group group, List<IconEntry> entries) {}
 
-    private static final Comparator<IconEntry> BY_NAME = Comparator.comparing(entry -> entry.searchText);
+    private static final Comparator<IconEntry> BY_NAME = 
+            Comparator.comparing((IconEntry entry) -> entry.sortName).thenComparing(entry -> entry.id);
     private static final Comparator<IconEntry> BY_RANK = Comparator.comparingInt(entry -> entry.rank);
 
     /** The ids of the groups to show, or empty for all of them. */
@@ -72,7 +73,7 @@ final class IconFilter {
         shown.retainAll(groups.stream().map(Group::id).toList());
     }
 
-    /** The groups in {@code groups} that have a match, in that order. {@code query} is lowercase. */
+    /** The groups in {@code groups} that have a match: in that order, or the best match first with a query. */
     List<Section> apply(List<IconEntry> entries, List<Group> groups, String query) {
         forgetMissing(groups);
         sort(entries, groups);
@@ -81,22 +82,17 @@ final class IconFilter {
             if (!showsAll() && !isChosen(section.group())) {
                 continue;
             }
-            List<IconEntry> matches = query.isEmpty() ? section.entries() : search(section.entries(), query);
-            if (!matches.isEmpty()) {
-                result.add(new Section(section.group(), matches));
+            if (!section.entries().isEmpty()) {
+                result.add(section);
             }
         }
-        return result;
+        return IconSearch.find(result, query);
     }
 
     /** Frees the icons of the last list. The choices stay. */
     void clearIcons() {
         sortedFrom = null;
         sorted = List.of();
-    }
-
-    static List<IconEntry> search(List<IconEntry> entries, String query) {
-        return entries.stream().filter(entry -> entry.searchText.contains(query)).toList();
     }
 
     private void sort(List<IconEntry> entries, List<Group> groups) {

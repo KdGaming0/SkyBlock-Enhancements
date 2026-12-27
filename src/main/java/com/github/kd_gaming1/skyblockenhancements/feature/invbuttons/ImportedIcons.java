@@ -6,8 +6,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.util.LegacyItemNames;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -111,10 +109,7 @@ record ImportedIcons(
         if (!texture.matches()) {
             return missing(name, null);
         }
-        String hash = texture.group(1);
-        String json = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/" + hash + "\"}}}";
-        return new Icon(
-                new SkullIcon(Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8))), false);
+        return new Icon(new SkullIcon(HeadTexture.ofHash(texture.group(1))), false);
     }
 
     private static String pictureName(String name) {

@@ -844,7 +844,7 @@ public final class IconPickerScreen extends UiScreen {
                     .map(item -> new IconEntry(
                             item.icon().skyblockId(),
                             item.name(),
-                            item.searchText(),
+                            item.name().toLowerCase(Locale.ROOT),
                             item.icon(),
                             item.group().heading(),
                             item.rarityRank()))
@@ -854,11 +854,10 @@ public final class IconPickerScreen extends UiScreen {
     }
 
     private void applyFilter() {
-        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
         List<Section> sections = switch (tab) {
-            case SKYBLOCK -> SKYBLOCK_FILTER.apply(skyblockEntries, groups(), query);
-            case VANILLA -> VANILLA_FILTER.apply(vanilla.entries(), groups(), query);
-            case CUSTOM -> List.of(new Section(null, IconFilter.search(customTab.entries(), query)));
+            case SKYBLOCK -> SKYBLOCK_FILTER.apply(skyblockEntries, groups(), searchQuery);
+            case VANILLA -> VANILLA_FILTER.apply(vanilla.entries(), groups(), searchQuery);
+            case CUSTOM -> IconSearch.find(List.of(new Section(null, customTab.entries())), searchQuery);
         };
         listEmpty = sections.stream().allMatch(section -> section.entries().isEmpty());
         matches = 0;

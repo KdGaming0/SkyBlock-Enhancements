@@ -14,6 +14,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -24,10 +25,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -46,11 +49,16 @@ public final class ButtonRenderer {
     /** Light grey, and colored in code. */
     private static final Identifier COLOR_SPRITE = styleSprite("color/normal");
 
+    /** Left free beside the icon in total, as in a button of the default size. */
+    private static final int ICON_MARGIN = ButtonModel.DEFAULT_BUTTON_SIZE - UiTheme.ICON_SIZE;
     private static final int MAX_TOOLTIP_PREVIEW_LEN = 42;
     private static final ClickTrigger[] CLICK_TRIGGERS = ClickTrigger.values();
 
     private static long cachedTooltipRevision = Long.MIN_VALUE;
-    private static final Map<ShortcutButton, List<Component>> TOOLTIP_CACHE = new IdentityHashMap<>();
+    private static final Map<ShortcutButton, CachedTooltip> TOOLTIP_CACHE = new IdentityHashMap<>();
+
+    /** {@code toggleStates} is what {@link #toggleStates} was for it. */
+    private record CachedTooltip(List<Component> lines, int toggleStates) {}
 
     // Parallel icon cache keyed on the immutable resolved button list + icon cache generation.
     private static long cachedIconsRevision = Long.MIN_VALUE;
@@ -109,11 +117,14 @@ public final class ButtonRenderer {
 
         if (hovered != null) {
             ShortcutButton hoveredBtn = hovered.button();
-            List<Component> lines = TOOLTIP_CACHE.get(hoveredBtn);
-            if (lines == null) {
-                lines = buildTooltip(hoveredBtn, InventoryButtons::resolvePresetDisplayName);
-                TOOLTIP_CACHE.put(hoveredBtn, lines);
+            int toggleStates = toggleStates(hoveredBtn);
+            CachedTooltip tooltip = TOOLTIP_CACHE.get(hoveredBtn);
+            if (tooltip == null || tooltip.toggleStates() != toggleStates) {
+                tooltip = new CachedTooltip(
+                        buildTooltip(hoveredBtn, InventoryButtons::resolvePresetDisplayName), toggleStates);
+                TOOLTIP_CACHE.put(hoveredBtn, tooltip);
             }
+            List<Component> lines = tooltip.lines();
             Component feedback = InventoryButtons.feedbackFor(hoveredBtn.id());
             if (feedback != null) {
                 if (lines != cachedFeedbackBase || feedback != cachedFeedbackLine) {
@@ -159,10 +170,38 @@ public final class ButtonRenderer {
     }
 
     static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
-        icon.draw(
-                graphics,
-                resolved.x() + (resolved.width() - 16) / 2,
-                resolved.y() + (resolved.height() - 16) / 2);
+        int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        float scale = iconScale(Math.min(resolved.width(), resolved.height()), guiScale);
+        if (scale == 1) {
+            icon.draw(
+                    graphics,
+                    resolved.x() + (resolved.width() - UiTheme.ICON_SIZE) / 2,
+                    resolved.y() + (resolved.height() - UiTheme.ICON_SIZE) / 2);
+            return;
+        }
+        float size = UiTheme.ICON_SIZE * scale;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(
+                resolved.x() + centered(resolved.width(), size, guiScale),
+                resolved.y() + centered(resolved.height(), size, guiScale));
+        graphics.pose().scale(scale, scale);
+        icon.draw(graphics, 0, 0);
+        graphics.pose().popMatrix();
+    }
+
+    /**
+     * How much larger than usual the icon of a button this large is. The pixels of an icon stay equally large,
+     * since they get a whole number of the screen's pixels. So how well it fills the button depends on
+     * {@code guiScale}.
+     */
+    static float iconScale(int buttonSize, int guiScale) {
+        int screenPixels = (buttonSize - ICON_MARGIN) * guiScale / UiTheme.ICON_SIZE;
+        return Math.max(guiScale, screenPixels) / (float) guiScale;
+    }
+
+    /** Starts at a whole pixel of the screen too. */
+    private static float centered(int space, float size, int guiScale) {
+        return (float) Math.floor((space - size) / 2 * guiScale) / guiScale;
     }
 
     /** {@code color} is only used by {@link ButtonStyle#COLOR}. */
@@ -250,6 +289,9 @@ public final class ButtonRenderer {
             if (summary == null) {
                 continue;
             }
+            if (action instanceof ToggleSetting(var id)) {
+                summary = withState(summary, ButtonSettings.find(id));
+            }
             if (singleLeftOnly) {
                 lines.add(summary);
             } else {
@@ -262,6 +304,29 @@ public final class ButtonRenderer {
             }
         }
         return List.copyOf(lines);
+    }
+
+    private static Component withState(Component summary, ButtonSettings.Setting setting) {
+        if (setting == null) {
+            return summary;
+        }
+        Component state = setting.isOn()
+                ? CommonComponents.OPTION_ON.copy().withStyle(ChatFormatting.GREEN)
+                : CommonComponents.OPTION_OFF.copy().withStyle(ChatFormatting.RED);
+        return Component.translatable("skyblock_enhancements.invbuttons.tooltip.state", summary, state)
+                .withStyle(ChatFormatting.GRAY);
+    }
+
+    /** Changes when a setting that the button toggles is switched, which other screens can do too. */
+    private static int toggleStates(ShortcutButton button) {
+        int states = 0;
+        for (ButtonAction action : button.actions().values()) {
+            if (action instanceof ToggleSetting(var id)) {
+                ButtonSettings.Setting setting = ButtonSettings.find(id);
+                states = states * 3 + (setting == null ? 0 : setting.isOn() ? 1 : 2);
+            }
+        }
+        return states;
     }
 
     /** What the button does, in full and without colors. Actions that are not filled in are left out. */

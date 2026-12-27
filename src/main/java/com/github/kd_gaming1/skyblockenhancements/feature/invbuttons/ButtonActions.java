@@ -16,6 +16,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -60,6 +61,9 @@ public final class ButtonActions {
             return "x: " + x + ", y: " + y + ", z: " + z;
         }
     }
+
+    /** What can be used in commands, texts and links, in the order it is offered. */
+    static final List<String> PLACEHOLDERS = List.of("player", "island", "coords", "x", "y", "z");
 
     static void execute(Screen screen, ShortcutButton button, ButtonAction action) {
         Minecraft client = Minecraft.getInstance();
@@ -167,7 +171,8 @@ public final class ButtonActions {
         return out.toString();
     }
 
-    private static String placeholderValue(String token, PlaceholderContext ctx) {
+    /** Null if there is no such placeholder. */
+    static String placeholderValue(String token, PlaceholderContext ctx) {
         return switch (token) {
             case "player" -> ctx.player() != null ? ctx.player() : "";
             case "x" -> ctx.x() != null ? ctx.x().toString() : "";

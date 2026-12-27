@@ -58,7 +58,7 @@ record VanillaIcons(List<IconEntry> entries, List<Group> groups) {
                 .getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY)
                 .getString()
                 .toLowerCase(Locale.ROOT);
-        return new IconEntry(id, null, name + " " + id, new VanillaIcon(id), group, rank);
+        return new IconEntry(id, null, name, new VanillaIcon(id), group, rank);
     }
 
     /**

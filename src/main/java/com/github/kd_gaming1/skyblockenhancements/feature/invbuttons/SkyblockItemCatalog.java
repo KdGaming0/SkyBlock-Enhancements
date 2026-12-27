@@ -65,8 +65,8 @@ final class SkyblockItemCatalog {
 
     private static SkyblockItemCatalog instance;
 
-    /** {@code searchText} is lowercase. A lower {@code rarityRank} is a higher rarity. */
-    record Entry(String name, String searchText, SkyblockIcon icon, SkyblockGroup group, int rarityRank) {}
+    /** A lower {@code rarityRank} is a higher rarity. */
+    record Entry(String name, SkyblockIcon icon, SkyblockGroup group, int rarityRank) {}
 
     enum Status {
         /** The list may already have the saved items. */
@@ -820,7 +820,7 @@ final class SkyblockItemCatalog {
                 glowing);
         SkyblockGroup group = SkyblockGroup.of(id, category, tier, hasGenerator, hasFurniture);
         return new Entry(
-                name, (name + " " + id).toLowerCase(Locale.ROOT), icon, group, SkyblockGroup.rarityRank(tier));
+                name, icon, group, SkyblockGroup.rarityRank(tier));
     }
 
     private static String cleanName(String raw) {

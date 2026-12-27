@@ -86,7 +86,6 @@ class SkyblockItemCatalogTest {
         assertEquals(
                 List.of("Alpha Head (Click)", "Boots", "Model", "Nugget", "Zeta Sword"),
                 items.stream().map(Entry::name).toList());
-        assertEquals("alpha head (click) test_head", items.getFirst().searchText());
         assertEquals(
                 new SkyblockIcon("TEST_HEAD", "minecraft:player_head", null, null, "abc", null, false),
                 items.get(0).icon());

@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
@@ -63,5 +64,18 @@ class ButtonIconsTest {
         assertIcon(new VanillaIcon("minecraft:leather_boots", false, 255), true, "leather_boots[dyed_color=255]{a:1}");
         assertNull(ButtonIcons.fromItemText("stone[nope=1]", registries));
         assertNull(ButtonIcons.fromItemText("stone[", registries));
+    }
+
+    @Test
+    void largerButtonsGetLargerIconsWithEvenPixels() {
+        for (int guiScale = 1; guiScale <= 6; guiScale++) {
+            for (int size = ButtonModel.MIN_BUTTON_SIZE; size <= ButtonModel.MAX_BUTTON_SIZE; size++) {
+                float scale = ButtonRenderer.iconScale(size, guiScale);
+                assertEquals(Math.round(scale * guiScale), scale * guiScale, 0.001f);
+                assertTrue(size <= ButtonModel.DEFAULT_BUTTON_SIZE ? scale == 1 : scale * 16 <= size, size + " " + guiScale);
+            }
+        }
+        assertEquals(1.5f, ButtonRenderer.iconScale(32, 2));
+        assertEquals(1.75f, ButtonRenderer.iconScale(32, 4));
     }
 }

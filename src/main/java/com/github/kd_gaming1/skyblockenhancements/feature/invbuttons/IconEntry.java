@@ -19,8 +19,8 @@ final class IconEntry {
     final String id;
     /** Null to use the name of the item. */
     final String name;
-    /** Lowercase, and starts with the name, so it is also used to sort by it. */
-    final String searchText;
+    /** The name in lowercase, to sort by it. */
+    final String sortName;
     final IconSpec icon;
     /** Null if the list has no groups. */
     final Group group;
@@ -28,19 +28,21 @@ final class IconEntry {
     final int rank;
     /** Why this cannot be chosen, or null. */
     private final Component problem;
+    /** Only made for searching. */
+    private IconSearch.Text searchText;
     private UiGraphic preview;
     private Component itemName;
     private long previewGeneration;
 
-    IconEntry(String id, String name, String searchText, IconSpec icon, Group group, int rank) {
-        this(id, name, searchText, icon, group, rank, null);
+    IconEntry(String id, String name, String sortName, IconSpec icon, Group group, int rank) {
+        this(id, name, sortName, icon, group, rank, null);
     }
 
     private IconEntry(
-            String id, String name, String searchText, IconSpec icon, Group group, int rank, Component problem) {
+            String id, String name, String sortName, IconSpec icon, Group group, int rank, Component problem) {
         this.id = id;
         this.name = name;
-        this.searchText = searchText;
+        this.sortName = sortName;
         this.icon = icon;
         this.group = group;
         this.rank = rank;
@@ -57,6 +59,17 @@ final class IconEntry {
         return new IconEntry(
                 "unusable:" + fileName, fileName, fileName.toLowerCase(Locale.ROOT),
                 new VanillaIcon("minecraft:barrier"), null, 0, problem);
+    }
+
+    IconSearch.Text searchText() {
+        if (searchText == null) {
+            // The files have no id, and the ids of the game's own items all start the same.
+            String searchId = icon instanceof CustomImageIcon || problem != null
+                    ? ""
+                    : id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+            searchText = new IconSearch.Text(sortName, searchId);
+        }
+        return searchText;
     }
 
     boolean isListedAsUnusable() {

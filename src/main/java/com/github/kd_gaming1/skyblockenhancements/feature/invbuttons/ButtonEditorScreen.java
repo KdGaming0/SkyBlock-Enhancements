@@ -868,7 +868,7 @@ public final class ButtonEditorScreen extends UiScreen {
         return field;
     }
 
-    private void focusWidget(AbstractWidget control) {
+    void focusWidget(AbstractWidget control) {
         if (control != null && sidebar.children().contains(control)) {
             setFocused(sidebar);
             sidebar.setFocused(control);
