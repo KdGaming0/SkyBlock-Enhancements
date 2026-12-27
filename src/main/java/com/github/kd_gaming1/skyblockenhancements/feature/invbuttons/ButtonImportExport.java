@@ -348,7 +348,7 @@ final class ButtonImportExport {
                 .flatMap(showIn -> showIn.menus().stream())
                 .collect(Collectors.toSet());
         if (menus.size() > MAX_MENUS
-                || menus.stream().filter(MenuTitle::regex).count() > MAX_EXPRESSIONS
+                || menus.stream().filter(MenuTitle::isRegex).count() > MAX_EXPRESSIONS
                 || menus.stream().anyMatch(menu -> menu.text().length() > MAX_EXPRESSION_LENGTH)) {
             throw new ImportException(Problem.TOO_LARGE);
         }

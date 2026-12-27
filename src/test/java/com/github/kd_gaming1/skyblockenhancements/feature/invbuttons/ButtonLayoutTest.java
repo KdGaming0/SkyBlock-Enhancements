@@ -109,7 +109,7 @@ class ButtonLayoutTest {
     @Test
     void menuRulesLookForTheTitleInAnyCaseOrAsARegex() {
         ShowIn onlyStorage = new ShowIn(ScreenScope.ONLY_IN, List.of(
-                MenuTitle.containing("ender chest"), new MenuTitle("^(large|jumbo) backpack", true)));
+                MenuTitle.containing("ender chest"), MenuTitle.matching("^(large|jumbo) backpack")));
         assertTrue(onlyStorage.includes(false, "Ender Chest (3/9)"));
         assertTrue(onlyStorage.includes(false, "Jumbo Backpack (Slot #2)"));
         assertFalse(onlyStorage.includes(false, "Your Jumbo Backpack"));
@@ -120,7 +120,7 @@ class ButtonLayoutTest {
         assertFalse(notStorage.includes(false, "Ender Chest (3/9)"));
         assertTrue(notStorage.includes(false, "Bazaar"));
 
-        ShowIn inventory = new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.containing(ShowIn.INVENTORY_TITLE)));
+        ShowIn inventory = new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.exactly(ShowIn.INVENTORY_TITLE)));
         assertTrue(inventory.includes(true, "Crafting"));
         assertTrue(inventory.includes(false, null)); // The editor's preview of any other menu.
     }
@@ -128,7 +128,7 @@ class ButtonLayoutTest {
     @Test
     void aTitlePickedWithoutItsPageMatchesEveryPage() {
         for (String title : List.of("Auctions (1/2) Search", "Ender Chest (2/9)", "(1/3) Wardrobe")) {
-            MenuTitle picked = MenuTitle.containing(MenuTitle.withoutPage(title));
+            MenuTitle picked = MenuTitle.exactly(MenuTitle.withoutPage(title));
             assertTrue(picked.matches(title), title);
             assertTrue(picked.matches(title.replaceAll("\\d/", "7/")), title);
         }
@@ -137,8 +137,22 @@ class ButtonLayoutTest {
     }
 
     @Test
+    void aPickedMenuIsOnlyThatOne() {
+        MenuTitle chest = MenuTitle.exactly("Chest");
+        assertTrue(chest.matches("chest"));
+        assertFalse(chest.matches("Large Chest"));
+        assertFalse(chest.matches("Ender Chest (1/9)"));
+        assertTrue(MenuTitle.containing("Chest").matches("Ender Chest (1/9)"));
+        assertTrue(MenuTitle.exactly("Ender Chest (1/9)").matches("Ender Chest (1/9)"));
+        assertFalse(MenuTitle.exactly("").matches(""));
+
+        ShowIn inventory = new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.exactly(ShowIn.INVENTORY_TITLE)));
+        assertFalse(inventory.includes(false, "Inventory Backup"));
+    }
+
+    @Test
     void aBrokenRegexMatchesNothing() {
-        MenuTitle broken = new MenuTitle("(Bazaar", true);
+        MenuTitle broken = MenuTitle.matching("(Bazaar");
         assertFalse(broken.isValid());
         assertFalse(broken.matches("(Bazaar"));
         assertTrue(MenuTitle.containing("(Bazaar").matches("Old (Bazaar)"));

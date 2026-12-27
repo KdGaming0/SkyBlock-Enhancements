@@ -97,7 +97,7 @@ class ButtonImportExportTest {
     private static Preset preset() {
         ShortcutButton hub = new ShortcutButton(
                 "a", "Hub ❤", new Anchored(Anchor.BOTTOM_RIGHT, 3, -4, true), 24, new CustomImageIcon("hub.png"),
-                ButtonStyle.COLOR, new ShowIn(ScreenScope.NOT_IN, List.of(new MenuTitle("^Bank", true))),
+                ButtonStyle.COLOR, new ShowIn(ScreenScope.NOT_IN, List.of(MenuTitle.matching("^Bank"))),
                 Map.of(ClickTrigger.LEFT, new RunCommand("/hub"), ClickTrigger.MIDDLE, new OpenUrl("example.com")),
                 0x123456);
         return new Preset("old", "Mine", List.of("garden"), List.of(hub), ButtonStyle.SLOT, 22, 0xABCDEF,
@@ -290,26 +290,26 @@ class ButtonImportExportTest {
 
     @Test
     void regularExpressionsCannotFreezeTheGame() {
-        MenuTitle slow = new MenuTitle("(a+)+(a+)+(a+)+$", true);
+        MenuTitle slow = MenuTitle.matching("(a+)+(a+)+(a+)+$");
 
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertFalse(slow.matches("a".repeat(60) + "!")));
-        assertTrue(new MenuTitle("^bank", true).matches("Bank Account"));
+        assertTrue(MenuTitle.matching("^bank").matches("Bank Account"));
     }
 
     @Test
     void sameSlowExpressionOnlyRunsOncePerTitle() {
-        List<MenuTitle> menus = Collections.nCopies(100_000, new MenuTitle("(.+)+(.+)+!", true));
+        List<MenuTitle> menus = Collections.nCopies(100_000, MenuTitle.matching("(.+)+(.+)+!"));
         ShowIn slow = new ShowIn(ScreenScope.ONLY_IN, menus);
 
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertFalse(slow.includes(true, null)));
-        MenuTitle bank = new MenuTitle("^bank", true);
+        MenuTitle bank = MenuTitle.matching("^bank");
         assertTrue(bank.matches("Bank Account"));
         assertFalse(bank.matches("My Bank"));
         assertTrue(bank.matches("Bank Account"));
     }
 
     private static Preset withExpressions(List<String> expressions) {
-        List<MenuTitle> menus = expressions.stream().map(text -> new MenuTitle(text, true)).toList();
+        List<MenuTitle> menus = expressions.stream().map(text -> MenuTitle.matching(text)).toList();
         return preset().withShowIn(new ShowIn(ScreenScope.ONLY_IN, menus));
     }
 

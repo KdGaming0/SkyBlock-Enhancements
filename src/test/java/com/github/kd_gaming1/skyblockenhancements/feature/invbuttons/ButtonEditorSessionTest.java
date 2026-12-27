@@ -570,6 +570,11 @@ class ButtonEditorSessionTest {
         assertTrue(onlyIn("Bazaar").leavesOutSomeOf(onlyIn("Bazaar", "Wardrobe")));
         assertFalse(onlyIn("Bazaar", "Wardrobe").leavesOutSomeOf(onlyIn("Bazaar")));
 
+        ShowIn exactlyChest = new ShowIn(ScreenScope.ONLY_IN, List.of(ButtonModel.MenuTitle.exactly("Chest")));
+        assertTrue(exactlyChest.leavesOutSomeOf(onlyIn("Chest"))); // Such as Ender Chest.
+        assertFalse(onlyIn("Chest").leavesOutSomeOf(exactlyChest));
+        assertFalse(exactlyChest.leavesOutSomeOf(exactlyChest));
+
         ShowIn notBazaar = new ShowIn(ScreenScope.NOT_IN, onlyIn("Bazaar").menus());
         assertTrue(notBazaar.leavesOutSomeOf(ShowIn.EVERYWHERE));
         assertFalse(notBazaar.leavesOutSomeOf(notBazaar));

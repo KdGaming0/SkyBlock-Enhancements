@@ -99,7 +99,10 @@ class ButtonStoreTest {
                 ButtonStyle.FLAT_DARK,
                 new ShowIn(
                         ScreenScope.ONLY_IN,
-                        List.of(MenuTitle.containing("SkyBlock Menu"), new MenuTitle("^Bazaar", true))),
+                        List.of(
+                                MenuTitle.containing("SkyBlock Menu"),
+                                MenuTitle.exactly("Pets"),
+                                MenuTitle.matching("^Bazaar"))),
                 Map.of(
                         ClickTrigger.LEFT, new RunCommand("/warp hub"),
                         ClickTrigger.RIGHT, new CopyText("https://sky.shiiyu.moe/stats/{player}"),
@@ -410,7 +413,11 @@ class ButtonStoreTest {
     @Test
     void defaultMenusAreSavedAndTakenFromTheButtonsWhenMissing() {
         ShowIn storage = new ShowIn(ScreenScope.NOT_IN, List.of(MenuTitle.containing("Ender Chest")));
-        ShowIn bazaar = new ShowIn(ScreenScope.ONLY_IN, List.of(new MenuTitle("^Bazaar", true)));
+        ShowIn bazaar = new ShowIn(ScreenScope.ONLY_IN, List.of(MenuTitle.matching("^Bazaar")));
+        String saved = "{\"id\":\"p\",\"showIn\":{\"scope\":\"ONLY_IN\",\"menus\":[{\"title\":\"Chest\"}]}}";
+        assertEquals(
+                List.of(MenuTitle.containing("Chest")),
+                ButtonJson.GSON.fromJson(saved, Preset.class).showIn().menus());
         Preset preset = new Preset("p", "P", List.of(), List.of()).withDefaultShowIn(storage).withShowIn(bazaar);
         String json = ButtonJson.GSON.toJson(preset, Preset.class);
         assertEquals(storage, ButtonJson.GSON.fromJson(json, Preset.class).defaultShowIn());
@@ -487,12 +494,12 @@ class ButtonStoreTest {
         assertTrue(plain.matches("storage page"));
         assertFalse(plain.matches("Bazaar"));
 
-        MenuTitle regex = new MenuTitle("^Ender.*\\(\\d+/\\d+\\)$", true);
+        MenuTitle regex = MenuTitle.matching("^Ender.*\\(\\d+/\\d+\\)$");
         assertTrue(regex.isValid());
         assertTrue(regex.matches("Ender Chest (2/9)"));
         assertFalse(regex.matches("Bazaar (2/9)"));
 
-        MenuTitle broken = new MenuTitle("[unclosed", true);
+        MenuTitle broken = MenuTitle.matching("[unclosed");
         assertFalse(broken.isValid());
         assertFalse(broken.matches("[unclosed"));
     }

@@ -35,7 +35,11 @@ final class MenuPickerScreen extends PickerScreen {
     }
 
     static Component label(MenuTitle menu) {
-        return menu.regex() ? text("menus.regex_entry", menu.text()) : Component.literal(menu.text());
+        return switch (menu.match()) {
+            case EXACT -> Component.literal(menu.text());
+            case CONTAINS -> text("menus.contains_entry", menu.text());
+            case REGEX -> text("menus.regex_entry", menu.text());
+        };
     }
 
     @Override
@@ -57,7 +61,7 @@ final class MenuPickerScreen extends PickerScreen {
     }
 
     private MenuTitle typed() {
-        return new MenuTitle(query, regex);
+        return regex ? MenuTitle.matching(query) : MenuTitle.containing(query);
     }
 
     @Override
@@ -70,19 +74,19 @@ final class MenuPickerScreen extends PickerScreen {
                 .filter(menu -> !searching || typed.matches(menu.text()))
                 .toList();
         List<MenuTitle> recent = new ArrayList<>();
-        MenuTitle inventory = MenuTitle.containing(ShowIn.INVENTORY_TITLE);
+        MenuTitle inventory = MenuTitle.exactly(ShowIn.INVENTORY_TITLE);
         if (!searching || typed.matches(inventory.text())) {
             recent.add(inventory);
         }
         for (String title : RecentMenus.recent()) {
             // The full title is what a regular expression sees in-game.
             if (!searching || typed.matches(title)) {
-                recent.add(MenuTitle.containing(MenuTitle.withoutPage(title)));
+                recent.add(MenuTitle.exactly(MenuTitle.withoutPage(title)));
             }
         }
         recent.removeAll(listedFirst);
 
-        if (typed.isValid() && !listedFirst.contains(typed) && !recent.contains(typed)) {
+        if (typed.isValid() && !listedFirst.contains(typed)) {
             addRow(newRow(UiOptionRow.HEIGHT, text(regex ? "menus.add_regex" : "menus.add_text", typed.text()),
                     Component.empty(), false, _ -> addTyped()).asAdd());
             addGap();

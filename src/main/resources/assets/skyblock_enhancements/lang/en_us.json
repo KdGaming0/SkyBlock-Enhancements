@@ -258,6 +258,7 @@
   "skyblock_enhancements.invbuttons.picker.menus.recent": "Recently opened",
   "skyblock_enhancements.invbuttons.picker.menus.add_text": "Any menu with \"%s\"",
   "skyblock_enhancements.invbuttons.picker.menus.add_regex": "Titles matching %s",
+  "skyblock_enhancements.invbuttons.picker.menus.contains_entry": "Contains \"%s\"",
   "skyblock_enhancements.invbuttons.picker.menus.regex_entry": "Regex: %s",
   "skyblock_enhancements.invbuttons.picker.menus.regex_tip": "Regular expression. Matches any part of the title and ignores case. Use ^ and $ for the start and end, and | for \"or\".",
   "skyblock_enhancements.invbuttons.picker.menus.invalid_regex": "This regular expression has a mistake in it.",

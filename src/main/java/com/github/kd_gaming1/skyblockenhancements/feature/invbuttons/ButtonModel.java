@@ -74,18 +74,35 @@ public final class ButtonModel {
 
     // ── Menus ──────────────────────────────────────────────────────────────────
 
-    /**
-     * Matches menus with {@code text} anywhere in their title, with or without its page number and ignoring
-     * case, or as a regular expression.
-     */
-    public record MenuTitle(String text, boolean regex) {
+    public enum TitleMatch {
+        /** The whole title. */
+        EXACT,
+        /** Anywhere in the title. */
+        CONTAINS,
+        REGEX
+    }
+
+    /** Matches menus by their title, ignoring case. Except for expressions, its page number can be left out. */
+    public record MenuTitle(String text, TitleMatch match) {
 
         public MenuTitle {
             text = text != null ? text.trim() : "";
         }
 
+        public static MenuTitle exactly(String text) {
+            return new MenuTitle(text, TitleMatch.EXACT);
+        }
+
         public static MenuTitle containing(String text) {
-            return new MenuTitle(text, false);
+            return new MenuTitle(text, TitleMatch.CONTAINS);
+        }
+
+        public static MenuTitle matching(String regex) {
+            return new MenuTitle(regex, TitleMatch.REGEX);
+        }
+
+        public boolean isRegex() {
+            return match == TitleMatch.REGEX;
         }
 
         /**
@@ -186,7 +203,7 @@ public final class ButtonModel {
 
         /** False for a regular expression with a mistake in it, which matches nothing. */
         public boolean isValid() {
-            return !text.isEmpty() && (!regex || MenuRegex.of(text).isValid());
+            return !text.isEmpty() && (!isRegex() || MenuRegex.of(text).isValid());
         }
 
         public boolean matches(String title) {
@@ -198,16 +215,20 @@ public final class ButtonModel {
             if (text.isEmpty()) {
                 return false;
             }
-            if (!regex) {
-                if (containsIgnoreCase(title, text)) {
-                    return true;
-                }
-                if (preStripped != null) {
-                    return preStripped != title && containsIgnoreCase(preStripped, text);
-                }
-                return hasPageCandidate(title) && containsIgnoreCase(withoutPage(title), text);
+            if (isRegex()) {
+                return MenuRegex.of(text).matches(title);
             }
-            return MenuRegex.of(text).matches(title);
+            if (matchesText(title)) {
+                return true;
+            }
+            if (preStripped != null) {
+                return preStripped != title && matchesText(preStripped);
+            }
+            return hasPageCandidate(title) && matchesText(withoutPage(title));
+        }
+
+        private boolean matchesText(String title) {
+            return match == TitleMatch.EXACT ? title.equalsIgnoreCase(text) : containsIgnoreCase(title, text);
         }
 
         static boolean hasPageCandidate(String title) {
@@ -287,8 +308,19 @@ public final class ButtonModel {
                 return true;
             }
             return Stream.concat(menus.stream(), other.menus.stream())
-                    .filter(menu -> !menu.regex() && !menu.text().equalsIgnoreCase(INVENTORY_TITLE))
-                    .anyMatch(menu -> other.includes(false, menu.text()) && !includes(false, menu.text()));
+                    .filter(menu -> !menu.isRegex() && !menu.text().equalsIgnoreCase(INVENTORY_TITLE))
+                    .anyMatch(menu -> other.includes(false, menu.text())
+                            && (!includes(false, menu.text()) || other.includesMoreWith(menu, this)));
+        }
+
+        /** Whether {@code menu} stands for any title with its text in it, but {@code limit} only has that title. */
+        private boolean includesMoreWith(MenuTitle menu, ShowIn limit) {
+            return scope == ScreenScope.ONLY_IN
+                    && limit.scope == ScreenScope.ONLY_IN
+                    && menu.match() == TitleMatch.CONTAINS
+                    && menus.contains(menu)
+                    && limit.menus.stream()
+                            .noneMatch(other -> other.match() != TitleMatch.EXACT && other.matches(menu.text()));
         }
 
         /** Whether it includes menus that are not in {@link #menus}, other than the player's inventory. */
@@ -301,7 +333,7 @@ public final class ButtonModel {
             boolean checkedPage = false;
             for (int i = 0, size = menus.size(); i < size; i++) {
                 MenuTitle menu = menus.get(i);
-                if (!menu.regex() && !checkedPage) {
+                if (!menu.isRegex() && !checkedPage) {
                     checkedPage = true;
                     stripped = MenuTitle.hasPageCandidate(name) ? MenuTitle.withoutPage(name) : name;
                 }

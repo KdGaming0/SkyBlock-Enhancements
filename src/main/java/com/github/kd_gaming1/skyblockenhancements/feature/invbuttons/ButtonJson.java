@@ -26,6 +26,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.TitleMatch;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
@@ -436,7 +437,10 @@ public final class ButtonJson {
             JsonArray menus = new JsonArray();
             for (MenuTitle menu : showIn.menus()) {
                 JsonObject entry = new JsonObject();
-                entry.addProperty(menu.regex() ? "regex" : "title", menu.text());
+                entry.addProperty(menu.isRegex() ? "regex" : "title", menu.text());
+                if (menu.match() == TitleMatch.EXACT) {
+                    entry.addProperty("exact", true);
+                }
                 menus.add(entry);
             }
             obj.add("menus", menus);
@@ -449,9 +453,14 @@ public final class ButtonJson {
             for (JsonElement el : array) {
                 if (el instanceof JsonObject entry) {
                     String regex = getString(entry, "regex", null);
-                    menus.add(regex != null
-                            ? new MenuTitle(regex, true)
-                            : MenuTitle.containing(getString(entry, "title", "")));
+                    if (regex != null) {
+                        menus.add(MenuTitle.matching(regex));
+                    } else {
+                        // Without "exact", as before there was such a thing, the text can be anywhere.
+                        menus.add(new MenuTitle(
+                                getString(entry, "title", ""),
+                                getBoolean(entry, "exact", false) ? TitleMatch.EXACT : TitleMatch.CONTAINS));
+                    }
                 }
             }
         }
