@@ -529,6 +529,22 @@ class ButtonEditorSessionTest {
     }
 
     @Test
+    void knowsWhichButtonsNoMenuShows() {
+        ButtonEditorSession session = newSession();
+        ShowIn nowhere = new ShowIn(ScreenScope.ONLY_IN, List.of());
+        assertTrue(session.activePreset().isShownInAnyMenu(session.selected()));
+
+        session.editSelected(button -> button.withShowIn(nowhere));
+        assertFalse(session.activePreset().isShownInAnyMenu(session.selected()));
+        assertFalse(session.isSelectedHiddenByPreset()); // It is the button itself.
+
+        session.editSelected(button -> button.withShowIn(ShowIn.EVERYWHERE));
+        session.setPresetShowIn(nowhere);
+        assertFalse(session.activePreset().isShownInAnyMenu(session.selected()));
+        assertTrue(session.isSelectedHiddenByPreset());
+    }
+
+    @Test
     void anIslandIsOnlyKeptOnce() {
         assertEquals(List.of("hub", "garden"),
                 new ShowOn(IslandScope.ONLY_ON, List.of("hub", "garden", "hub")).islands());

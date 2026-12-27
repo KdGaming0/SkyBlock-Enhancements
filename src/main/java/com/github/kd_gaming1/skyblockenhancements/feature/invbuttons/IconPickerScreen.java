@@ -70,6 +70,7 @@ public final class IconPickerScreen extends UiScreen {
     private static final Component[] MSG_LOAD_FAILED = {text("load_failed"), text("load_failed.hint")};
     private static final Component[] MSG_LOADING_LIST = {text("loading_list")};
     private static final Component[] MSG_NO_MATCHES = {text("no_matches")};
+    private static final Component[] MSG_NO_MATCHES_CUSTOM = {text("no_matches.custom")};
     private static final Component[] MSG_NO_MATCHES_HIDDEN = {text("no_matches"), text("no_matches.hidden")};
     private static final Component NEEDS_PACK_LINE = text("needs_pack").copy().withStyle(ChatFormatting.GRAY);
 
@@ -95,6 +96,8 @@ public final class IconPickerScreen extends UiScreen {
     /** Whether the result of the refresh button is shown. */
     private boolean refreshed;
     private int matches;
+    /** Unlike {@link #matches}, this counts files that cannot be used. */
+    private boolean listEmpty;
     private Component info = Component.empty();
     private long iconGeneration = ButtonIcons.getCacheGeneration();
 
@@ -486,7 +489,7 @@ public final class IconPickerScreen extends UiScreen {
         glintButton.setSelected(isItem && glint);
         boolean dyeable = isDyeable();
         dyeButton.active = dyeable;
-        if (dyeColor != null) {
+        if (dyeable && dyeColor != null) {
             dyeButton.withColor(dyeColor);
         } else {
             dyeButton.withoutColor(text("no_dye"));
@@ -566,8 +569,8 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (tab == Tab.CUSTOM && customTab.entries().isEmpty()) {
-            renderMessage(graphics, MSG_DROP_FILES);
+        if (tab == Tab.CUSTOM && (customTab.entries().isEmpty() || listEmpty)) {
+            renderMessage(graphics, customTab.entries().isEmpty() ? MSG_DROP_FILES : MSG_NO_MATCHES_CUSTOM);
         }
         if (tab == Tab.SKYBLOCK && catalog.items().isEmpty()) {
             if (catalog.status() == SkyblockItemCatalog.Status.FAILED) {
@@ -857,6 +860,7 @@ public final class IconPickerScreen extends UiScreen {
             case VANILLA -> VANILLA_FILTER.apply(vanilla.entries(), groups(), query);
             case CUSTOM -> List.of(new Section(null, IconFilter.search(customTab.entries(), query)));
         };
+        listEmpty = sections.stream().allMatch(section -> section.entries().isEmpty());
         matches = 0;
         for (Section section : sections) {
             for (IconEntry entry : section.entries()) {

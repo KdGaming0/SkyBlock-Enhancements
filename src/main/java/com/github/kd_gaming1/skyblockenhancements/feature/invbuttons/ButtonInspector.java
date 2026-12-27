@@ -431,7 +431,8 @@ final class ButtonInspector {
         if (supported && kindOf(current) == kind) {
             return;
         }
-        String key = selected.id() + ":" + activeTrigger + ":";
+        // Buttons of different presets can have the same id, such as those of a copy.
+        String key = session.activePreset().id() + ":" + selected.id() + ":" + activeTrigger + ":";
         if (current != null && supported) {
             replacedActions.put(key + kindOf(current), current);
         }

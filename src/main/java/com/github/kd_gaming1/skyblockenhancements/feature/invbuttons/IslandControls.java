@@ -165,7 +165,8 @@ final class IslandControls {
                         builder.controlX(),
                         builder.controlW(),
                         tip,
-                        () -> screen.openChecklist(button[0], () -> offered.stream().map(itemFor).toList()))
+                        () -> screen.openChecklist(
+                                tip, button[0], () -> offered.stream().map(itemFor).toList()))
                 .asDropdown();
         builder.nextRow();
     }

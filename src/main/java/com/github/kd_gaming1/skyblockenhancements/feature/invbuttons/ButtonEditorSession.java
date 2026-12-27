@@ -236,8 +236,8 @@ final class ButtonEditorSession {
     boolean isSelectedHiddenByPreset() {
         ShortcutButton selected = selected();
         return selected != null
-                && !activePreset().shows(selected, true, null)
-                && !activePreset().shows(selected, false, null);
+                && !selected.showIn().isNowhere()
+                && !activePreset().isShownInAnyMenu(selected);
     }
 
     /** Buttons with menus of their own keep them. */

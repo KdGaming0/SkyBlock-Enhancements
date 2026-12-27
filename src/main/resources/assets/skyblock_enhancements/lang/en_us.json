@@ -553,6 +553,7 @@
   "skyblock_enhancements.invbuttons.icon_picker.tip.groups": "Choose which groups are shown",
   "skyblock_enhancements.invbuttons.icon_picker.tip.sort": "The order within each group",
   "skyblock_enhancements.invbuttons.icon_picker.no_matches": "No items found",
+  "skyblock_enhancements.invbuttons.icon_picker.no_matches.custom": "No icons found",
   "skyblock_enhancements.invbuttons.icon_picker.no_matches.hidden": "Some groups are hidden",
   "skyblock_enhancements.invbuttons.icon_group.weapons": "Weapons",
   "skyblock_enhancements.invbuttons.icon_group.armor": "Armor",

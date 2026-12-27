@@ -9,6 +9,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiColorPicker;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
@@ -188,6 +189,7 @@ public final class ButtonEditorScreen extends UiScreen {
     @Override
     public void tick() {
         super.tick();
+        presetPanel.tick();
         if (iconGeneration != ButtonIcons.getCacheGeneration() && !canvas.isDragging() && !isPopupOpen()) {
             iconGeneration = ButtonIcons.getCacheGeneration();
             refresh(true);
@@ -226,12 +228,18 @@ public final class ButtonEditorScreen extends UiScreen {
         open.run();
     }
 
-    /** For choosing several things, see {@link UiPopupMenu#openChecklist}. The result shows once it closes. */
-    void openChecklist(AbstractWidget anchor, Supplier<List<Item>> items) {
-        showPopup(() -> {
-            popup.openChecklist(font, anchor, items, width, height);
-            checklistOpen = true;
-        });
+    /**
+     * For choosing several things, see {@link UiPopupMenu#openChecklist}. The result shows once it closes.
+     * {@code key} is that of the button {@code anchor}. Closing replaces it, so opening again presses the new one.
+     */
+    void openChecklist(String key, AbstractWidget anchor, Supplier<List<Item>> items) {
+        popup.openChecklist(font, anchor, items, width, height);
+        checklistOpen = true;
+        reopenPopup = () -> {
+            if (controls.find(key) instanceof UiButton button) {
+                button.press();
+            }
+        };
     }
 
     /** Suggests commands while typing in this field of the sidebar. */

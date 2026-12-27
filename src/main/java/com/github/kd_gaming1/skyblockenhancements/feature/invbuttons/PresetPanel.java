@@ -29,6 +29,8 @@ import net.minecraft.network.chat.Component;
  */
 final class PresetPanel {
 
+    private static final int EXPORTED_TICKS = 30;
+
     private final ButtonEditorScreen screen;
     private final ButtonEditorSession session;
     private final List<InventoryButtonsMod.Layout> otherLayouts =
@@ -38,6 +40,9 @@ final class PresetPanel {
     private final Map<UiListRow, String> rows = new LinkedHashMap<>();
 
     private UiTextField nameField;
+    private UiButton exportButton;
+    /** How long the export button still says that it worked. */
+    private int exportedTicks;
 
     PresetPanel(ButtonEditorScreen screen, ButtonEditorSession session) {
         this.screen = screen;
@@ -46,6 +51,14 @@ final class PresetPanel {
 
     void clear() {
         rows.clear();
+        exportButton = null;
+        exportedTicks = 0;
+    }
+
+    void tick() {
+        if (exportedTicks > 0 && --exportedTicks == 0) {
+            exportButton.setMessage(text("export"));
+        }
     }
 
     /** The button whose list entry is under the mouse, or null. */
@@ -131,13 +144,13 @@ final class PresetPanel {
         builder.button(Variant.NEUTRAL, text("duplicate"), builder.x, w, "preset_action.duplicate", () -> screen.edit(
                 () -> session.duplicateActivePreset(
                         text("preset_copy", session.activePreset().name()).getString())));
-        UiButton[] exportButton = new UiButton[1];
-        exportButton[0] = builder.button(
+        exportButton = builder.button(
                 Variant.NEUTRAL, text("export"), builder.x + w + 2, w, "preset_action.export", () -> {
                     screen.exportPreset();
-                    exportButton[0].setMessage(text("exported"));
+                    exportButton.setMessage(text("exported"));
+                    exportedTicks = EXPORTED_TICKS;
                 });
-        exportButton[0].active = !active.buttons().isEmpty();
+        exportButton.active = !active.buttons().isEmpty();
         builder.button(Variant.DANGER, text("delete"), deleteX, w, "preset_action.delete", screen::deletePreset)
                 .active = session.data().presets().size() > 1;
         builder.nextRow();
@@ -230,9 +243,13 @@ final class PresetPanel {
     /** The edge of a docked button, and whether it is hidden in some menus or on some islands, or everywhere. */
     private Component info(ShortcutButton button) {
         ScreenScope menus = button.showIn().scope();
-        boolean everywhere = menus == ScreenScope.ALL_CONTAINERS && button.islands().scope() == IslandScope.ALL;
+        boolean hidden =
+                !session.isShownOnAnyIsland(button) || !session.activePreset().isShownInAnyMenu(button);
+        boolean everywhere = !hidden
+                && menus == ScreenScope.ALL_CONTAINERS
+                && button.islands().scope() == IslandScope.ALL;
         String key = "scope_info.";
-        if (!session.isShownOnAnyIsland(button)) {
+        if (hidden) {
             key += "hidden";
         } else if (menus == ScreenScope.ALL_CONTAINERS) {
             key += "some_islands";

@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import java.util.List;
@@ -207,7 +208,9 @@ public final class UiSuggestionList {
             close();
             return false;
         }
-        take(index);
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            take(index);
+        }
         return true;
     }
 

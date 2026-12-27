@@ -269,6 +269,11 @@ public final class ButtonModel {
             };
         }
 
+        /** Whether no menu was chosen, although it is only shown in chosen ones. */
+        public boolean isNowhere() {
+            return scope == ScreenScope.ONLY_IN && menus.isEmpty();
+        }
+
         private boolean matchesAny(String name) {
             String stripped = null;
             boolean checkedPage = false;
@@ -729,6 +734,13 @@ public final class ButtonModel {
         /** Whether the preset and the button together allow this menu. See {@link ShowIn#includes}. */
         public boolean shows(ShortcutButton button, boolean playerInventory, String title) {
             return showIn.includes(playerInventory, title) && button.showIn().includes(playerInventory, title);
+        }
+
+        /** False if the menus of the preset and the button leave none to show it in. */
+        public boolean isShownInAnyMenu(ShortcutButton button) {
+            return !showIn.isNowhere()
+                    && !button.showIn().isNowhere()
+                    && (shows(button, true, null) || shows(button, false, null));
         }
 
         public Preset withButtons(List<ShortcutButton> buttons) {

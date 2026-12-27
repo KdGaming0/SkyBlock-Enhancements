@@ -220,9 +220,14 @@ public final class UiButton extends UiWidget {
         }
     }
 
+    /** Does what a click does, without the sound. */
+    public void press() {
+        onPress.run();
+    }
+
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
-        onPress.run();
+        press();
     }
 
     @Override
