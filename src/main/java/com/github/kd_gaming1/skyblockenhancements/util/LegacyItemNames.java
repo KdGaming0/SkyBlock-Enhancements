@@ -120,6 +120,11 @@ public final class LegacyItemNames {
         if (id == null) {
             id = NAMESPACE + toMinecraftName(material);
         }
+        return upgradeId(id, variant);
+    }
+
+    /** The current id of one that Minecraft itself used before 1.13, such as {@code minecraft:skull} and 3. */
+    public static String upgradeId(String id, int variant) {
         String upgraded = ItemStackTheFlatteningFix.updateItem(id, variant);
         return upgraded != null ? withLaterName(upgraded) : id;
     }

@@ -102,10 +102,10 @@ final class ButtonImportExport {
      * {@code preset} has the id it was shared with, which buttons of other presets may switch to, or a new one
      * if it is from another mod. {@code name} is the one it was shared with, or null.
      * {@code replacedIcons} has the ids of the buttons that had to get another icon, and
-     * {@code maybeSkyblockIcons} is true if some of those could be SkyBlock items that were not found.
+     * {@code unknownItems} the names of those that could be SkyBlock items that are not loaded yet.
      */
     record Result(
-            Source source, String name, Preset preset, Set<String> replacedIcons, boolean maybeSkyblockIcons) {}
+            Source source, String name, Preset preset, Set<String> replacedIcons, Set<String> unknownItems) {}
 
     private ButtonImportExport() {}
 
@@ -326,7 +326,7 @@ final class ButtonImportExport {
         }
         checkCount(preset.buttons().size());
         checkExpressions(preset);
-        return new Result(Source.SBE, preset.name(), preset, Set.of(), false);
+        return new Result(Source.SBE, preset.name(), preset, Set.of(), Set.of());
     }
 
     private static void checkCount(int buttons) throws ImportException {
@@ -384,7 +384,7 @@ final class ButtonImportExport {
         Source source = detectSource(entries);
         List<ShortcutButton> buttons = new ArrayList<>();
         Set<String> replacedIcons = new HashSet<>();
-        boolean maybeSkyblockIcons = false;
+        Set<String> unknownItems = new HashSet<>();
         for (int i = 0; i < entries.size(); i++) {
             String id = ButtonModel.BUTTON_ID_PREFIX + (i + 1);
             JsonObject entry = entries.get(i);
@@ -392,12 +392,14 @@ final class ButtonImportExport {
             if (icon.replaced()) {
                 replacedIcons.add(id);
             }
-            maybeSkyblockIcons |= icon.maybeSkyblock();
+            if (icon.unknownItem() != null) {
+                unknownItems.add(icon.unknownItem());
+            }
             buttons.add(convert(id, entry, source, icon));
         }
         String presetId = ButtonModel.newId(ButtonModel.PRESET_ID_PREFIX);
         Preset preset = new Preset(presetId, presetId, List.of(), buttons);
-        return new Result(source, null, preset, Set.copyOf(replacedIcons), maybeSkyblockIcons);
+        return new Result(source, null, preset, Set.copyOf(replacedIcons), Set.copyOf(unknownItems));
     }
 
     /** NEU and Firmament put each button in a text of its own. Null if it is not one. */

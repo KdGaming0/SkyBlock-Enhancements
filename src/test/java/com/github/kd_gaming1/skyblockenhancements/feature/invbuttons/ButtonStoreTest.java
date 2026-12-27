@@ -17,8 +17,10 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.DockEdge;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Docked;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MissingIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
@@ -78,6 +80,12 @@ class ButtonStoreTest {
     }
 
     @Test
+    void savesTheNamesOfMissingIcons() {
+        IconSpec icon = new MissingIcon("BEE;4");
+        assertEquals(icon, ButtonJson.GSON.fromJson(ButtonJson.GSON.toJson(icon, IconSpec.class), IconSpec.class));
+    }
+
+    @Test
     void saveLoadRoundTripPreservesAllFields() throws IOException {
         Path file = tempDir.resolve("inventory_buttons.json");
 
@@ -103,7 +111,7 @@ class ButtonStoreTest {
                 "Hyperion",
                 new Docked(DockEdge.LEFT, 1, 2, -4, 6),
                 20,
-                new SkyblockIcon("HYPERION", "minecraft:iron_sword", "hypixel_skyblock:hyperion", 7, null, null, true),
+                new SkyblockIcon("HYPERION", "minecraft:iron_sword", "hypixel_skyblock:hyperion", 7.5f, null, null, true),
                 ButtonStyle.TRANSPARENT,
                 ShowIn.EVERYWHERE,
                 Map.of(ClickTrigger.LEFT, new OpenScreen("editor")));

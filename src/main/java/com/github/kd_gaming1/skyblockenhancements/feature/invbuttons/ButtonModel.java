@@ -355,7 +355,7 @@ public final class ButtonModel {
 
     // ── Icons ──────────────────────────────────────────────────────────────────
 
-    public sealed interface IconSpec permits VanillaIcon, SkyblockIcon, SkullIcon, CustomImageIcon, UnknownIcon {}
+    public sealed interface IconSpec permits VanillaIcon, SkyblockIcon, SkullIcon, CustomImageIcon, MissingIcon, UnknownIcon {}
 
     public record VanillaIcon(String itemId, boolean glint, Integer dyeColor) implements IconSpec {
 
@@ -375,7 +375,7 @@ public final class ButtonModel {
             String skyblockId,
             String itemId,
             String itemModel,
-            Integer customModelData,
+            Float customModelData,
             String skullTexture,
             Integer dyeColor,
             boolean glint) implements IconSpec {
@@ -394,6 +394,13 @@ public final class ButtonModel {
     public record CustomImageIcon(String fileName) implements IconSpec {
         public CustomImageIcon {
             fileName = fileName != null ? fileName : "";
+        }
+    }
+
+    /** An icon of another mod that was not found. It keeps the name, so that it can still be found later. */
+    public record MissingIcon(String name) implements IconSpec {
+        public MissingIcon {
+            name = name != null ? name : "";
         }
     }
 

@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImpor
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonImportExport.Result;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MissingIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
@@ -57,6 +58,9 @@ final class ImportScreen extends PickerScreen {
     /** The SkyBlock items that {@link #result} was read with. */
     private List<SkyblockItemCatalog.Entry> items = List.of();
     private Map<String, SkyblockIcon> iconsById = Map.of();
+    /** The items that only NEU and Firmament have, and how many of its lookups {@link #result} was read with. */
+    private NeuItemIcons neuIcons = NeuItemIcons.create();
+    private int neuLookups;
     /** Only for {@link #iconGeneration}, since the textures of older ones may be gone. */
     private final Map<IconSpec, UiGraphic> localIcons = new HashMap<>();
     private long iconGeneration = ButtonIcons.getCacheGeneration();
@@ -99,6 +103,7 @@ final class ImportScreen extends PickerScreen {
         String text = Minecraft.getInstance().keyboardHandler.getClipboard();
         reader = icons -> ButtonImportExport.parseAll(text, icons);
         result = null;
+        neuIcons = NeuItemIcons.create(); // Tries again what could not be downloaded.
         read();
         query = nameOf(result);
     }
@@ -127,6 +132,12 @@ final class ImportScreen extends PickerScreen {
         rebuildList(true);
     }
 
+    private void retry() {
+        neuIcons.forgetFailed();
+        updateWaiting();
+        rebuildList(true);
+    }
+
     private void read() {
         SkyblockItemCatalog catalog = SkyblockItemCatalog.get();
         if (catalog.items() != items) {
@@ -134,11 +145,13 @@ final class ImportScreen extends PickerScreen {
             iconsById = new HashMap<>();
             items.forEach(item -> iconsById.put(item.icon().skyblockId(), item.icon()));
         }
+        neuLookups = neuIcons.finishedLookups();
         // The same text gives the same presets again. An immutable list cannot be searched for null.
         int chosen = result != null ? Math.max(0, results.indexOf(result)) : 0;
         problem = null;
         try {
-            results = reader.read(new ImportedIcons(SkyblockItemCatalog::isMinecraftItem, iconsById::get));
+            results = reader.read(new ImportedIcons(
+                    SkyblockItemCatalog::isMinecraftItem, iconsById::get, neuIcons::get, ButtonIcons::fromItemText));
             result = results.get(Math.min(chosen, results.size() - 1));
         } catch (ImportException e) {
             results = List.of();
@@ -149,30 +162,38 @@ final class ImportScreen extends PickerScreen {
     }
 
     private void updateWaiting() {
-        if (maybeHasSkyblockIcons()) {
+        if (hasUnknownItems()) {
             SkyblockItemCatalog.get().ensureLoaded();
+            if (!isLoadingItems()) { // Hypixel has most of them, in one file.
+                neuIcons.lookUp(result.unknownItems());
+            }
         }
-        waiting = isLoadingItems();
+        waiting = isLoadingIcons();
     }
 
-    private boolean maybeHasSkyblockIcons() {
-        return result != null && result.maybeSkyblockIcons();
+    private boolean hasUnknownItems() {
+        return result != null && !result.unknownItems().isEmpty();
+    }
+
+    private boolean isLoadingIcons() {
+        return isLoadingItems() || (hasUnknownItems() && neuIcons.isLoading());
     }
 
     /** The saved items are good enough while it checks for newer ones. */
     private boolean isLoadingItems() {
         SkyblockItemCatalog catalog = SkyblockItemCatalog.get();
-        return maybeHasSkyblockIcons() && catalog.items().isEmpty() && catalog.status() == Status.LOADING;
+        return hasUnknownItems() && catalog.items().isEmpty() && catalog.status() == Status.LOADING;
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (maybeHasSkyblockIcons() && SkyblockItemCatalog.get().items() != items) {
+        if (hasUnknownItems()
+                && (SkyblockItemCatalog.get().items() != items || neuIcons.finishedLookups() != neuLookups)) {
             read();
             rebuildList(true);
-        } else if (waiting != isLoadingItems()) {
-            waiting = !waiting;
+        } else if (waiting != isLoadingIcons()) {
+            updateWaiting();
             rebuildList(true);
         } else if (iconGeneration != ButtonIcons.getCacheGeneration()) {
             rebuildList(true);
@@ -228,6 +249,9 @@ final class ImportScreen extends PickerScreen {
         }
         if (waiting) {
             addHint(text("import.loading"));
+        } else if (neuIcons.hasFailed(result.unknownItems())) {
+            addHint(text("import.icons_failed"));
+            addButton(text("import.retry"), this::retry);
         }
         if (hasOnlyTakenIslands.test(result.preset())) {
             addHint(text("import.islands_taken"));
@@ -254,13 +278,20 @@ final class ImportScreen extends PickerScreen {
         if (!label.isEmpty()) {
             tip.append(label).append("\n");
         }
-        row.setTooltip(Tooltip.create(tip.append(action)));
+        tip.append(action);
+        if (!waiting && button.icon() instanceof MissingIcon(var name)) {
+            tip.append("\n").append(text("import.icon_name", ButtonRenderer.shorten(name)));
+        }
+        row.setTooltip(Tooltip.create(tip));
         row.active = false; // Only there to read.
     }
 
     private Component iconInfo(ShortcutButton button) {
         if (button.icon() instanceof CustomImageIcon(var fileName) && CustomIcons.get(fileName) == null) {
             return text("import.picture_missing");
+        }
+        if (!waiting && button.icon() instanceof MissingIcon) {
+            return text("import.icon_missing");
         }
         return !waiting && result.replacedIcons().contains(button.id())
                 ? text("import.icon_replaced")

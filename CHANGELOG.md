@@ -19,6 +19,7 @@ SkyBlock Enhancements 2.1 introduces **Inventory Buttons** — customizable shor
 - **Rich Icon Picker:** Choose from **SkyBlock items** (via Hypixel's public item list), **Vanilla items**, **Custom PNG images** (drag-and-drop or icons folder), **Base64 player heads**, or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
 - **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, auto-switch presets by **SkyBlock island**, and limit presets or individual buttons to specific SkyBlock islands or container menus (by title, recent menus, or regular expression).
 - **Import, Export & Automatic Migration:** Share presets via `SBEBTN` codes, or import codes and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a pre-import action preview. Existing layouts and profiles from the **Inventory Buttons** mod are automatically imported on first start.
+- **Matching Icons for Imported Buttons:** Buttons imported from **Firmament** and **NEU** now keep their icons, including pets, enchanted books, NPCs, mobs, and custom heads. Icons that still cannot be found are marked in the import preview, which also has a **Try again** button if a download fails.
 
 ### **Performance & Reliability**
 - **Background Loading:** Per-profile slot lock files and the SkyBlock item catalog now load in the background (slots remain safely protected from accidental drops while your profile loads, and the SkyBlock item list is streamed to reduce memory usage).

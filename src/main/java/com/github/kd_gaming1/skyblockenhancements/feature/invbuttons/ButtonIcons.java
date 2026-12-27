@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MissingIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownIcon;
@@ -13,6 +14,8 @@ import com.google.common.collect.ImmutableMultimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
@@ -23,7 +26,12 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.MissingItemModel;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -51,6 +59,23 @@ public final class ButtonIcons {
             "minecraft:leather_boots",
             "minecraft:leather_horse_armor",
             "minecraft:wolf_armor");
+
+    /** Components that an icon keeps, or that do not change how an item is drawn. */
+    private static final Set<DataComponentType<?>> KEPT_COMPONENTS = Set.of(
+            DataComponents.PROFILE,
+            DataComponents.DYED_COLOR,
+            DataComponents.ITEM_MODEL,
+            DataComponents.CUSTOM_MODEL_DATA,
+            DataComponents.ENCHANTMENT_GLINT_OVERRIDE,
+            DataComponents.ENCHANTMENTS,
+            DataComponents.CUSTOM_DATA,
+            DataComponents.CUSTOM_NAME,
+            DataComponents.ITEM_NAME,
+            DataComponents.LORE,
+            DataComponents.RARITY,
+            DataComponents.UNBREAKABLE,
+            DataComponents.TOOLTIP_DISPLAY,
+            DataComponents.ATTRIBUTE_MODIFIERS);
 
     private ButtonIcons() {}
 
@@ -111,7 +136,10 @@ public final class ButtonIcons {
                 ? stack.get(DataComponents.ITEM_MODEL)
                 : null;
         CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
-        Integer cmdFloat = (cmd != null && !cmd.floats().isEmpty()) ? Math.round(cmd.floats().getFirst()) : null;
+        Float cmdFloat = cmd != null && !cmd.floats().isEmpty() ? cmd.floats().getFirst() : null;
+        if (cmdFloat != null && !Float.isFinite(cmdFloat)) {
+            cmdFloat = null; // JSON cannot have it, so the buttons could not be saved.
+        }
         String skullTexture = extractSkullTexture(stack);
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String skyblockId = SkyblockItemUtil.getSkyblockId(stack).orElse("");
@@ -132,12 +160,56 @@ public final class ButtonIcons {
         return new VanillaIcon(itemId, glint, dyeColor);
     }
 
+    /**
+     * The icon of an item as in {@code /give}, such as {@code player_head[profile=…]}, or null if the game
+     * cannot read it.
+     */
+    static ImportedIcons.Icon fromItemText(String text) {
+        ClientLevel level = Minecraft.getInstance().level;
+        RegistryAccess registries = level != null
+                ? level.registryAccess()
+                : RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        return fromItemText(text, registries);
+    }
+
+    static ImportedIcons.Icon fromItemText(String text, HolderLookup.Provider registries) {
+        try {
+            StringReader reader = new StringReader(text);
+            ItemStack stack = new ItemParser(registries).parse(reader).createItemStack(1);
+            IconSpec icon = captureFromItemStack(stack);
+            return icon != null
+                    ? new ImportedIcons.Icon(icon, !keepsLook(stack) || !isCount(reader.getRemaining()))
+                    : null;
+        } catch (CommandSyntaxException | RuntimeException e) {
+            return null; // Often from another Minecraft version.
+        }
+    }
+
+    /** Whether nothing is left of an item but how many there are. The game stops at data from before 1.20.5. */
+    private static boolean isCount(String rest) {
+        return rest.strip().chars().allMatch(c -> c >= '0' && c <= '9');
+    }
+
+    private static boolean keepsLook(ItemStack stack) {
+        if (stack.hasNonDefault(DataComponents.PROFILE) && extractSkullTexture(stack) == null) {
+            return false; // Only the name of a player.
+        }
+        CustomModelData modelData = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+        boolean keepsModelData = modelData == null
+                || (modelData.floats().size() <= 1
+                        && modelData.flags().isEmpty()
+                        && modelData.strings().isEmpty()
+                        && modelData.colors().isEmpty());
+        return keepsModelData
+                && stack.getComponentsPatch().forget(KEPT_COMPONENTS::contains).isEmpty();
+    }
+
     static ItemStack bakeStack(IconSpec spec) {
         return switch (spec) {
             case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
             case SkyblockIcon s -> bakeSkyblock(s);
             case SkullIcon(var base64) -> bakeSkull(base64);
-            case CustomImageIcon _, UnknownIcon _ -> fallbackStack();
+            case CustomImageIcon _, MissingIcon _, UnknownIcon _ -> fallbackStack();
         };
     }
 
@@ -165,7 +237,7 @@ public final class ButtonIcons {
         if (icon.customModelData() != null) {
             stack.set(
                     DataComponents.CUSTOM_MODEL_DATA,
-                    new CustomModelData(List.of(icon.customModelData().floatValue()), List.of(), List.of(), List.of()));
+                    new CustomModelData(List.of(icon.customModelData()), List.of(), List.of(), List.of()));
         }
         return stack;
     }

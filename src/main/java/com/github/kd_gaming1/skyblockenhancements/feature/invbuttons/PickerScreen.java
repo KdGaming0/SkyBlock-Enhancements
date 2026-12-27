@@ -152,6 +152,13 @@ abstract class PickerScreen extends UiScreen {
         return new UiListRow(THEME, list.getX(), rowY, rowWidth(), icon, name, info, () -> {});
     }
 
+    /** Something to do about the hint above it. */
+    void addButton(Component text, Runnable onPress) {
+        addRow(new UiButton(
+                THEME, Variant.NEUTRAL, list.getX(), rowY, font.width(text) + 12, UiTheme.CONTROL_H, text, onPress));
+        addGap();
+    }
+
     void addGap() {
         rowY += UiTheme.GAP;
     }

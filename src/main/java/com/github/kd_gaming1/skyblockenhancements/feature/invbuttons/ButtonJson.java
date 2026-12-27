@@ -12,6 +12,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MissingIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Placement;
@@ -160,6 +161,10 @@ public final class ButtonJson {
                     obj.addProperty("type", "custom_image");
                     obj.addProperty("fileName", c.fileName());
                 }
+                case MissingIcon m -> {
+                    obj.addProperty("type", "missing");
+                    obj.addProperty("name", m.name());
+                }
                 case UnknownIcon unknown -> {
                     return unknown.raw();
                 }
@@ -183,12 +188,13 @@ public final class ButtonJson {
                         getString(obj, "skyblockId", ""),
                         getString(obj, "itemId", null),
                         getString(obj, "itemModel", null),
-                        getNullableInt(obj, "customModelData"),
+                        getNullableFloat(obj, "customModelData"),
                         getString(obj, "skullTexture", null),
                         getNullableInt(obj, "dyeColor"),
                         getBoolean(obj, "glint", false));
                 case "skull" -> new SkullIcon(getString(obj, "textureBase64", ""));
                 case "custom_image" -> new CustomImageIcon(getString(obj, "fileName", ""));
+                case "missing" -> ImportedIcons.savedMissing(getString(obj, "name", ""));
                 default -> new UnknownIcon(type, obj);
             };
         }
@@ -492,6 +498,19 @@ public final class ButtonJson {
         if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
             try {
                 return el.getAsInt();
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Float getNullableFloat(JsonObject obj, String key) {
+        JsonElement el = obj.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
+            try {
+                float value = el.getAsFloat();
+                return Float.isFinite(value) ? value : null;
             } catch (NumberFormatException ignored) {
                 return null;
             }

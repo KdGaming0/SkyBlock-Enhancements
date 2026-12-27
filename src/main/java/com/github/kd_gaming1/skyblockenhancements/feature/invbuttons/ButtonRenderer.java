@@ -280,7 +280,12 @@ public final class ButtonRenderer {
 
     /** The label on one short line, so that a shared one cannot push the actions out of a tooltip. */
     static String shortLabel(ShortcutButton button) {
-        return truncate(ButtonActions.toReadable(button.label()).replace('\n', ' ').strip());
+        return shorten(button.label());
+    }
+
+    /** Any text from a share code on one short line. */
+    static String shorten(String text) {
+        return truncate(ButtonActions.toReadable(text).replace('\n', ' ').strip());
     }
 
     /** Why the button cannot do something. */

@@ -18,7 +18,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CustomImageIcon;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MenuTitle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.MissingIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
@@ -454,19 +456,82 @@ class ButtonImportExportTest {
         assertIcon("minecraft:chest", true, "/give @p minecraft:chest[custom_name=\"a b\"] 1");
         assertIcon("minecraft:cat_spawn_egg", true, "inventorybuttons:textures/icons/custom/pet.png");
         assertIcon("minecraft:amethyst_shard", true, "extra:accessory");
-        for (String unknown : new String[] {
-            null, "", "minecraft:", "minecraft:air", "extra:nope", "skull:../x", "NO_SUCH_ITEM", "A-99999", "/give"
-        }) {
-            assertIcon("minecraft:barrier", true, unknown);
+        assertIcon("minecraft:barrier", true, null);
+        assertIcon("minecraft:barrier", true, "");
+        assertIcon("minecraft:barrier", true, "X".repeat(5000));
+    }
+
+    @Test
+    void keepsTheNamesOfUnknownIcons() {
+        for (String unknown : List.of(
+                "minecraft:", "minecraft:air", "extra:nope", "skull:../x", "NO_SUCH_ITEM", "A-99999", "/give")) {
+            ImportedIcons.Icon icon = ICONS.find(unknown);
+            assertEquals(new MissingIcon(unknown), icon.spec());
+            assertTrue(icon.replaced(), unknown);
         }
     }
 
     @Test
-    void onlyUnknownItemsMayBeSkyblockItems() {
-        assertTrue(ICONS.find("NO_SUCH_ITEM").maybeSkyblock());
-        for (String name : List.of("extra:nope", "extra:accessory", "skull:../x", "SKYBLOCK_MENU", "minecraft:map", "")) {
-            assertFalse(ICONS.find(name).maybeSkyblock(), name);
+    void namesOfNeuAreNotMistakenForOldItems() {
+        ImportedIcons all = new ImportedIcons(_ -> true, _ -> null);
+        assertEquals(new MissingIcon("RABBIT;4"), all.find("RABBIT;4").spec()); // The pet, not the food.
+        assertEquals("RABBIT;4", all.find("RABBIT;4").unknownItem());
+
+        SkyblockIcon pet = new SkyblockIcon("RABBIT;4", "minecraft:player_head", null, null, "abc", null, false);
+        ImportedIcons.Icon found = new ImportedIcons(
+                _ -> true, _ -> null, Map.of("RABBIT;4", new ImportedIcons.Icon(pet, true))::get, _ -> null).find("RABBIT;4");
+        assertEquals(new ImportedIcons.Icon(pet, true), found);
+    }
+
+    @Test
+    void itemsWithComponentsKeepTheirLook() {
+        ImportedIcons.Icon head = new ImportedIcons.Icon(new SkullIcon("abc"), false);
+        String item = "minecraft:chest[custom_name=\"a b\"] 1";
+        ImportedIcons icons = new ImportedIcons(ITEMS::contains, _ -> null, _ -> null, Map.of(item, head)::get);
+
+        assertEquals(head, icons.find("/give @p " + item));
+        assertEquals(head, icons.find(item));
+        assertEquals(new VanillaIcon("minecraft:chest"), icons.find("minecraft:chest[unreadable]").spec());
+    }
+
+    @Test
+    void savedNamesOfUnknownIconsHaveALimit() {
+        for (String name : List.of("", "X".repeat(257), "skull:" + "X".repeat(257))) {
+            String saved = ButtonJson.GSON.toJson(new MissingIcon(name), IconSpec.class);
+            assertEquals(new VanillaIcon("minecraft:barrier"), ButtonJson.GSON.fromJson(saved, IconSpec.class));
         }
+    }
+
+    @Test
+    void sharedNamesAreShownOnOneShortLine() {
+        assertEquals("X Y", ButtonRenderer.shorten("X\nY"));
+        assertEquals("cX", ButtonRenderer.shorten("\u00a7cX\n\n"));
+        String shortened = ButtonRenderer.shorten("X" + "\n".repeat(200) + "Y".repeat(200));
+        assertFalse(shortened.contains("\n"));
+        assertTrue(shortened.length() < 100, shortened);
+    }
+
+    @Test
+    void onlyUnknownItemsMayBeSkyblockItems() {
+        assertEquals("NO_SUCH_ITEM", ICONS.find("no_such_item").unknownItem());
+        for (String name : List.of("extra:nope", "extra:accessory", "skull:../x", "SKYBLOCK_MENU", "minecraft:map", "")) {
+            assertNull(ICONS.find(name).unknownItem(), name);
+        }
+    }
+
+    @Test
+    void findsHeadsInFilesOfResourcePacks() {
+        ImportedIcons.Icon head = ICONS.find("skull:" + HASH);
+        for (String name : List.of(
+                "skull:firmskyblock:textures/placedskull/" + HASH + ".png",
+                "skull:https://textures.minecraft.net/texture/" + HASH)) {
+            assertEquals(head, ICONS.find(name), name);
+            // Saved by a version that did not know them.
+            String saved = ButtonJson.GSON.toJson(new MissingIcon(name), IconSpec.class);
+            assertEquals(head.spec(), ButtonJson.GSON.fromJson(saved, IconSpec.class), name);
+        }
+        String other = "skull:firmskyblock:textures/placedskull/pet.png";
+        assertEquals(new MissingIcon(other), ICONS.find(other).spec());
     }
 
     @Test
