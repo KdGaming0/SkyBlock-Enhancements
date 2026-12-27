@@ -320,6 +320,8 @@ final class ButtonInspector {
         IslandControls.addForButton(builder, screen, session, selected.islands());
         if (session.isSelectedHiddenByPreset()) {
             builder.paragraph(text("hidden_by_preset"));
+        } else if (session.isSelectedLimitedByPreset()) {
+            builder.paragraph(text("limited_by_preset"));
         }
         builder.endCard();
     }

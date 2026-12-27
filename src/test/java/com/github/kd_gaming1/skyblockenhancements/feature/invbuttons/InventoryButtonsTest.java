@@ -7,8 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonActions.PlaceholderContext;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons.ClickDebouncer;
 import java.net.URI;
+import java.util.List;
+import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
 class InventoryButtonsTest {
@@ -115,5 +122,28 @@ class InventoryButtonsTest {
         assertEquals("/warp hub", ButtonActions.toChatMessage("  /warp hub \n/warp home"));
         assertEquals("aclick", ButtonActions.toChatMessage("\u00A7aclick"));
         assertEquals(256, ButtonActions.toChatMessage("x".repeat(300)).length());
+    }
+
+    @Test
+    void tooltipIsOnlyTheNameIfThatSaysEnough() {
+        ShortcutButton hub = ButtonStore.createStarterPreset().buttons().getFirst();
+        assertEquals(List.of("Hub"), shortTooltip(hub));
+        assertEquals(List.of("Hub", "/warp hub"), lines(ButtonRenderer.buildTooltip(hub, _ -> null)));
+
+        assertEquals(List.of("/warp hub"), shortTooltip(hub.withLabel("")));
+        assertEquals(3, shortTooltip(hub.withAction(ClickTrigger.RIGHT, new RunCommand("/hub"))).size());
+        assertEquals(2, shortTooltip(hub.withAction(ClickTrigger.LEFT, null)
+                .withAction(ClickTrigger.RIGHT, new RunCommand("/hub"))).size());
+        // Says that the preset is missing.
+        assertEquals(2, shortTooltip(hub.withAction(ClickTrigger.LEFT, new SwitchPreset("gone"))).size());
+        assertEquals(2, shortTooltip(hub.withAction(ClickTrigger.LEFT, new ToggleSetting("gone"))).size());
+    }
+
+    private static List<String> shortTooltip(ShortcutButton button) {
+        return lines(ButtonRenderer.buildShortTooltip(button, _ -> null));
+    }
+
+    private static List<String> lines(List<Component> tooltip) {
+        return tooltip.stream().map(Component::getString).toList();
     }
 }

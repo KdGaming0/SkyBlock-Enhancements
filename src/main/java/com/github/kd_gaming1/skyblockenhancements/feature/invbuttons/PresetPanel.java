@@ -112,7 +112,7 @@ final class PresetPanel {
                 });
         builder.nextRow();
         ShowInControls.add(
-                builder, screen, text("scope"), "preset_scope", active.showIn(), session::setPresetShowIn, null);
+                builder, screen, text("preset_scope"), "preset_scope", active.showIn(), session::setPresetShowIn, null);
         IslandControls.addForPreset(builder, screen, session);
         addPresetActions(builder, active);
         builder.endCard();

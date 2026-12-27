@@ -22,6 +22,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class ButtonEditorSessionTest {
@@ -542,6 +543,41 @@ class ButtonEditorSessionTest {
         session.setPresetShowIn(nowhere);
         assertFalse(session.activePreset().isShownInAnyMenu(session.selected()));
         assertTrue(session.isSelectedHiddenByPreset());
+    }
+
+    @Test
+    void knowsWhenThePresetLeavesOutSomeMenus() {
+        ButtonEditorSession session = newSession();
+        ShowIn inventory = new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of());
+        assertFalse(session.isSelectedLimitedByPreset());
+
+        session.setPresetShowIn(inventory);
+        assertTrue(session.isSelectedLimitedByPreset());
+        assertFalse(session.isSelectedHiddenByPreset()); // It still shows in the inventory.
+
+        session.editSelected(button -> button.withShowIn(inventory));
+        assertFalse(session.isSelectedLimitedByPreset());
+    }
+
+    @Test
+    void comparesTheMenusOfPresetAndButton() {
+        ShowIn inventory = new ShowIn(ScreenScope.PLAYER_INVENTORY_ONLY, List.of());
+        ShowIn onlyInventoryByName = onlyIn("Inventory");
+        assertFalse(ShowIn.EVERYWHERE.leavesOutSomeOf(onlyIn("Bazaar")));
+        assertFalse(inventory.leavesOutSomeOf(onlyInventoryByName));
+        assertFalse(onlyInventoryByName.leavesOutSomeOf(inventory));
+        assertTrue(onlyIn("Bazaar").leavesOutSomeOf(ShowIn.EVERYWHERE));
+        assertTrue(onlyIn("Bazaar").leavesOutSomeOf(onlyIn("Bazaar", "Wardrobe")));
+        assertFalse(onlyIn("Bazaar", "Wardrobe").leavesOutSomeOf(onlyIn("Bazaar")));
+
+        ShowIn notBazaar = new ShowIn(ScreenScope.NOT_IN, onlyIn("Bazaar").menus());
+        assertTrue(notBazaar.leavesOutSomeOf(ShowIn.EVERYWHERE));
+        assertFalse(notBazaar.leavesOutSomeOf(notBazaar));
+        assertFalse(notBazaar.leavesOutSomeOf(onlyIn("Wardrobe")));
+    }
+
+    private static ShowIn onlyIn(String... titles) {
+        return new ShowIn(ScreenScope.ONLY_IN, Stream.of(titles).map(ButtonModel.MenuTitle::containing).toList());
     }
 
     @Test

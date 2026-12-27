@@ -240,6 +240,12 @@ final class ButtonEditorSession {
                 && !activePreset().isShownInAnyMenu(selected);
     }
 
+    /** Whether the preset leaves out some of the menus the selected button is meant for. */
+    boolean isSelectedLimitedByPreset() {
+        ShortcutButton selected = selected();
+        return selected != null && activePreset().showIn().leavesOutSomeOf(selected.showIn());
+    }
+
     /** Buttons with menus of their own keep them. */
     void setDefaultShowIn(ShowIn showIn) {
         push(data().mapActivePreset(preset -> preset.withDefaultShowIn(showIn)));

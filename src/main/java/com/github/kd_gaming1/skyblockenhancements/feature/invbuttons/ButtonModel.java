@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /** Immutable data model for Inventory Buttons. See {@link ButtonJson} for the saved format. */
 public final class ButtonModel {
@@ -272,6 +273,27 @@ public final class ButtonModel {
         /** Whether no menu was chosen, although it is only shown in chosen ones. */
         public boolean isNowhere() {
             return scope == ScreenScope.ONLY_IN && menus.isEmpty();
+        }
+
+        /**
+         * Whether {@code other} includes a menu that this does not. Regular expressions are left out, since
+         * the titles they match are not known.
+         */
+        boolean leavesOutSomeOf(ShowIn other) {
+            if (other.includes(true, null) && !includes(true, null)) {
+                return true;
+            }
+            if (other.includesUnnamedMenus() && !includesUnnamedMenus()) {
+                return true;
+            }
+            return Stream.concat(menus.stream(), other.menus.stream())
+                    .filter(menu -> !menu.regex() && !menu.text().equalsIgnoreCase(INVENTORY_TITLE))
+                    .anyMatch(menu -> other.includes(false, menu.text()) && !includes(false, menu.text()));
+        }
+
+        /** Whether it includes menus that are not in {@link #menus}, other than the player's inventory. */
+        private boolean includesUnnamedMenus() {
+            return scope == ScreenScope.ALL_CONTAINERS || scope == ScreenScope.NOT_IN;
         }
 
         private boolean matchesAny(String name) {

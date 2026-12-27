@@ -121,7 +121,7 @@ public final class ButtonRenderer {
             CachedTooltip tooltip = TOOLTIP_CACHE.get(hoveredBtn);
             if (tooltip == null || tooltip.toggleStates() != toggleStates) {
                 tooltip = new CachedTooltip(
-                        buildTooltip(hoveredBtn, InventoryButtons::resolvePresetDisplayName), toggleStates);
+                        buildShortTooltip(hoveredBtn, InventoryButtons::resolvePresetDisplayName), toggleStates);
                 TOOLTIP_CACHE.put(hoveredBtn, tooltip);
             }
             List<Component> lines = tooltip.lines();
@@ -263,6 +263,28 @@ public final class ButtonRenderer {
         return out;
     }
 
+    /** Only the name of the button if that says enough, or otherwise the same as {@link #buildTooltip}. */
+    static List<Component> buildShortTooltip(ShortcutButton button, UnaryOperator<String> presetName) {
+        boolean nameSaysEnough = !button.label().isBlank()
+                && button.actions().keySet().equals(Set.of(ClickTrigger.LEFT))
+                && canLeaveOut(button.actionFor(ClickTrigger.LEFT), presetName);
+        return nameSaysEnough ? List.of(nameLine(button)) : buildTooltip(button, presetName);
+    }
+
+    /** False if the line for the action shows a state or a problem. */
+    private static boolean canLeaveOut(ButtonAction action, UnaryOperator<String> presetName) {
+        return switch (action) {
+            case RunCommand _, CopyText _, OpenUrl _ -> true;
+            case SwitchPreset(var presetId) -> presetName.apply(presetId) != null;
+            case OpenScreen(var target) -> ButtonScreens.label(target) != null;
+            case ToggleSetting _, UnknownAction _ -> false;
+        };
+    }
+
+    private static Component nameLine(ShortcutButton button) {
+        return Component.literal(button.label()).withStyle(ChatFormatting.WHITE);
+    }
+
     /**
      * {@code presetName} turns a preset id into its name, which may only exist in the editor so far, or
      * into null if there is no such preset.
@@ -270,7 +292,7 @@ public final class ButtonRenderer {
     static List<Component> buildTooltip(ShortcutButton button, UnaryOperator<String> presetName) {
         List<Component> lines = new ArrayList<>(button.actions().size() + 1);
         if (!button.label().isBlank()) {
-            lines.add(Component.literal(button.label()).withStyle(ChatFormatting.WHITE));
+            lines.add(nameLine(button));
         }
         if (button.isDisabledUnknown()) {
             lines.add(problem("unsupported"));
