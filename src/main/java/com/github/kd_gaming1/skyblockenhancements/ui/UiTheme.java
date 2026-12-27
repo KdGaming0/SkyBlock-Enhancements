@@ -87,7 +87,7 @@ public final class UiTheme {
     public final Identifier outlineSelected;
     public final Identifier outlineHover;
     public final Identifier outlineEmpty;
-    final Identifier checkIcon;
+    public final Identifier checkIcon;
 
     private final Sprites dark;
     private final Sprites light;
@@ -194,7 +194,7 @@ public final class UiTheme {
         return sprites().placeholder();
     }
 
-    /** An icon of {@link #ICON_SIZE}, to use with {@link UiButton#withIcon}. */
+    /** An icon of {@link #ICON_SIZE}, to use with {@code UiButton.withIcon}. */
     public Identifier icon(String name) {
         return sprite("icon/" + name);
     }
@@ -223,7 +223,7 @@ public final class UiTheme {
     }
 
     /** Draws a one-color icon with the same shadow as text. */
-    void drawIcon(GuiGraphicsExtractor graphics, Identifier icon, int x, int y, int color) {
+    public void drawIcon(GuiGraphicsExtractor graphics, Identifier icon, int x, int y, int color) {
         UiDraw.icon(graphics, icon, x, y, color, colors().textShadow());
     }
 }

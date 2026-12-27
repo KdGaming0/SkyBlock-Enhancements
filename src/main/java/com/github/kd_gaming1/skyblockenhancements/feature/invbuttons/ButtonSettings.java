@@ -2,8 +2,8 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ChoicePickerScreen.Choice;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ChoicePickerScreen.Group;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Choice;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Group;
 import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;
 import java.util.ArrayList;
@@ -24,9 +24,9 @@ import net.minecraft.network.chat.Component;
  * The on/off settings a Toggle Setting button can change. Saved as the field name for this mod's own,
  * {@code minecraft:<option>}, or {@code <mod id>:<field name>} for other mods that use MidnightLib.
  */
-final class ButtonSettings {
+public final class ButtonSettings {
 
-    static final String DEFAULT = "enableFullbright";
+    public static final String DEFAULT = "enableFullbright";
 
     private static final String MINECRAFT = "minecraft";
 
@@ -36,7 +36,7 @@ final class ButtonSettings {
     private static final Map<String, Function<Options, OptionInstance<Boolean>>> MINECRAFT_OPTIONS =
             createMinecraftOptions();
 
-    record Setting(Component name, BooleanSupplier getter, Consumer<Boolean> setter) {
+    public record Setting(Component name, BooleanSupplier getter, Consumer<Boolean> setter) {
 
         boolean isOn() {
             return getter.getAsBoolean();
@@ -72,7 +72,7 @@ final class ButtonSettings {
         return options;
     }
 
-    static List<Group> choices() {
+    public static List<Group> choices() {
         Map<String, List<Choice>> byMod = new LinkedHashMap<>();
         byMod.put(SkyblockEnhancements.MOD_ID, new ArrayList<>());
         byMod.put(MINECRAFT, MINECRAFT_OPTIONS.keySet().stream()
@@ -112,7 +112,7 @@ final class ButtonSettings {
     }
 
     /** Null if there is no such setting, such as after removing its mod. */
-    static Setting find(String id) {
+    public static Setting find(String id) {
         String key = id.trim();
         if (key.startsWith(MINECRAFT + ":")) {
             String option = key.substring(MINECRAFT.length() + 1);

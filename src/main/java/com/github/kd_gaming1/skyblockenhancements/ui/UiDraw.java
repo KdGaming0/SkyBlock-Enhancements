@@ -28,7 +28,7 @@ public final class UiDraw {
     }
 
     /** The small triangle of a dropdown, against the right end of a control. */
-    static void dropdownArrow(GuiGraphicsExtractor graphics, int right, int y, int h, int color) {
+    public static void dropdownArrow(GuiGraphicsExtractor graphics, int right, int y, int h, int color) {
         int x = right - ARROW_W - 6;
         int top = y + (h - 3) / 2;
         for (int row = 0; row < 3; row++) {

@@ -1,18 +1,21 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ResolvedButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonStyle;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ButtonIcons;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonLayout;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonLayout.ResolvedButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.CopyText;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.OpenUrl;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
@@ -159,7 +162,7 @@ public final class ButtonRenderer {
         return icons;
     }
 
-    static void drawBackground(GuiGraphicsExtractor graphics, ResolvedButton resolved, boolean hovered) {
+    public static void drawBackground(GuiGraphicsExtractor graphics, ResolvedButton resolved, boolean hovered) {
         ShortcutButton button = resolved.button();
         drawBackground(graphics, button.style(), button.color(), resolved.x(), resolved.y(), resolved.width(),
                 resolved.height(), hovered, button.isDisabledUnknown());
@@ -169,7 +172,7 @@ public final class ButtonRenderer {
         drawIcon(graphics, resolved, ButtonIcons.graphic(resolved.button().icon()));
     }
 
-    static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
+    public static void drawIcon(GuiGraphicsExtractor graphics, ResolvedButton resolved, UiGraphic icon) {
         int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
         float scale = iconScale(Math.min(resolved.width(), resolved.height()), guiScale);
         if (scale == 1) {
@@ -194,7 +197,7 @@ public final class ButtonRenderer {
      * since they get a whole number of the screen's pixels. So how well it fills the button depends on
      * {@code guiScale}.
      */
-    static float iconScale(int buttonSize, int guiScale) {
+    public static float iconScale(int buttonSize, int guiScale) {
         int screenPixels = (buttonSize - ICON_MARGIN) * guiScale / UiTheme.ICON_SIZE;
         return Math.max(guiScale, screenPixels) / (float) guiScale;
     }
@@ -289,7 +292,7 @@ public final class ButtonRenderer {
      * {@code presetName} turns a preset id into its name, which may only exist in the editor so far, or
      * into null if there is no such preset.
      */
-    static List<Component> buildTooltip(ShortcutButton button, UnaryOperator<String> presetName) {
+    public static List<Component> buildTooltip(ShortcutButton button, UnaryOperator<String> presetName) {
         List<Component> lines = new ArrayList<>(button.actions().size() + 1);
         if (!button.label().isBlank()) {
             lines.add(nameLine(button));
@@ -352,7 +355,7 @@ public final class ButtonRenderer {
     }
 
     /** What the button does, in full and without colors. Actions that are not filled in are left out. */
-    static List<Component> describeActions(ShortcutButton button, UnaryOperator<String> presetName) {
+    public static List<Component> describeActions(ShortcutButton button, UnaryOperator<String> presetName) {
         boolean leftOnly = button.actions().keySet().equals(Set.of(ClickTrigger.LEFT));
         List<Component> lines = new ArrayList<>();
         button.actions().forEach((trigger, action) -> {
@@ -366,17 +369,17 @@ public final class ButtonRenderer {
     }
 
     /** The label on one short line, so that a shared one cannot push the actions out of a tooltip. */
-    static String shortLabel(ShortcutButton button) {
+    public static String shortLabel(ShortcutButton button) {
         return shorten(button.label());
     }
 
     /** Any text from a share code on one short line. */
-    static String shorten(String text) {
+    public static String shorten(String text) {
         return truncate(ButtonActions.toReadable(text).replace('\n', ' ').strip());
     }
 
     /** Why the button cannot do something. */
-    static Component problem(String key, Object... args) {
+    public static Component problem(String key, Object... args) {
         return Component.translatable("skyblock_enhancements.invbuttons.tooltip." + key, args)
                 .withStyle(ChatFormatting.RED);
     }

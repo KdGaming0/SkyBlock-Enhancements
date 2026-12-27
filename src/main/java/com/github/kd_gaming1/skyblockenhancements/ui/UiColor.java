@@ -2,7 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.ui;
 
 import java.util.Locale;
 
-/** Color math and hex codes for {@link UiColorPicker}. Does not use Minecraft code. */
+/** Color math and hex codes for {@code UiColorPicker}. Does not use Minecraft code. */
 public final class UiColor {
 
     private UiColor() {}

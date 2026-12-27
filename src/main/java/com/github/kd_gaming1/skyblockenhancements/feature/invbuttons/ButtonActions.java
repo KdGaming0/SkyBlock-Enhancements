@@ -1,14 +1,14 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.CopyText;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenScreen;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.OpenUrl;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.RunCommand;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.SwitchPreset;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ToggleSetting;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.CopyText;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.OpenScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.OpenUrl;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.RunCommand;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
@@ -41,7 +41,7 @@ public final class ButtonActions {
         private static final PlaceholderContext SAMPLE =
                 new PlaceholderContext("Player", 100, 64, -20, "Crystal Hollows");
 
-        static PlaceholderContext current(Minecraft client) {
+        public static PlaceholderContext current(Minecraft client) {
             String playerName = client.getUser().getName();
             BlockPos pos = client.player != null ? client.player.blockPosition() : null;
             String islandKey = HypixelLocationState.getIsland();
@@ -63,7 +63,7 @@ public final class ButtonActions {
     }
 
     /** What can be used in commands, texts and links, in the order it is offered. */
-    static final List<String> PLACEHOLDERS = List.of("player", "island", "coords", "x", "y", "z");
+    public static final List<String> PLACEHOLDERS = List.of("player", "island", "coords", "x", "y", "z");
 
     static void execute(Screen screen, ShortcutButton button, ButtonAction action) {
         Minecraft client = Minecraft.getInstance();
@@ -172,7 +172,7 @@ public final class ButtonActions {
     }
 
     /** Null if there is no such placeholder. */
-    static String placeholderValue(String token, PlaceholderContext ctx) {
+    public static String placeholderValue(String token, PlaceholderContext ctx) {
         return switch (token) {
             case "player" -> ctx.player() != null ? ctx.player() : "";
             case "x" -> ctx.x() != null ? ctx.x().toString() : "";
@@ -192,7 +192,7 @@ public final class ButtonActions {
     }
 
     /** Whether a link typed in the editor opens something. */
-    static boolean isUsableLink(String template) {
+    public static boolean isUsableLink(String template) {
         return parseSafeHttpUri(resolveUrlPlaceholders(template, PlaceholderContext.SAMPLE)) != null;
     }
 
@@ -275,7 +275,7 @@ public final class ButtonActions {
      * {@code raw} for showing it to the player, without what would hide or reorder a part of it: the font
      * leaves out color codes with the letter after them, but only the {@code §} is removed when sending.
      */
-    static String toReadable(String raw) {
+    public static String toReadable(String raw) {
         return StringUtil.filterText(raw, true)
                 .codePoints()
                 .filter(c -> Character.getType(c) != Character.FORMAT)
@@ -284,7 +284,7 @@ public final class ButtonActions {
     }
 
     /** Like {@link #toReadable}, for a command or chat message, which ends at the first line break. */
-    static String toReadableCommand(String raw) {
+    public static String toReadableCommand(String raw) {
         return toReadable(firstLine(raw)).trim();
     }
 

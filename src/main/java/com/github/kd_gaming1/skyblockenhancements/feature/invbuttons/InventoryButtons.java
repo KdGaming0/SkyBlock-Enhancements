@@ -2,13 +2,24 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ResolvedButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonLayout.ScreenGeometry;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ButtonAction;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ClickTrigger;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.ShortcutButton;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor.ButtonEditorScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ButtonIcons;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.CustomIcons;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ImportedIcons;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.SkyblockItemCatalog;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonLayout;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonLayout.ResolvedButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonLayout.ScreenGeometry;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ClickTrigger;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.MenuRegex;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.RecentMenus;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ConversionMessage;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.InventoryButtonsMod;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
@@ -49,10 +60,10 @@ public final class InventoryButtons {
     private static final long TOOLTIP_FEEDBACK_NANOS = 1_500_000_000L;
 
     /** Vanilla Recipe Book width (147px panel + 28px side tabs + 2px gap). */
-    static final int RECIPE_BOOK_CLEARANCE = 177;
-    static final int EFFECTS_GAP = 2;
-    static final int EFFECTS_COMPACT_WIDTH = 32;
-    static final int EFFECTS_FULL_THRESHOLD = 120;
+    public static final int RECIPE_BOOK_CLEARANCE = 177;
+    public static final int EFFECTS_GAP = 2;
+    public static final int EFFECTS_COMPACT_WIDTH = 32;
+    public static final int EFFECTS_FULL_THRESHOLD = 120;
     private static final int EFFECTS_TEXT_PAD = 7;
     /** How far the creative inventory's tabs stick out, less a bit so buttons sit closer to them. */
     private static final int CREATIVE_TAB_HEIGHT = 25;
@@ -194,14 +205,14 @@ public final class InventoryButtons {
     }
 
     /** Replaces the whole layout with one from the editor, which was opened with {@code openedPresetId}. */
-    static void saveLayout(StoreData layout, String openedPresetId) {
+    public static void saveLayout(StoreData layout, String openedPresetId) {
         ensureStoreLoaded();
         store.saveEdited(layout, openedPresetId);
         CustomIcons.release();
         feedback = null;
     }
 
-    static boolean isEnabled() {
+    public static boolean isEnabled() {
         if (!SkyblockEnhancementsConfig.modEnabled
                 || !SkyblockEnhancementsConfig.enableInventoryButtons
                 || store == null) {

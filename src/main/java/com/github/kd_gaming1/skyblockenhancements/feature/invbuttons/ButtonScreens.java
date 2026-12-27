@@ -2,8 +2,10 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.compat.ModMenuCompat;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ChoicePickerScreen.Choice;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ChoicePickerScreen.Group;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor.ButtonEditorScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ModIcons;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Choice;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Group;
 import eu.midnightdust.lib.config.MidnightConfig;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,9 +21,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** The screens an Open Screen button can open, by the target saved with it. */
-final class ButtonScreens {
+public final class ButtonScreens {
 
-    static final String CONFIG = "config";
+    public static final String CONFIG = "config";
     static final String EDITOR = "editor";
     private static final String OPTIONS = "options";
     private static final String MOD_LIST = "mod_list";
@@ -30,7 +32,7 @@ final class ButtonScreens {
     private ButtonScreens() {}
 
     /** Everything that can be opened right now. */
-    static List<Group> choices(ModIcons icons) {
+    public static List<Group> choices(ModIcons icons) {
         List<Group> groups = new ArrayList<>();
         groups.add(new Group(Component.literal("SkyBlock Enhancements"), List.of(
                 choice(CONFIG, Items.COMPARATOR), choice(EDITOR, Items.WRITABLE_BOOK))));
@@ -59,7 +61,7 @@ final class ButtonScreens {
     }
 
     /** Null if the target cannot be opened, such as after removing its mod. */
-    static Component label(String target) {
+    public static Component label(String target) {
         String name = target.trim();
         if (name.startsWith(MOD_PREFIX)) {
             return FabricLoader.getInstance().getModContainer(name.substring(MOD_PREFIX.length()))

@@ -17,7 +17,7 @@ public abstract class UiScreen extends Screen {
     /** Draws behind the widgets. */
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {}
 
-    /** Draws in front of the widgets, such as an open {@link UiPopupMenu} or {@link UiColorPicker}. */
+    /** Draws in front of the widgets, such as an open {@code UiPopupMenu} or {@code UiColorPicker}. */
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {}
 
     /** While true, widgets get no mouse position, so nothing behind the popup reacts to hovering. */
