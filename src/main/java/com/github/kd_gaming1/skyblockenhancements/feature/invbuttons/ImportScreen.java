@@ -31,8 +31,7 @@ import net.minecraft.network.chat.MutableComponent;
 
 /**
  * Shows what a share code or a layout of Inventory Buttons contains before it is added as a new preset.
- * Every action is listed in full, since a code can come from anyone. If the clipboard has several presets,
- * they are listed first, to choose one.
+ * Every action is listed in full, since a code can come from anyone.
  */
 final class ImportScreen extends PickerScreen {
 
@@ -85,7 +84,6 @@ final class ImportScreen extends PickerScreen {
         } else {
             reader = icons -> List.of(InventoryButtonsMod.read(layout, icons));
             read();
-            query = layout.name();
         }
     }
 
@@ -105,19 +103,17 @@ final class ImportScreen extends PickerScreen {
         result = null;
         neuIcons = NeuItemIcons.create(); // Tries again what could not be downloaded.
         read();
-        query = nameOf(result);
     }
 
     private void paste() {
         readClipboard();
-        searchField.setValue(query);
         rebuildList(false);
     }
 
-    /** What the preset is called unless the player types something else. */
+    /** What a preset is called in the list. */
     private String nameOf(Result of) {
         if (of != null && of.name() != null) {
-            return of.name();
+            return ButtonRenderer.shorten(of.name());
         }
         List<Result> unnamed = results.stream().filter(other -> other.name() == null).toList();
         return unnamed.size() > 1
@@ -128,7 +124,6 @@ final class ImportScreen extends PickerScreen {
     private void choose(Result chosen) {
         result = chosen;
         updateWaiting();
-        searchField.setValue(nameOf(chosen));
         rebuildList(true);
     }
 
@@ -246,6 +241,8 @@ final class ImportScreen extends PickerScreen {
             }
             addGap();
             addGroup(text("import.content"));
+        } else if (result.name() != null) {
+            addHint(text(fromClipboard ? "import.shared_name" : "import.layout_name", nameOf(result)));
         }
         if (waiting) {
             addHint(text("import.loading"));
@@ -329,12 +326,16 @@ final class ImportScreen extends PickerScreen {
 
     @Override
     boolean canConfirm() {
-        return result != null && !waiting;
+        return result != null && !waiting && !query.isBlank();
+    }
+
+    @Override
+    Component confirmProblem() {
+        return result != null && !waiting ? text("import.name_needed") : null;
     }
 
     @Override
     void confirm() {
-        String name = query.isBlank() ? text("import.default_name").getString() : query.strip();
-        onImport.accept(result.preset().withName(name));
+        onImport.accept(result.preset().withName(query.strip()));
     }
 }

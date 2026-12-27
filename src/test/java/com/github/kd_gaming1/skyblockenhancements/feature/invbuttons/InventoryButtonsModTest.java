@@ -12,6 +12,7 @@ import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,18 @@ class InventoryButtonsModTest {
         assertEquals(
                 List.of(true, false),
                 new InventoryButtonsMod(config).layouts().stream().map(InventoryButtonsMod.Layout::isCurrent).toList());
+    }
+
+    @Test
+    void layoutsAreReadWithTheirName() throws Exception {
+        current(true, HUB);
+        write("profiles/Dungeons.json", TWO);
+
+        List<String> names = new ArrayList<>();
+        for (InventoryButtonsMod.Layout layout : new InventoryButtonsMod(config).layouts()) {
+            names.add(InventoryButtonsMod.read(layout, ICONS).name());
+        }
+        assertEquals(List.of("Inventory Buttons", "Dungeons"), names);
     }
 
     @Test

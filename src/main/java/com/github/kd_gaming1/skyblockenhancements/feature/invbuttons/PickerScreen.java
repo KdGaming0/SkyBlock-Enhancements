@@ -13,6 +13,7 @@ import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
@@ -54,6 +55,11 @@ abstract class PickerScreen extends UiScreen {
     abstract Component info();
 
     abstract boolean canConfirm();
+
+    /** Why {@link #canConfirm} is false, as the tooltip of the confirm button, or null for none. */
+    Component confirmProblem() {
+        return null;
+    }
 
     /** Applies the choice. The screen closes by itself. */
     abstract void confirm();
@@ -127,6 +133,8 @@ abstract class PickerScreen extends UiScreen {
 
     void updateConfirm() {
         confirmButton.active = canConfirm();
+        Component problem = confirmButton.active ? null : confirmProblem();
+        confirmButton.setTooltip(problem != null ? Tooltip.create(problem) : null);
     }
 
     private int rowWidth() {

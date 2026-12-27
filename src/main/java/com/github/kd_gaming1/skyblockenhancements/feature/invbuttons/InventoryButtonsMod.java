@@ -82,8 +82,11 @@ final class InventoryButtonsMod {
         return name.length() > MAX_NAME_LENGTH ? name.substring(0, MAX_NAME_LENGTH).strip() : name;
     }
 
+    /** The result has the name of the layout, since the file itself has none. */
     static Result read(Layout layout, ImportedIcons icons) throws ImportException {
-        return ButtonImportExport.parse(readText(layout.file()), icons);
+        Result result = ButtonImportExport.parse(readText(layout.file()), icons);
+        return new Result(
+                result.source(), layout.name(), result.preset(), result.replacedIcons(), result.unknownItems());
     }
 
     private static String readText(Path file) throws ImportException {
