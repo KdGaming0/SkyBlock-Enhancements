@@ -129,7 +129,7 @@ public final class ButtonEditorScreen extends UiScreen {
                 !compact || isMakingPreset() || (!canvas.isHoldingButton() && (empty || selected != null || presetPanelOpen));
 
         controls.clear();
-        toolbar.build(sidebarX);
+        toolbar.build(sidebarX, canvasW, compact);
         buildSidebar(selected, active);
     }
 
@@ -735,11 +735,29 @@ public final class ButtonEditorScreen extends UiScreen {
         refresh();
     }
 
+    /** For {@link #compact}, where the panel is hidden until it is asked for. */
+    void togglePresetPanel() {
+        if (isShowingPresetPanel()) {
+            presetPanelOpen = false;
+            refresh();
+        } else {
+            openPresetPanel();
+        }
+    }
+
+    boolean isShowingPresetPanel() {
+        return sidebarVisible && !isMakingPreset() && session.selected() == null;
+    }
+
     void showPreset(String presetId) {
-        newPresetPanel.close();
+        AbstractWidget focused = focusedWidget();
+        boolean keepFocus = focused != null && focused == controls.find("preset_menu");
         session.selectPreset(presetId);
         presetPanelOpen = true;
         refresh();
+        if (keepFocus) {
+            focusWidget(controls.find("preset_menu")); // The sidebar counts as a new one for another preset.
+        }
     }
 
     boolean isMakingPreset() {

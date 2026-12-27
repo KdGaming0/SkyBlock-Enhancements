@@ -1,6 +1,5 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons;
 
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiPopupMenu;
@@ -17,8 +16,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Top row of {@link ButtonEditorScreen}: presets on the left, preview options in the middle, theme, Undo
- * and Redo beside the sidebar, and Cancel and Save above it.
+ * Top row of {@link ButtonEditorScreen}: preview options above the preview, theme, Undo and Redo beside the
+ * sidebar, and Cancel and Save above it. Where the sidebar can be hidden, a button on the left opens the
+ * preset's settings.
  */
 final class EditorToolbar {
 
@@ -35,15 +35,15 @@ final class EditorToolbar {
     private static final int PAIR_W = 2 * SIZE + GAP;
     /** Inventory, chest and grid; the side panels are left out when space is short. */
     private static final int MIN_PREVIEW_W = PAIR_W + GROUP_GAP + SIZE;
-    /** Everything left of Cancel at its smallest, but without the theme button. */
-    private static final int MIN_LEFT_W =
-            MARGIN + MIN_PRESET_W + GAP + SIZE + GROUP_GAP + MIN_PREVIEW_W + GROUP_GAP + PAIR_W + MARGIN;
+    /** Everything left of Cancel at its smallest, but without the theme and preset buttons. */
+    private static final int MIN_LEFT_W = MARGIN + MIN_PREVIEW_W + GROUP_GAP + PAIR_W + MARGIN;
     private static final int[] GRID_STEPS = {0, 2, 4, 8, 9, 18};
 
     private final ButtonEditorScreen screen;
     private final ButtonEditorSession session;
     private final EditorCanvas canvas;
 
+    /** Null while the sidebar is always there. */
     private UiButton presetButton;
     private String lastPresetName;
     private UiButton gridButton;
@@ -64,6 +64,10 @@ final class EditorToolbar {
         redoButton.active = editing && session.canRedo();
         saveButton.active = editing;
         saveButton.setEmphasized(session.isDirty());
+        if (presetButton == null) {
+            return;
+        }
+        presetButton.active = editing;
         String name = session.activePreset().name();
         if (!name.equals(lastPresetName)) {
             lastPresetName = name;
@@ -71,52 +75,52 @@ final class EditorToolbar {
         }
     }
 
-    void build(int sidebarX) {
-        lastPresetName = session.activePreset().name();
+    /** {@code canvasW} is how wide the area of the preview is, which can go on behind the sidebar. */
+    void build(int sidebarX, int canvasW, boolean withPreset) {
+        int minLeftW = MIN_LEFT_W + (withPreset ? MIN_PRESET_W + GROUP_GAP : 0);
         // Cancel and Save fill the space above the sidebar, but shrink when the rest needs some of it.
         int right = sidebarX + SidebarBuilder.CARD_W;
         int themeW = GROUP_GAP + SIZE;
-        int actionW = actionWidth(right - MIN_LEFT_W - themeW);
-        boolean showTheme = right - actionsWidth(actionW) >= MIN_LEFT_W + themeW;
+        int actionW = actionWidth(right - minLeftW - themeW);
+        boolean showTheme = right - actionsWidth(actionW) >= minLeftW + themeW;
         if (!showTheme) {
-            actionW = actionWidth(right - MIN_LEFT_W); // The theme can also be changed in the config.
+            actionW = actionWidth(right - minLeftW); // The theme can also be changed in the config.
         }
         int actionsX = right - actionsWidth(actionW);
         addCancelAndSave(actionsX, actionW);
         int undoX = actionsX - MARGIN - PAIR_W;
         addHistory(undoX);
-        int rightX = undoX; // Where the space for the presets and preview options ends.
+        int rightX = undoX; // Where the space for the preset and preview options ends.
         if (showTheme) {
             rightX -= themeW;
             addThemeButton(rightX);
         }
 
         int previewW = MIN_PREVIEW_W + PAIR_W + GROUP_GAP;
-        int room = rightX - MARGIN - 2 * GROUP_GAP - previewW - GAP - SIZE;
-        boolean sidePanels = room >= MIN_PRESET_W;
+        int room = rightX - GROUP_GAP - MARGIN - (withPreset ? MIN_PRESET_W + GROUP_GAP : 0);
+        boolean sidePanels = room >= previewW;
         if (!sidePanels) {
             previewW = MIN_PREVIEW_W;
-            room = rightX - MARGIN - 2 * GROUP_GAP - previewW - GAP - SIZE;
         }
-        int presetW = Math.clamp(room, SIZE, MAX_PRESET_W);
+        int leftX = MARGIN;
+        if (withPreset) {
+            int presetW = Math.clamp(rightX - MARGIN - 2 * GROUP_GAP - previewW, SIZE, MAX_PRESET_W);
+            addPresetButton(presetW);
+            leftX += presetW + GROUP_GAP;
+        } else {
+            presetButton = null;
+        }
+        int centeredX = (canvasW - previewW) / 2;
+        addPreviewOptions(Math.max(leftX, Math.min(centeredX, rightX - GROUP_GAP - previewW)), sidePanels);
+    }
+
+    /** Presets are chosen in the sidebar, so this only shows which one it is and opens that. */
+    private void addPresetButton(int w) {
+        lastPresetName = session.activePreset().name();
         presetButton = addButton(
-                        "preset_menu",
-                        Variant.NEUTRAL,
-                        presetName(),
-                        MARGIN,
-                        presetW,
-                        () -> screen.openPopup(presetButton, presetMenuItems()))
-                .asDropdown();
-        ButtonEditorScreen.setTip(presetButton, "preset_menu");
-
-        int newX = MARGIN + presetW + GAP;
-        UiButton newPreset =
-                addButton("preset_new", Variant.NEUTRAL, Component.literal("+"), newX, SIZE, screen::openNewPreset);
-        newPreset.setSelected(screen.isMakingPreset());
-        ButtonEditorScreen.setTip(newPreset, "preset_new");
-
-        int presetEnd = newX + SIZE;
-        addPreviewOptions(presetEnd + Math.max(GROUP_GAP, (rightX - presetEnd - previewW) / 2), sidePanels);
+                "preset_panel", Variant.NEUTRAL, Component.literal(lastPresetName), MARGIN, w, screen::togglePresetPanel);
+        presetButton.setSelected(screen.isShowingPresetPanel());
+        ButtonEditorScreen.setTip(presetButton, "preset_panel");
     }
 
     /** How wide Cancel and Save can each be with this much space for both, but never too small for their text. */
@@ -209,23 +213,6 @@ final class EditorToolbar {
         }
         items.add(UiPopupMenu.Item.option(text("grid.align"), canvas.isAligning(), () -> screen.edit(canvas::toggleAligning))
                 .withDivider());
-        return items;
-    }
-
-    // ── Presets ────────────────────────────────────────────────────────────────
-
-    private Component presetName() {
-        return Component.literal(session.activePreset().name());
-    }
-
-    private List<UiPopupMenu.Item> presetMenuItems() {
-        List<UiPopupMenu.Item> items = new ArrayList<>();
-        Preset active = session.activePreset();
-        List<Preset> presets = session.data().presets();
-        for (Preset preset : presets) {
-            items.add(UiPopupMenu.Item.option(
-                    Component.literal(preset.name()), preset == active, () -> screen.showPreset(preset.id())));
-        }
         return items;
     }
 

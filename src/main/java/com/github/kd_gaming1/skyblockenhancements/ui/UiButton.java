@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.ui;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -27,6 +28,7 @@ public final class UiButton extends UiWidget {
     /** Null if this shows something else. */
     private UiGraphic item;
     private Identifier icon;
+    private boolean textAfterIcon;
     private Identifier picture;
     private boolean dropdown;
     /** The color to show, or null if this is not a color button. */
@@ -56,6 +58,17 @@ public final class UiButton extends UiWidget {
     public UiButton withIcon(Identifier icon) {
         this.icon = icon;
         return this;
+    }
+
+    /** Shows an icon before the text, both aligned left. See {@link #widthWithIcon}. */
+    public UiButton withIconAndText(Identifier icon) {
+        textAfterIcon = true;
+        return withIcon(icon);
+    }
+
+    /** Width of a button that fits an icon and this text. */
+    public static int widthWithIcon(Font font, Component text) {
+        return UiTheme.ICON_SIZE + font.width(text) + 6;
     }
 
     /** Like {@link #withIcon}, for an icon with colors of its own. */
@@ -151,6 +164,13 @@ public final class UiButton extends UiWidget {
         if (picture != null) {
             int size = UiTheme.ICON_SIZE;
             UiDraw.sprite(graphics, picture, x + (w - size) / 2, y + (h - size) / 2, size, size);
+            return;
+        }
+        if (icon != null && textAfterIcon) {
+            int textX = UiTheme.ICON_SIZE;
+            theme.drawIcon(graphics, icon, x, y + (h - UiTheme.ICON_SIZE) / 2, color);
+            Component text = UiDraw.fitText(font, getMessage(), w - textX - 5);
+            theme.drawText(graphics, font, text, x + textX, UiDraw.textY(y, h), color);
             return;
         }
         if (icon != null) {

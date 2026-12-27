@@ -16,6 +16,7 @@ SkyBlock Enhancements 2.1 introduces **Inventory Buttons** — customizable shor
   - Live previews for **Inventory**, **Chest**, **Recipe Book**, and **Potion Effects**.
   - **Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color** button styles with adjustable sizes, plus **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
   - Full **Undo / Redo**, right-click context menu, keyboard navigation, mouse **Back / Forward** navigation, and unsaved-changes protection.
+  - Everything about presets in one place: switch, create, import, rename, share, and delete them from the same card.
 - **Rich Icon Picker:** Choose from **SkyBlock items** (via Hypixel's public item list), **Vanilla items**, **Custom PNG images** (drag-and-drop or icons folder), **Base64 player heads**, or **Use Held Item**, with optional enchantment glint and leather armor dye colors.
 - **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, auto-switch presets by **SkyBlock island**, and limit presets or individual buttons to specific SkyBlock islands or container menus (by title, recent menus, or regular expression).
 - **Import, Export & Automatic Migration:** Share presets via `SBEBTN` codes, or import codes and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a pre-import action preview. Existing layouts and profiles from the **Inventory Buttons** mod are automatically imported on first start.

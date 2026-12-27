@@ -93,8 +93,14 @@ final class ButtonInspector {
 
     private void addIdentity(SidebarBuilder builder, ShortcutButton selected) {
         builder.beginCard();
+        Component presetName = Component.literal(session.activePreset().name());
+        int backW = Math.min(builder.w, UiButton.widthWithIcon(screen.getFont(), presetName));
+        builder.button(Variant.NEUTRAL, presetName, builder.x, backW, "back_to_preset", screen::openPresetPanel)
+                .withIconAndText(ButtonEditorScreen.THEME.icon("back"));
+        builder.nextRow();
+
         int rowY = builder.y;
-        int slotX = builder.x + 17;
+        int slotX = builder.x;
         UiButton icon = builder.add("pick_icon", new UiButton(
                         ButtonEditorScreen.THEME,
                         Variant.SLOT,
@@ -111,8 +117,6 @@ final class ButtonInspector {
         int size = SidebarBuilder.CONTROL_H;
         int deleteX = builder.x + builder.w - size;
         int duplicateX = deleteX - 1 - size;
-        builder.iconButton(Variant.NEUTRAL, "back", text("back_to_preset"), builder.x - 1, "back_to_preset",
-                screen::openPresetPanel);
         builder.iconButton(Variant.NEUTRAL, "copy", text("duplicate"), duplicateX, "duplicate",
                 screen::duplicateSelected);
         builder.iconButton(Variant.DANGER, "trash", text("delete"), deleteX, "delete", screen::deleteSelected);

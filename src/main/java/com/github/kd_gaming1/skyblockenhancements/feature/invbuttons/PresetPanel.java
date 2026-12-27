@@ -24,8 +24,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 
 /**
- * Sidebar of {@link ButtonEditorScreen} while no button is selected: the preset's name, a list of its
- * buttons, and changes to all of them at once.
+ * Sidebar of {@link ButtonEditorScreen} while no button is selected: which preset is edited, its settings,
+ * a list of its buttons, and changes to all of them at once.
  */
 final class PresetPanel {
 
@@ -74,10 +74,20 @@ final class PresetPanel {
 
     private void addPreset(SidebarBuilder builder, Preset active) {
         builder.beginCard(text("section.preset"), text("button_count", active.buttons().size()));
+        UiButton[] picker = new UiButton[1];
+        picker[0] = builder.button(
+                        Variant.NEUTRAL, Component.literal(active.name()), builder.x, builder.w, "preset_menu",
+                        () -> screen.openPopup(picker[0], presetItems()))
+                .asDropdown();
+        builder.nextRow();
+        addNewPresetActions(builder);
+        builder.divider();
+
+        builder.label(text("name"));
         nameField = builder.field(
                 text("preset_name"),
-                builder.x,
-                builder.w,
+                builder.controlX(),
+                builder.controlW(),
                 text("preset_name"),
                 32,
                 active.name(),
@@ -85,6 +95,7 @@ final class PresetPanel {
                 value -> {
                     session.renameActivePreset(value);
                     nameField.setInvalid(value.isBlank());
+                    picker[0].setMessage(Component.literal(session.activePreset().name()));
                 });
         builder.nextRow();
         ShowInControls.add(
@@ -94,19 +105,32 @@ final class PresetPanel {
         builder.endCard();
     }
 
-    private void addPresetActions(SidebarBuilder builder, Preset active) {
+    private List<Item> presetItems() {
+        Preset active = session.activePreset();
+        return session.data().presets().stream()
+                .map(preset -> Item.option(
+                        Component.literal(preset.name()), preset == active, () -> screen.showPreset(preset.id())))
+                .toList();
+    }
+
+    /** The two ways to get another preset. */
+    private void addNewPresetActions(SidebarBuilder builder) {
         int w = (builder.w - 2) / 2;
+        builder.button(Variant.NEUTRAL, text("preset_new"), builder.x, w, "preset_new", screen::openNewPreset);
+        UiButton[] importButton = new UiButton[1];
+        importButton[0] = builder.button(
+                Variant.NEUTRAL, text("import"), builder.x + w + 2, w, "preset_action.import",
+                () -> openImport(importButton[0]));
+        builder.nextRow();
+    }
+
+    /** What can be done with this preset. */
+    private void addPresetActions(SidebarBuilder builder, Preset active) {
+        int w = (builder.w - 4) / 3;
+        int deleteX = builder.x + builder.w - w;
         builder.button(Variant.NEUTRAL, text("duplicate"), builder.x, w, "preset_action.duplicate", () -> screen.edit(
                 () -> session.duplicateActivePreset(
                         text("preset_copy", session.activePreset().name()).getString())));
-        builder.button(Variant.DANGER, text("delete"), builder.x + w + 2, w, "preset_action.delete",
-                        screen::deletePreset)
-                .active = session.data().presets().size() > 1;
-        builder.nextRow();
-
-        UiButton[] importButton = new UiButton[1];
-        importButton[0] = builder.button(
-                Variant.NEUTRAL, text("import"), builder.x, w, "preset_action.import", () -> openImport(importButton[0]));
         UiButton[] exportButton = new UiButton[1];
         exportButton[0] = builder.button(
                 Variant.NEUTRAL, text("export"), builder.x + w + 2, w, "preset_action.export", () -> {
@@ -114,6 +138,8 @@ final class PresetPanel {
                     exportButton[0].setMessage(text("exported"));
                 });
         exportButton[0].active = !active.buttons().isEmpty();
+        builder.button(Variant.DANGER, text("delete"), deleteX, w, "preset_action.delete", screen::deletePreset)
+                .active = session.data().presets().size() > 1;
         builder.nextRow();
         if (active.buttons().stream().anyMatch(button -> button.icon() instanceof CustomImageIcon)) {
             builder.paragraph(text("export_without_pictures"));
