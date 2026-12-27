@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -78,7 +79,7 @@ public final class InventoryButtons {
     public static void init() {
         configFolder = FabricLoader.getInstance().getConfigDir();
         Path file = configFolder.resolve(SkyblockEnhancements.MOD_ID).resolve(ButtonStore.FILE_NAME);
-        store = new ButtonStore(file);
+        store = new ButtonStore(file, InventoryButtons::sayThatSavingFailed);
         // Load eagerly only when enabled or when an un-migrated Inventory Buttons mod folder exists.
         if (SkyblockEnhancementsConfig.enableInventoryButtons
                 || (Files.notExists(file) && Files.isDirectory(configFolder.resolve(InventoryButtonsMod.MOD_ID)))) {
@@ -99,6 +100,18 @@ public final class InventoryButtons {
         ClientTickEvents.END_CLIENT_TICK.register(InventoryButtons::onEndTick);
         // Fabric can fire this on the network thread, while the render thread uses the caches.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(InventoryButtons::clearTransientState));
+    }
+
+    /** In the chat, since the editor has closed by then. Can be called on any thread. */
+    private static void sayThatSavingFailed() {
+        Minecraft client = Minecraft.getInstance();
+        client.execute(() -> {
+            if (client.player != null) {
+                client.player.sendSystemMessage(
+                        Component.translatable("skyblock_enhancements.invbuttons.save_failed")
+                                .withStyle(ChatFormatting.RED));
+            }
+        });
     }
 
     private static void ensureStoreLoaded() {

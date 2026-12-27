@@ -295,6 +295,7 @@
   "skyblock_enhancements.invbuttons.picker.import.problem.no_buttons": "There are no buttons in this.",
   "skyblock_enhancements.invbuttons.command.preset_switched": "Switched Inventory Buttons preset to §a%s§r.",
   "skyblock_enhancements.invbuttons.command.preset_not_found": "Unknown Inventory Buttons preset: %s",
+  "skyblock_enhancements.invbuttons.save_failed": "[SkyBlock Enhancements] Your buttons could not be saved, so changes are lost when you close the game. The log file says why.",
   "skyblock_enhancements.invbuttons.converted.title": "[SkyBlock Enhancements] Your buttons from the Inventory Buttons mod were imported automatically.",
   "skyblock_enhancements.invbuttons.converted.title.mod_removed": "[SkyBlock Enhancements] Found your saved buttons from the Inventory Buttons mod you used before, and imported them.",
   "skyblock_enhancements.invbuttons.converted.remove_mod.on": "Both mods show them now. You can remove the Inventory Buttons mod, or turn the buttons off in /sbe.",

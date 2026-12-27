@@ -37,6 +37,8 @@ public final class ButtonStore {
     private static final long READ_RETRY_MILLIS = 100;
 
     private final Path file;
+    /** Called on the writer thread. */
+    private final Runnable onSaveFailed;
     private StoreData data;
     private long revision;
     /** The key of the SkyBlock island the player is on, or null. */
@@ -55,7 +57,12 @@ public final class ButtonStore {
     private boolean unreadable;
 
     public ButtonStore(Path file) {
+        this(file, () -> {});
+    }
+
+    ButtonStore(Path file, Runnable onSaveFailed) {
         this.file = Objects.requireNonNull(file, "file");
+        this.onSaveFailed = Objects.requireNonNull(onSaveFailed, "onSaveFailed");
         this.data = createDefaultStoreData();
         this.revision = 1L;
     }
@@ -320,7 +327,10 @@ public final class ButtonStore {
             return;
         }
         String json = ButtonJson.GSON.toJson(data, StoreData.class);
-        AtomicFiles.writeStringAsync(file, json);
+        AtomicFiles.writeStringAsync(file, json, e -> {
+            SkyblockEnhancements.LOGGER.error("Could not save inventory buttons to {}", file, e);
+            onSaveFailed.run();
+        });
     }
 
     public static StoreData createDefaultStoreData() {

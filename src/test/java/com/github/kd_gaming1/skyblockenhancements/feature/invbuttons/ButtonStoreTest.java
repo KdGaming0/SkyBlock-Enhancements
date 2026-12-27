@@ -46,6 +46,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -300,6 +301,19 @@ class ButtonStoreTest {
 
         assertArrayEquals(notText, Files.readAllBytes(tempDir.resolve("inventory_buttons.json.corrupt")));
         assertTrue(Files.readString(file).contains(ButtonStore.STARTER_PRESET_ID));
+    }
+
+    @Test
+    void saysWhenSavingFails() throws IOException {
+        Path folder = tempDir.resolve("config");
+        Files.writeString(folder, "A file where the folder should be");
+        AtomicInteger failures = new AtomicInteger();
+
+        ButtonStore store = new ButtonStore(folder.resolve("inventory_buttons.json"), failures::incrementAndGet);
+        store.setData(ButtonStore.createDefaultStoreData());
+        AtomicFiles.awaitWrites();
+
+        assertEquals(1, failures.get());
     }
 
     @Test
