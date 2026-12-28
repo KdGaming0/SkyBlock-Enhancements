@@ -172,6 +172,17 @@ class MissingEnchantsTest {
     }
 
     @Test
+    void anEqualItemFromTheServerReusesTheLinesButAChangedOneDoesNot() {
+        MissingEnchants feature = loadedFeature();
+        Component first = hover(feature, sword(1), true, true, true).get(3);
+
+        assertSame(first, hover(feature, sword(1), true, true, true).get(3));
+        assertSame(first, hover(feature, sword(1), true, true, true).get(3));
+        assertTrue(text(hover(feature, sword(2), true, true, true)).contains("Sharpness II→III"));
+        assertTrue(text(hover(feature, sword(1), true, true, true)).contains("Sharpness I→III"));
+    }
+
+    @Test
     void oneForAllItemIsSkipped() {
         MissingEnchants feature = loadedFeature();
         ItemStack ofa = new ItemStack(Items.DIAMOND_SWORD);

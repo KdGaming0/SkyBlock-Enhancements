@@ -37,7 +37,11 @@ public enum PriceLine {
     public final Source source;
     /** Whether it is about one item, so that there can be a total for more of them. */
     public final boolean isPrice;
+    /** Cached default {@link PriceStyle.LineStyle} so lookups never allocate. */
+    final PriceStyle.LineStyle defaultStyle;
     private final Component title;
+
+    static final PriceLine[] ALL = values();
 
     PriceLine(String title, Show defaultShow, Source source, boolean isPrice) {
         this.title = Component.translatableWithFallback(
@@ -45,6 +49,7 @@ public enum PriceLine {
         this.defaultShow = defaultShow;
         this.source = source;
         this.isPrice = isPrice;
+        this.defaultStyle = new PriceStyle.LineStyle(defaultShow, "", null, null, null, null);
     }
 
     /** Whether a part of it, such as the total of a stack, has the look for totals. */

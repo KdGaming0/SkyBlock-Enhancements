@@ -61,6 +61,9 @@ public final class PriceSource<T> {
     private int failures;
     private long nextTryAt;
     private int revision;
+    private int generation;
+    /** Whether the saved list has to be read again, for which there is no need to wait. */
+    private boolean cleared;
 
     public PriceSource(
             String name,
@@ -104,17 +107,50 @@ public final class PriceSource<T> {
         return revision;
     }
 
+    /** Cheap check so callers can avoid work when no refresh is due. */
+    boolean isDue() {
+        return isDue(clock.getAsLong());
+    }
+
+    /** Cheap check with a caller-supplied timestamp (avoids repeated clock calls on hot paths). */
+    boolean isDue(long now) {
+        return !loading && (cleared || now >= nextTryAt);
+    }
+
     /** Cheap if there is nothing to do, so it can be called for every frame of a tooltip. */
     void refreshIfDue() {
-        if (loading || clock.getAsLong() < nextTryAt) {
+        refreshIfDue(clock.getAsLong());
+    }
+
+    void refreshIfDue(long now) {
+        if (!isDue(now)) {
             return;
         }
         loading = true;
+        cleared = false;
+        boolean canDownload = now >= nextTryAt;
+        int gen = generation;
         Snapshot<T> current = snapshot;
-        background.execute(() -> load(current));
+        background.execute(() -> load(current, gen, canDownload));
     }
 
-    private void load(Snapshot<T> current) {
+    /**
+     * Drops the list, and the result of a download that is still running. After a failure the next one still has to
+     * wait, as the server may have asked for that.
+     */
+    void clear() {
+        generation++;
+        cleared = true;
+        if (failures == 0) {
+            nextTryAt = 0;
+        }
+        if (snapshot != null) {
+            snapshot = null;
+            revision++;
+        }
+    }
+
+    private void load(Snapshot<T> current, int gen, boolean canDownload) {
         try {
             if (current == null) {
                 current = store.read();
@@ -122,11 +158,15 @@ public final class PriceSource<T> {
                     Snapshot<T> saved = current;
                     long age = clock.getAsLong() - saved.checkedAt();
                     if (age >= 0 && age < intervalMillis) {
-                        clientThread.execute(() -> succeed(saved));
+                        clientThread.execute(() -> succeed(saved, gen));
                         return;
                     }
-                    clientThread.execute(() -> publish(saved));
+                    clientThread.execute(() -> publish(saved, gen));
                 }
+            }
+            if (!canDownload) {
+                clientThread.execute(() -> loading = false);
+                return;
             }
             StreamResult<T> result = download.get(current != null ? current.version() : Version.NONE);
             if (result.notModified() && current == null) {
@@ -136,7 +176,7 @@ public final class PriceSource<T> {
                     ? new Snapshot<>(current.value(), current.version(), clock.getAsLong())
                     : new Snapshot<>(result.value(), result.version(), clock.getAsLong());
             store.write(updated);
-            clientThread.execute(() -> succeed(updated));
+            clientThread.execute(() -> succeed(updated, gen));
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -147,16 +187,19 @@ public final class PriceSource<T> {
         }
     }
 
-    private void publish(Snapshot<T> updated) {
+    private void publish(Snapshot<T> updated, int gen) {
+        if (gen != generation) {
+            return;
+        }
         snapshot = updated;
         revision++;
     }
 
-    private void succeed(Snapshot<T> updated) {
-        publish(updated);
+    private void succeed(Snapshot<T> updated, int gen) {
         loading = false;
         failures = 0;
-        nextTryAt = updated.checkedAt() + intervalMillis;
+        nextTryAt = gen == generation ? updated.checkedAt() + intervalMillis : 0;
+        publish(updated, gen);
     }
 
     private void fail(long askedMillis) {

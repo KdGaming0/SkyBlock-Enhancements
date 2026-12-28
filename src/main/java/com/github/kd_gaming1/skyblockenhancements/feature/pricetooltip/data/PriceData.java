@@ -4,16 +4,20 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.Pric
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.Bazaar;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.Bin;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.ItemInfo;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.StarCostMap;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceLine.Source;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
-import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StreamParser;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StreamParser;
+import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The price lists. Whole lists are downloaded, so no server learns which items a player looks at.
@@ -55,6 +59,30 @@ public record PriceData(
                         Duration.ofDays(1), clientThread));
     }
 
+    /**
+     * Lazy, bounded daemon pool (max 2 threads, 30s idle exit) so blocking HTTP/disk/JSON-parse work
+     * neither starves {@code ForkJoinPool.commonPool()} nor parses 5 multi-MB payloads simultaneously.
+     */
+    private static final class FetchExecutorHolder {
+        static final ThreadPoolExecutor INSTANCE = create();
+
+        private static ThreadPoolExecutor create() {
+            ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                    2,
+                    2,
+                    30,
+                    TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(),
+                    runnable -> {
+                        Thread thread = new Thread(runnable, "SkyblockEnhancements-PriceFetch");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+            pool.allowCoreThreadTimeOut(true);
+            return pool;
+        }
+    }
+
     private static <T> PriceSource<T> source(
             String name,
             String url,
@@ -67,26 +95,86 @@ public record PriceData(
                 saved -> HttpFetcher.fetchStream(url, saved, parser),
                 store,
                 interval,
-                CompletableFuture::runAsync,
+                task -> FetchExecutorHolder.INSTANCE.execute(task),
                 clientThread,
                 System::currentTimeMillis);
     }
 
     /** Only downloads what is shown. */
     public void refreshIfDue(PriceStyle style) {
-        for (Source source : SOURCES) {
-            if (style.uses(source)) {
-                of(source).refreshIfDue();
-            }
+        // The lists saved on disk go first, so that they do not wait for the large downloads.
+        if (items.isDue() && style.uses(Source.NPC)) {
+            items.refreshIfDue();
         }
-        if (style.uses(Source.BAZAAR)) {
+        if (george.isDue() && style.uses(Source.GEORGE)) {
+            george.refreshIfDue();
+        }
+        if (shards.isDue() && style.uses(Source.BAZAAR)) {
             shards.refreshIfDue();
+        }
+        if (bazaar.isDue() && style.uses(Source.BAZAAR)) {
+            bazaar.refreshIfDue();
+        }
+        if (bins.isDue() && style.uses(Source.BINS)) {
+            bins.refreshIfDue();
+        }
+    }
+
+    /** Fast hot-path overload reusing a single timestamp so stationary frames pay zero clock calls. */
+    public void refreshIfDue(PriceStyle style, long now) {
+        // The lists saved on disk go first, so that they do not wait for the large downloads.
+        if (items.isDue(now) && style.uses(Source.NPC)) {
+            items.refreshIfDue(now);
+        }
+        if (george.isDue(now) && style.uses(Source.GEORGE)) {
+            george.refreshIfDue(now);
+        }
+        if (shards.isDue(now) && style.uses(Source.BAZAAR)) {
+            shards.refreshIfDue(now);
+        }
+        if (bazaar.isDue(now) && style.uses(Source.BAZAAR)) {
+            bazaar.refreshIfDue(now);
+        }
+        if (bins.isDue(now) && style.uses(Source.BINS)) {
+            bins.refreshIfDue(now);
+        }
+    }
+
+    /** Releases all in-memory price snapshots (when disabling). */
+    public void clearAll() {
+        bazaar.clear();
+        bins.clear();
+        items.clear();
+        george.clear();
+        shards.clear();
+    }
+
+    /** Releases snapshots for price lists that are no longer used by {@code style}. */
+    public void evictUnused(PriceStyle style) {
+        if (!style.uses(Source.BAZAAR)) {
+            bazaar.clear();
+            shards.clear();
+        }
+        if (!style.uses(Source.BINS)) {
+            bins.clear();
+        }
+        if (!style.uses(Source.NPC)) {
+            items.clear();
+        }
+        if (!style.uses(Source.GEORGE)) {
+            george.clear();
         }
     }
 
     /** Whether a list that should be shown and could have a price for this item could not be downloaded. */
     public boolean isUnavailable(PriceStyle style, PriceKey key) {
-        return SOURCES.stream().anyMatch(source -> style.uses(source) && isUnavailable(source, key));
+        for (int i = 0, size = SOURCES.size(); i < size; i++) {
+            Source source = SOURCES.get(i);
+            if (isUnavailable(source, key) && style.uses(source)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isUnavailable(Source source, PriceKey key) {
@@ -134,9 +222,32 @@ public record PriceData(
         return find(items, key.bazaar());
     }
 
+    /**
+     * Whether {@code id} might need a dungeon-conversion check from lore. Returns {@code true} before
+     * the item list has loaded so cached keys stay accurate once it arrives.
+     */
+    boolean mayNeedConversion(String id) {
+        Map<String, ItemInfo> map = items.value();
+        if (map == null) {
+            return true;
+        }
+        ItemInfo info = map.get(id);
+        return info != null && info.needsConversion();
+    }
+
     /** What George pays for a pet, or 0 if he does not buy it. */
     double george(PriceKey key) {
-        Double price = key.pet() ? find(george, key.auction()) : null;
+        if (!key.pet() || key.auction() == null) {
+            return 0;
+        }
+        Map<String, Double> prices = george.value();
+        if (prices == null) {
+            return 0;
+        }
+        if (prices instanceof Object2DoubleMap<String> fast) {
+            return fast.getOrDefault(key.auction(), 0.0);
+        }
+        Double price = prices.get(key.auction());
         return price != null ? price : 0;
     }
 
@@ -146,24 +257,36 @@ public record PriceData(
         if (item == null || key.stars() >= item.stars().size() || item.needsConversion() && !key.dungeonItem()) {
             return null;
         }
-        List<Map<String, Integer>> missing = item.stars().subList(key.stars(), item.stars().size());
-        double all = 0;
-        for (Map<String, Integer> star : missing) {
-            double cost = costOf(star);
-            if (cost == 0) {
-                all = 0;
-                break;
-            }
-            all += cost;
+        Map<String, Bazaar> bz = bazaar.value();
+        if (bz == null) {
+            return new Stars(0, 0, item.stars().size() - key.stars());
         }
-        return new Stars(costOf(missing.getFirst()), all, missing.size());
+        List<Map<String, Integer>> allStars = item.stars();
+        int totalStars = allStars.size();
+        int start = key.stars();
+        double firstCost = costOf(allStars.get(start), bz);
+        double all = firstCost;
+        if (all > 0) {
+            for (int i = start + 1; i < totalStars; i++) {
+                double cost = costOf(allStars.get(i), bz);
+                if (cost == 0) {
+                    all = 0;
+                    break;
+                }
+                all += cost;
+            }
+        }
+        return new Stars(firstCost, all, totalStars - start);
     }
 
     /** What these products cost on the Bazaar, or 0 if one of them has no price. */
-    private double costOf(Map<String, Integer> products) {
+    private static double costOf(Map<String, Integer> products, Map<String, Bazaar> bz) {
+        if (products instanceof StarCostMap compact) {
+            return compact.costIn(bz);
+        }
         double cost = 0;
         for (Map.Entry<String, Integer> product : products.entrySet()) {
-            Bazaar price = find(bazaar, product.getKey());
+            Bazaar price = bz.get(product.getKey());
             if (price == null || price.buy() <= 0) {
                 return 0;
             }

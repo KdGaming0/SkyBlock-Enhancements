@@ -3,6 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.io;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Downloads;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StatusException;
@@ -18,8 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +104,22 @@ class HttpFetcherTest {
                 HttpTimeoutException.class,
                 () -> HttpFetcher.fetchStream(
                         root + "/stalled", Version.NONE, (reader, _) -> reader.readAllAsString(), Duration.ofMillis(500))));
+    }
+
+    @Test
+    void shutdownDoesNotWaitForDownloads() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        try (ExecutorService background = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?> download = background.submit(() -> HttpFetcher.fetchStream(
+                    root + "/stalled", Version.NONE, (reader, _) -> {
+                        started.countDown();
+                        return reader.readAllAsString();
+                    }));
+            assertTrue(started.await(LONG.toSeconds(), TimeUnit.SECONDS));
+
+            assertTimeoutPreemptively(LONG, HttpFetcher::shutdown);
+            assertThrows(ExecutionException.class, () -> download.get(LONG.toSeconds(), TimeUnit.SECONDS));
+        }
     }
 
     @Test

@@ -87,7 +87,37 @@ public final class HttpFetcher {
         T parse(Reader reader, Version version) throws IOException;
     }
 
+    private static volatile HttpClient sharedClient;
+
     private HttpFetcher() {}
+
+    /** Lazily creates a shared client so streaming fetches reuse HTTP/2 & TLS connections without per-request selector threads. */
+    private static HttpClient sharedClient() {
+        HttpClient client = sharedClient;
+        if (client != null) {
+            return client;
+        }
+        synchronized (HttpFetcher.class) {
+            client = sharedClient;
+            if (client == null) {
+                client = newClient();
+                sharedClient = client;
+            }
+            return client;
+        }
+    }
+
+    /** Stops the shared client and its downloads. Waiting for them, as {@code close()} does, would hold up the exit. */
+    public static void shutdown() {
+        HttpClient client;
+        synchronized (HttpFetcher.class) {
+            client = sharedClient;
+            sharedClient = null;
+        }
+        if (client != null) {
+            client.shutdownNow();
+        }
+    }
 
     /** Returns {@link FetchResult#NOT_MODIFIED} if {@code saved} is still current, or null on failure. */
     public static FetchResult getIfChanged(String url, Version saved) {
@@ -126,9 +156,7 @@ public final class HttpFetcher {
 
     static <T> StreamResult<T> fetchStream(String url, Version saved, StreamParser<T> parser, Duration bodyLimit)
             throws IOException, InterruptedException {
-        try (HttpClient http = newClient()) {
-            return fetch(http, url, saved, parser, bodyLimit);
-        }
+        return fetch(sharedClient(), url, saved, parser, bodyLimit);
     }
 
     /** Downloads several small files at once. Those that are not done within {@code limit} have failed. */

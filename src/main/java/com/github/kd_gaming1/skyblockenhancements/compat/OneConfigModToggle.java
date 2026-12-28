@@ -6,6 +6,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes.ItemFra
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
 import com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay.PotionOverlayRenderer;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotOverlayRenderer;
@@ -32,6 +33,7 @@ public final class OneConfigModToggle implements ModToggle {
             SaveCursorPosition.clear();
             InventoryButtons.clearTransientState();
             MissingEnchants.clearTransientState();
+            PriceTooltip.clearCache();
             ItemFrameHider.clearCache();
             GuiContext.clear();
         }

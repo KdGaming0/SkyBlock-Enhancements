@@ -195,7 +195,13 @@ public final class MissingEnchants {
             return false;
         }
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        return customData == item.customData || Objects.equals(customData, item.customData);
+        if (customData != item.customData && !Objects.equals(customData, item.customData)) {
+            return false;
+        }
+        // The server can send an equal item again. With its parts, the next frames need no deep comparison.
+        item.lore = lore;
+        item.customData = customData;
+        return true;
     }
 
     private static List<Component> buildCollapsedBlock(int missingCount, int notMaxedCount) {
@@ -401,8 +407,8 @@ public final class MissingEnchants {
     /** Owns cached analysis and rendered lines for the currently hovered stack. */
     private static final class CachedItem {
         final Item item;
-        final ItemLore lore;
-        final CustomData customData;
+        ItemLore lore;
+        CustomData customData;
         final DisplaySettings settings;
         final Map<String, Integer> currentEnchants;
         final List<String> missing;

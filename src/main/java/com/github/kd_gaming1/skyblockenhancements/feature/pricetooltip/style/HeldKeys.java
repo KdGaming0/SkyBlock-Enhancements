@@ -9,9 +9,14 @@ public record HeldKeys(boolean shift, boolean ctrl) {
     public static final HeldKeys NONE = new HeldKeys(false, false);
     public static final HeldKeys SHIFT = new HeldKeys(true, false);
     public static final HeldKeys CTRL = new HeldKeys(false, true);
+    public static final HeldKeys BOTH = new HeldKeys(true, true);
+
+    public static HeldKeys of(boolean shift, boolean ctrl) {
+        return shift ? (ctrl ? BOTH : SHIFT) : (ctrl ? CTRL : NONE);
+    }
 
     public static HeldKeys current(Minecraft client) {
-        return new HeldKeys(client.hasShiftDown(), client.hasControlDown());
+        return of(client.hasShiftDown(), client.hasControlDown());
     }
 
     /** The one that decides the amounts. With both, that is Ctrl, so the lines of Shift can have them too. */

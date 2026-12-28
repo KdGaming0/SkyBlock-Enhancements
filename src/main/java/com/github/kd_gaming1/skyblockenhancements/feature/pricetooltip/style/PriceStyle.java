@@ -298,7 +298,9 @@ public record PriceStyle(
     private static List<PriceLine> completeOrder(List<PriceLine> order) {
         Set<PriceLine> complete = new LinkedHashSet<>(order != null ? order : List.of());
         complete.remove(null);
-        complete.addAll(List.of(PriceLine.values()));
+        for (PriceLine line : PriceLine.ALL) {
+            complete.add(line);
+        }
         return List.copyOf(complete);
     }
 
@@ -319,7 +321,7 @@ public record PriceStyle(
     }
 
     private static LineStyle defaultOf(PriceLine line) {
-        return new LineStyle(line.defaultShow, "", null, null, null, null);
+        return line.defaultStyle;
     }
 
     // ── Asking ─────────────────────────────────────────────────────────────────
@@ -352,6 +354,11 @@ public record PriceStyle(
     public KeyAmounts amountsOf(PriceLine line) {
         KeyAmounts own = line(line).amounts();
         return own != null ? own : amounts;
+    }
+
+    /** Whether the age line can ever be shown, so tooltips know whether to refresh every minute. */
+    public boolean showsAge() {
+        return line(PriceLine.AGE).show() != Show.NEVER;
     }
 
     /** Whether any line that is ever shown needs this list. */

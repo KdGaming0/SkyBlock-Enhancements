@@ -63,6 +63,8 @@ final class PricePreview {
     /** What {@link #rows} were made from. Null to make them again. */
     private PriceLines.State rowsState;
     private PreviewItem rowsItem;
+    private int heldCheckedRevision = Integer.MIN_VALUE;
+    private boolean heldAvailable;
 
     /** {@code held} is the item in the player's hand, or empty. */
     PricePreview(PriceEditorSession session, PriceData data, ItemStack held, boolean inRift) {
@@ -87,7 +89,15 @@ final class PricePreview {
 
     /** Whether the held item has a price. It can get one later, when the prices are there. */
     boolean canShowHeld() {
-        return infoOf(held) != null;
+        if (!held.canHavePrices()) {
+            return false;
+        }
+        int rev = data.revision();
+        if (rev != heldCheckedRevision) {
+            heldCheckedRevision = rev;
+            heldAvailable = infoOf(held) != null;
+        }
+        return heldAvailable;
     }
 
     boolean isShown(PreviewItem item) {
@@ -153,7 +163,7 @@ final class PricePreview {
 
     /** {@code held} are the keys that are really held. */
     void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, boolean canHover, HeldKeys held) {
-        HeldKeys keys = new HeldKeys(shiftOn || held.shift(), ctrlOn || held.ctrl());
+        HeldKeys keys = HeldKeys.of(shiftOn || held.shift(), ctrlOn || held.ctrl());
         layout(font, keys);
         int h = height();
         int maxScroll = Math.max(0, h + 2 * MARGIN - areaH);

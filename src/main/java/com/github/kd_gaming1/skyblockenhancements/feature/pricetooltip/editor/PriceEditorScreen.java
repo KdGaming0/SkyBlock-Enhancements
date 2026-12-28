@@ -2,6 +2,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.editor;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceData;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.HeldKeys;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceLine;
@@ -577,11 +578,19 @@ public final class PriceEditorScreen extends UiScreen implements UiSidebar.Host 
     @Override
     public void onClose() {
         if (!session.isDirty()) {
+            PriceTooltip.onEditorClosedWithoutSaving();
             minecraft.gui.setScreen(parent);
             return;
         }
         minecraft.gui.setScreen(new ConfirmScreen(
-                discard -> minecraft.gui.setScreen(discard ? parent : this),
+                discard -> {
+                    if (discard) {
+                        PriceTooltip.onEditorClosedWithoutSaving();
+                        minecraft.gui.setScreen(parent);
+                    } else {
+                        minecraft.gui.setScreen(this);
+                    }
+                },
                 text("discard_title"),
                 text("discard_message"),
                 text("discard_confirm"),
@@ -589,7 +598,9 @@ public final class PriceEditorScreen extends UiScreen implements UiSidebar.Host 
     }
 
     private void saveAndClose() {
-        store.save(session.style());
+        PriceStyle saved = session.style();
+        store.save(saved);
+        PriceTooltip.onStyleSaved(saved);
         SkyblockEnhancementsConfig.turnOnPriceTooltips(parent instanceof MidnightConfigScreen);
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
         minecraft.gui.setScreen(parent);

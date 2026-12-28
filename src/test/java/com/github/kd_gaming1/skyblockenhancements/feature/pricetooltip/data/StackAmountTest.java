@@ -3,9 +3,25 @@ package com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class StackAmountTest {
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        Items.STONE.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+    }
 
     @Test
     void readsAmountsFromMenus() {
@@ -27,6 +43,20 @@ class StackAmountTest {
         assertAmount(16, "Minimum Amount: 5 per order");
         assertEquals(16, StackAmount.of(List.of(), 16));
         assertEquals(1, StackAmount.of(List.of(), 0));
+    }
+
+    @Test
+    void handlesColorCodesInItemLoreDirectly() {
+        assertStackAmount(5_120, "§7Stored: §a5,120§8/20.2k");
+        assertStackAmount(1_200, "§7Owned: §b1,200 Shards");
+        assertStackAmount(71_680, "§7Offer amount: §e71,680x");
+        assertStackAmount(16, "§7Damage: §c+100");
+    }
+
+    private static void assertStackAmount(long expected, String line) {
+        ItemStack stack = new ItemStack(Items.STONE, 16);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("§7Header"), Component.literal(line))));
+        assertEquals(expected, StackAmount.of(stack));
     }
 
     private static void assertAmount(long expected, String line) {

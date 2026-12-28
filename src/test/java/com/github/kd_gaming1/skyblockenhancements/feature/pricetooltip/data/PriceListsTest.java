@@ -1,16 +1,20 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.Bazaar;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.Bin;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.data.PriceLists.ItemInfo;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Version;
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PriceListsTest {
 
@@ -67,6 +71,28 @@ class PriceListsTest {
                                 List.of(Map.of("ESSENCE_DRAGON", 10), Map.of("ESSENCE_DRAGON", 20, "GEM", 2, "?", 0)),
                                 true)),
                 items);
+    }
+
+    @Test
+    void itemsWithTheSameStarCostsShareThem(@TempDir Path folder) throws IOException {
+        Map<String, ItemInfo> items = PriceLists.readItems(new StringReader("""
+                {"items":[
+                 {"id":"HELMET","upgrade_costs":[[{"essence_type":"WITHER","amount":10}],[{"item_id":"GEM","amount":2}]]},
+                 {"id":"BOOTS","upgrade_costs":[[{"essence_type":"WITHER","amount":10}],[{"item_id":"GEM","amount":2}]]},
+                 {"id":"SWORD","upgrade_costs":[[{"essence_type":"WITHER","amount":11}],[{"item_id":"GEM","amount":2}]]}]}
+                """));
+        assertSharedStars(items);
+
+        PriceFile<ItemInfo> file = new PriceFile<>(folder.resolve("items.json"), ItemInfo.class);
+        file.write(new PriceSource.Snapshot<>(items, Version.NONE, 1));
+        Map<String, ItemInfo> saved = file.read().value();
+        assertEquals(items, saved);
+        assertSharedStars(saved);
+    }
+
+    private static void assertSharedStars(Map<String, ItemInfo> items) {
+        assertSame(items.get("HELMET").stars(), items.get("BOOTS").stars());
+        assertEquals(Map.of("ESSENCE_WITHER", 11), items.get("SWORD").stars().getFirst());
     }
 
     @Test

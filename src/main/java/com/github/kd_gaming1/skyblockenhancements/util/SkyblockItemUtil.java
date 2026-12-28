@@ -91,8 +91,9 @@ public final class SkyblockItemUtil {
     /**
      * Returns a strictly read-only view of the item's SkyBlock {@code ExtraAttributes} compound
      * (or root custom data), avoiding deep-copying when {@link CustomDataAccessor} is applied.
+     * Callers must never mutate the returned tag.
      */
-    private static CompoundTag readExtraAttributesReadOnly(ItemStack stack) {
+    public static CompoundTag readExtraAttributesReadOnly(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
@@ -178,7 +179,22 @@ public final class SkyblockItemUtil {
 
     /** Whether the lore says that it is a dungeon item (e.g. {@code LEGENDARY DUNGEON SWORD}). */
     public static boolean isDungeonItem(ItemStack stack) {
-        return getRarityLine(stack).map(line -> line.itemType().contains("DUNGEON")).orElse(false);
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore == null) {
+            return false;
+        }
+        List<Component> lines = lore.lines();
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            String stripped = TextUtil.stripColorCodes(lines.get(i).getString());
+            int result = ItemRarity.checkDungeonRarityLine(stripped);
+            if (result >= 0) {
+                return result > 0;
+            }
+        }
+        return false;
     }
 
     /** Returns the JSON that describes a pet ({@code ExtraAttributes.petInfo}), or {@code null}. */

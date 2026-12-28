@@ -76,9 +76,12 @@ public final class AtomicFiles {
         }
     }
 
-    /** Registers a shutdown hook so pending background writes finish before the client exits. */
+    /** Registers a shutdown hook so pending background writes finish and shared HTTP resources close before exit. */
     public static void registerLifecycle() {
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> awaitWrites());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            awaitWrites();
+            HttpFetcher.shutdown();
+        });
     }
 
     public static void writeJson(Path target, Object data) throws IOException {

@@ -131,6 +131,91 @@ class PriceSourceTest {
         }
     }
 
+    @Test
+    void clearDropsSnapshotAndIgnoresInFlightResult() {
+        List<Runnable> pendingClient = new ArrayList<>();
+        PriceSource<String> source = new PriceSource<>(
+                "test",
+                _ -> new StreamResult<>("stale", FIRST, false),
+                PriceSource.Store.none(),
+                INTERVAL,
+                Runnable::run,
+                pendingClient::add,
+                () -> now);
+
+        source.refreshIfDue();
+        assertEquals(1, pendingClient.size());
+
+        // Clear before the in-flight load finishes publishing on the client thread.
+        source.clear();
+        pendingClient.forEach(Runnable::run);
+        assertNull(source.value());
+        assertFalse(source.isUnavailable());
+
+        // Subsequent refresh works normally.
+        pendingClient.clear();
+        source.refreshIfDue();
+        pendingClient.forEach(Runnable::run);
+        assertEquals("stale", source.value());
+
+        source.clear();
+        assertNull(source.value());
+    }
+
+    @Test
+    void clearingDoesNotShortenTheWaitTheServerAskedFor() {
+        PriceSource<String> source = source(PriceSource.Store.none());
+        answers.add(new StatusException(429, Duration.ofHours(2)));
+        source.refreshIfDue();
+
+        source.clear();
+        assertTrue(source.isUnavailable());
+        assertWaits(source, Duration.ofHours(2));
+    }
+
+    @Test
+    void savedPricesComeBackRightAwayWhileADownloadHasToWait() {
+        MemoryStore store = new MemoryStore();
+        store.saved = new Snapshot<>("saved", FIRST, 0);
+        PriceSource<String> source = source(store);
+        now += INTERVAL.toMillis();
+        answers.add(new StatusException(429, Duration.ofHours(2)));
+        source.refreshIfDue();
+
+        source.clear();
+        assertNull(source.value());
+        source.refreshIfDue();
+        assertEquals("saved", source.value());
+        assertTrue(source.isOutdated());
+        assertWaits(source, Duration.ofHours(2));
+    }
+
+    @Test
+    void aFailureAfterClearingStillHasToWait() {
+        List<Runnable> pendingClient = new ArrayList<>();
+        PriceSource<String> source = new PriceSource<>(
+                "test",
+                _ -> {
+                    throw new StatusException(429, Duration.ofHours(2));
+                },
+                PriceSource.Store.none(),
+                INTERVAL,
+                Runnable::run,
+                pendingClient::add,
+                () -> now);
+        source.refreshIfDue();
+        source.clear();
+        assertFalse(source.isDue()); // No second download beside the one that is still running.
+        pendingClient.forEach(Runnable::run);
+
+        source.refreshIfDue(); // Only looks for a saved list.
+        pendingClient.removeFirst();
+        pendingClient.forEach(Runnable::run);
+        assertFalse(source.isDue());
+        now += Duration.ofHours(2).toMillis();
+        assertTrue(source.isDue());
+    }
+
     /** Checks that nothing is requested before {@code wait} is over, and moves the clock there. */
     private void assertWaits(PriceSource<String> source, Duration wait) {
         int before = requests.size();

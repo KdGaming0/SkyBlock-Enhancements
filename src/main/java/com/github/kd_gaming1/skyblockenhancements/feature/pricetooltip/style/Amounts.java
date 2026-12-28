@@ -1,8 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * For how many items a line has a price, and whether its numbers are written out. The first price is the main one,
@@ -30,18 +28,38 @@ public record Amounts(boolean one, boolean held, boolean stack, boolean fullNumb
         return new Amounts(other.one, other.held, other.stack, fullNumbers);
     }
 
-    /** Never empty, and without doubles. {@code held} is how many items there are, and {@code fullStack} 1 for none. */
-    public List<Long> counts(long held, long fullStack) {
-        Set<Long> counts = new LinkedHashSet<>();
+    /**
+     * Writes the distinct counts (1 to 3 entries) into {@code out} without boxing or collection allocation,
+     * returning the number of entries written.
+     */
+    public int fillCounts(long held, long fullStack, long[] out) {
+        int n = 0;
         if (one) {
-            counts.add(1L);
+            out[n++] = 1L;
         }
-        if (this.held) {
-            counts.add(held);
+        if (this.held && (n == 0 || out[0] != held)) {
+            out[n++] = held;
         }
         if (stack && fullStack > 1) {
-            counts.add(fullStack);
+            boolean dup = (n > 0 && out[0] == fullStack) || (n > 1 && out[1] == fullStack);
+            if (!dup) {
+                out[n++] = fullStack;
+            }
         }
-        return counts.isEmpty() ? List.of(1L) : List.copyOf(counts);
+        if (n == 0) {
+            out[n++] = 1L;
+        }
+        return n;
+    }
+
+    /** Never empty, and without doubles. {@code held} is how many items there are, and {@code fullStack} 1 for none. */
+    public List<Long> counts(long held, long fullStack) {
+        long[] buf = new long[3];
+        int n = fillCounts(held, fullStack, buf);
+        return switch (n) {
+            case 1 -> List.of(buf[0]);
+            case 2 -> List.of(buf[0], buf[1]);
+            default -> List.of(buf[0], buf[1], buf[2]);
+        };
     }
 }

@@ -40,8 +40,11 @@ import net.minecraft.world.item.component.ItemLore;
  */
 public final class PriceTooltip {
 
+    private static Path configFolder;
     private static PriceStyleStore styles;
     private static PriceData prices;
+    private static PriceTooltip instance;
+    private static boolean hasActiveData;
 
     private final PriceData data;
     private final ToIntFunction<Component> textWidth;
@@ -53,35 +56,91 @@ public final class PriceTooltip {
     }
 
     public static void init() {
-        Path folder = FabricLoader.getInstance().getConfigDir().resolve(SkyblockEnhancements.MOD_ID);
-        styles = new PriceStyleStore(
-                folder.resolve("price_tooltip.json"),
-                () -> HudFeedback.sendError("skyblock_enhancements.price_editor.save_failed"));
-        prices = PriceData.create(folder.resolve("data"), Minecraft.getInstance());
-        PriceTooltip feature = new PriceTooltip(
-                prices,
-                text -> Minecraft.getInstance().font.width(text));
-        ItemTooltipCallback.EVENT.register(feature::onTooltip);
+        configFolder = FabricLoader.getInstance().getConfigDir().resolve(SkyblockEnhancements.MOD_ID);
+        ItemTooltipCallback.EVENT.register(PriceTooltip::onTooltip);
         // So that the prices are there for the first tooltip.
         HypixelLocationState.onEnterSkyblock(() -> {
             if (isEnabled()) {
+                PriceTooltip feature = ensureInitialized();
+                hasActiveData = true;
                 feature.data.refreshIfDue(styles.get());
+            } else if (hasActiveData) {
+                clearCache();
             }
         });
+        // The prices stay, since rejoining would download them all again, or show none while a server is down.
         ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> client.execute(() -> feature.hovered = null));
+                (handler, client) -> client.execute(PriceTooltip::forgetHovered));
+    }
+
+    private static PriceTooltip ensureInitialized() {
+        if (instance == null) {
+            Path folder = configFolder != null
+                    ? configFolder
+                    : FabricLoader.getInstance().getConfigDir().resolve(SkyblockEnhancements.MOD_ID);
+            styles = new PriceStyleStore(
+                    folder.resolve("price_tooltip.json"),
+                    () -> HudFeedback.sendError("skyblock_enhancements.price_editor.save_failed"));
+            prices = PriceData.create(folder.resolve("data"), Minecraft.getInstance());
+            instance = new PriceTooltip(prices, text -> Minecraft.getInstance().font.width(text));
+        }
+        return instance;
+    }
+
+    private static void forgetHovered() {
+        if (instance != null) {
+            instance.hovered = null;
+        }
+    }
+
+    /** Releases cached hover state and all in-memory price maps, for when the feature is disabled. */
+    public static void clearCache() {
+        hasActiveData = false;
+        forgetHovered();
+        if (prices != null) {
+            prices.clearAll();
+        }
+    }
+
+    /** Evicts price lists no longer referenced by the newly saved style. */
+    public static void onStyleSaved(PriceStyle style) {
+        if (prices != null) {
+            prices.evictUnused(style);
+        }
+    }
+
+    /** Releases price lists loaded solely for editor preview when the feature itself is still disabled. */
+    public static void onEditorClosedWithoutSaving() {
+        if (!isEnabled()) {
+            clearCache();
+        }
     }
 
     private static boolean isEnabled() {
         return SkyblockEnhancementsConfig.modEnabled && SkyblockEnhancementsConfig.enablePriceTooltips;
     }
 
-    private void onTooltip(ItemStack stack, Item.TooltipContext ctx, TooltipFlag flag, List<Component> lines) {
+    private static void onTooltip(ItemStack stack, Item.TooltipContext ctx, TooltipFlag flag, List<Component> lines) {
         Minecraft client = Minecraft.getInstance();
+        // The game can also build tooltips in the background, to make items searchable.
+        if (!client.isSameThread()) {
+            return;
+        }
+        if (!isEnabled()) {
+            if (hasActiveData) {
+                clearCache();
+            }
+            return;
+        }
+        if (!HypixelLocationState.isOnSkyblock()) {
+            return;
+        }
         // The editor adds the lines itself, with the style that is not saved yet.
-        if (isEnabled() && HypixelLocationState.isOnSkyblock()
-                && !(client.gui.screen() instanceof PriceEditorScreen)) {
-            append(stack, lines, styles.get(), Place.current(client), HeldKeys.current(client), System.currentTimeMillis());
+        if (!(client.gui.screen() instanceof PriceEditorScreen)) {
+            PriceTooltip feature = ensureInitialized();
+            hasActiveData = true;
+            feature.append(
+                    stack, lines, styles.get(), Place.current(client), HeldKeys.current(client), System.currentTimeMillis());
         }
     }
 
@@ -92,31 +151,48 @@ public final class PriceTooltip {
         }
         HoveredItem item = hovered;
         if (item == null || !item.matches(stack, place)) {
-            item = new HoveredItem(stack, place);
+            item = new HoveredItem(stack, place, data);
             hovered = item;
         }
         if (item.key == null) {
             return;
         }
         // Prices are only kept up to date while they are looked at.
-        data.refreshIfDue(style);
-        PriceLines.State state = PriceLines.State.of(style, keys, data, now);
-        if (!state.equals(item.state)) {
-            item.state = state;
+        data.refreshIfDue(style, now);
+        int revision = data.revision();
+        long minute = style.showsAge() ? now / 60_000L : 0L;
+        if (!item.matchesState(style, keys, revision, minute)) {
+            item.cachedStyle = style;
+            item.cachedKeys = keys;
+            item.cachedRevision = revision;
+            item.cachedMinute = minute;
             PriceInfo info = PriceInfo.of(item.key, item.amount, item.maxStack, place.inRift(), data, now);
             List<Row> rows = PriceLines.build(info, style, keys, textWidth);
             if (!PriceLines.hasPrice(info, style) && data.isUnavailable(style, item.key)) {
                 rows = PriceLines.withUnavailable(rows);
             }
-            item.lines = rows.stream().map(Row::text).toList();
+            int size = rows.size();
+            if (size == 0) {
+                item.lines = List.of();
+            } else {
+                Component[] texts = new Component[size];
+                for (int i = 0; i < size; i++) {
+                    texts[i] = rows.get(i).text();
+                }
+                item.lines = List.of(texts);
+            }
         }
-        lines.addAll(item.lines);
+        List<Component> cached = item.lines;
+        for (int i = 0, size = cached.size(); i < size; i++) {
+            lines.add(cached.get(i));
+        }
     }
 
     /** Does nothing outside a world, where the items in the editor cannot be drawn yet. */
     public static void openEditor(Screen parent) {
         Minecraft client = Minecraft.getInstance();
-        if (styles != null && client.player != null) {
+        if (configFolder != null && client.player != null) {
+            ensureInitialized();
             GuiContext.closeOpenContainer();
             client.gui.setScreen(new PriceEditorScreen(
                     parent, styles, prices, client.player.getMainHandItem(), Place.current(client).inRift()));
@@ -128,12 +204,21 @@ public final class PriceTooltip {
 
         private static final String RIFT = "rift";
         private static final String HUNTING_BOX = "Hunting Box";
+        private static final Place NORMAL = new Place(false, false);
+        private static final Place IN_RIFT = new Place(true, false);
+        private static final Place IN_HUNTING_BOX = new Place(false, true);
+        private static final Place IN_BOTH = new Place(true, true);
+
+        static Place of(boolean inRift, boolean inHuntingBox) {
+            return inRift
+                    ? (inHuntingBox ? IN_BOTH : IN_RIFT)
+                    : (inHuntingBox ? IN_HUNTING_BOX : NORMAL);
+        }
 
         private static Place current(Minecraft client) {
             // The title starts with the number of the page if there are several.
             String title = GuiContext.getTitleOrNull(client.gui.screen());
-            return new Place(
-                    RIFT.equals(HypixelLocationState.getIsland()), title != null && title.endsWith(HUNTING_BOX));
+            return of(RIFT.equals(HypixelLocationState.getIsland()), title != null && title.endsWith(HUNTING_BOX));
         }
     }
 
@@ -148,17 +233,20 @@ public final class PriceTooltip {
         private final PriceKey key;
         private final long amount;
         private final int maxStack;
-        private PriceLines.State state;
+        private PriceStyle cachedStyle;
+        private HeldKeys cachedKeys;
+        private int cachedRevision = Integer.MIN_VALUE;
+        private long cachedMinute = Long.MIN_VALUE;
         private List<Component> lines = List.of();
 
-        HoveredItem(ItemStack stack, Place place) {
+        HoveredItem(ItemStack stack, Place place, PriceData data) {
             item = stack.getItem();
             count = stack.getCount();
             lore = stack.get(DataComponents.LORE);
             customData = stack.get(DataComponents.CUSTOM_DATA);
             name = stack.get(DataComponents.CUSTOM_NAME);
             this.place = place;
-            PriceKey known = PriceKey.of(stack);
+            PriceKey known = PriceKey.of(stack, data);
             key = known == null && place.inHuntingBox() && name != null
                     ? PriceKey.ofShardNamed(TextUtil.stripColorCodes(name.getString()))
                     : known;
@@ -167,13 +255,18 @@ public final class PriceTooltip {
         }
 
         boolean matches(ItemStack stack, Place place) {
+            if (stack.getItem() != item
+                    || stack.getCount() != count
+                    || (this.place != place && !this.place.equals(place))) {
+                return false;
+            }
             ItemLore newLore = stack.get(DataComponents.LORE);
             CustomData newData = stack.get(DataComponents.CUSTOM_DATA);
             Component newName = stack.get(DataComponents.CUSTOM_NAME);
-            boolean same = stack.getItem() == item
-                    && stack.getCount() == count
-                    && place.equals(this.place)
-                    && Objects.equals(newName, name)
+            if (newLore == lore && newData == customData && newName == name) {
+                return true;
+            }
+            boolean same = Objects.equals(newName, name)
                     && Objects.equals(newLore, lore)
                     && Objects.equals(newData, customData);
             if (same) {
@@ -183,6 +276,13 @@ public final class PriceTooltip {
                 name = newName;
             }
             return same;
+        }
+
+        boolean matchesState(PriceStyle style, HeldKeys keys, int revision, long minute) {
+            return cachedRevision == revision
+                    && cachedMinute == minute
+                    && (cachedKeys == keys || Objects.equals(cachedKeys, keys))
+                    && (cachedStyle == style || Objects.equals(cachedStyle, style));
         }
     }
 }

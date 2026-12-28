@@ -35,14 +35,19 @@ public record TextLook(int color, boolean bold, boolean italic, boolean underlin
         return new TextLook(color, bold, italic, underlined, strikethrough);
     }
 
-    /** Sets everything, so nothing is taken over from the text this is added to. */
-    public MutableComponent apply(MutableComponent text) {
-        return text.withStyle(Style.EMPTY
+    /** Builds the Minecraft {@link Style} setting all flags so nothing is inherited from parents. */
+    public Style toStyle() {
+        return Style.EMPTY
                 .withColor(color)
                 .withBold(bold)
                 .withItalic(italic)
                 .withUnderlined(underlined)
-                .withStrikethrough(strikethrough));
+                .withStrikethrough(strikethrough);
+    }
+
+    /** Sets everything, so nothing is taken over from the text this is added to. */
+    public MutableComponent apply(MutableComponent text) {
+        return text.withStyle(toStyle());
     }
 
     public MutableComponent text(String text) {

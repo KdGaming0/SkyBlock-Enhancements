@@ -74,6 +74,33 @@ public enum ItemRarity {
     }
 
     /**
+     * Single-pass zero-allocation check for dungeon rarity lines.
+     *
+     * @return {@code -1} if the line has no rarity keyword, {@code 0} if it is a non-dungeon rarity
+     *     line, or {@code 1} if it is a rarity line whose trailing item-type suffix contains
+     *     {@code DUNGEON}.
+     */
+    public static int checkDungeonRarityLine(String strippedLine) {
+        if (strippedLine == null || strippedLine.isEmpty()) {
+            return -1;
+        }
+        long packed = scanRarity(strippedLine);
+        if (packed < 0L) {
+            return -1;
+        }
+        int start = (int) packed;
+        int len = strippedLine.length();
+        // Match "DUNGEON" case-insensitively anywhere in the trailing suffix (same as parseRarityLine().itemType().contains("DUNGEON")).
+        for (int i = start, limit = len - 7; i <= limit; i++) {
+            char c = strippedLine.charAt(i);
+            if ((c == 'D' || c == 'd') && strippedLine.regionMatches(true, i, "DUNGEON", 0, 7)) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    /**
      * Extracts both the rarity and any trailing item-type text (e.g. {@code "DUNGEON SWORD"}) from
      * a stripped lore line, or returns {@code null} if no rarity keyword is present.
      */
