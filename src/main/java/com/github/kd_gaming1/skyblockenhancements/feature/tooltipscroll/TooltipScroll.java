@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll;
 
+import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.mixin.tooltipscroll.ClientTextTooltipAccessor;
 import com.github.kd_gaming1.skyblockenhancements.mixin.tooltipscroll.HoveredSlotAccessor;
@@ -10,6 +11,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,6 +22,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.Slot;
 import org.joml.Matrix3x2fStack;
@@ -35,6 +38,8 @@ public final class TooltipScroll {
 
     private static final TooltipScrollController CONTROLLER = new TooltipScrollController();
     private static final Vector2i ANCHORED_POS = new Vector2i();
+    private static final Identifier SCROLL_PHASE =
+            Identifier.fromNamespaceAndPath(SkyblockEnhancements.MOD_ID, "tooltip_scroll");
 
     private static KeyMapping priorityKey;
 
@@ -52,7 +57,12 @@ public final class TooltipScroll {
             ScreenEvents.remove(screen).register(TooltipScroll::onScreenRemove);
 
             ScreenMouseEvents.allowMouseScroll(screen).register(TooltipScroll::allowScreenScroll);
-            ScreenMouseEvents.afterMouseScroll(screen).register(TooltipScroll::afterScreenScroll);
+
+            // Runs before other mods' listeners, so "consumed" only means the screen used the scroll.
+            // Some mods (Devonian) report every scroll as consumed.
+            Event<ScreenMouseEvents.AfterMouseScroll> afterScroll = ScreenMouseEvents.afterMouseScroll(screen);
+            afterScroll.addPhaseOrdering(SCROLL_PHASE, Event.DEFAULT_PHASE);
+            afterScroll.register(SCROLL_PHASE, TooltipScroll::afterScreenScroll);
         });
         // Fabric can fire this on the network thread, while the render thread uses the caches.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(TooltipScroll::reset));

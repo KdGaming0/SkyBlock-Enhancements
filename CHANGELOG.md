@@ -36,6 +36,7 @@ SkyBlock Enhancements 2.1 adds two big features: **Inventory Buttons**, shortcut
 - **Background Loading:** Slot locks and SkyBlock items now load in the background while keeping your slots protected the whole time.
 - **Better Performance:** Menus and tooltips run more efficiently and use less memory.
 - **Safer Slot Locks:** Unreadable slot lock files are never overwritten, and a chat warning lets you know if they fail to load.
+- **Tooltip Scrolling:** Tooltips in your inventory scroll again without holding Alt when Devonian is installed.
 - **More Reliable Downloads:** Blocked or broken connections fail much sooner, and downloads now use your Windows proxy settings. If prices fail to load, see the FAQ in the [README](https://github.com/KdGaming0/SkyBlock-Enhancements#faq).
 
 ## Update 2.0.0
