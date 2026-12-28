@@ -38,6 +38,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.RecentMenus;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.io.JsonFile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -449,6 +450,10 @@ class ButtonStoreTest {
         assertEquals("Menu " + (2 * RecentMenus.MAX - 1), menus.newestFirst().getFirst());
     }
 
+    private static RecentMenus loadRecentMenus(Path file) {
+        return RecentMenus.load(new JsonFile<>(file, AtomicFiles.prettyGson(), String[].class));
+    }
+
     @Test
     void recentMenusSurviveARestartAndADamagedFile() throws IOException {
         Path file = tempDir.resolve(RecentMenus.FILE_NAME);
@@ -456,10 +461,11 @@ class ButtonStoreTest {
         menus.add("Bazaar");
         menus.add("Auction House");
         Files.writeString(file, menus.toJson());
-        assertEquals(List.of("Auction House", "Bazaar"), RecentMenus.load(file).newestFirst());
+        assertEquals(List.of("Auction House", "Bazaar"), loadRecentMenus(file).newestFirst());
 
         Files.writeString(file, "{broken");
-        assertTrue(RecentMenus.load(file).newestFirst().isEmpty());
+        assertTrue(loadRecentMenus(file).newestFirst().isEmpty());
+        assertEquals("{broken", Files.readString(tempDir.resolve(RecentMenus.FILE_NAME + ".corrupt")));
     }
 
     @Test

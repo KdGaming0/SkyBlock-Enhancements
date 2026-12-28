@@ -7,6 +7,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.hideitemframes.ItemFra
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.logfilter.LogFilterRegistry;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.MissingEnchants;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
 import com.github.kd_gaming1.skyblockenhancements.feature.potionoverlay.PotionOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.SaveCursorPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
@@ -48,6 +49,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
         SlotManager.init();
         InventoryButtons.init();
         MissingEnchants.init();
+        PriceTooltip.init();
         TooltipScroll.init();
         Fullbright.init();
         SaveCursorPosition.init();

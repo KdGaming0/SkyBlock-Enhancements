@@ -6,6 +6,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor.Butt
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ModIcons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Choice;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen.Group;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import eu.midnightdust.lib.config.MidnightConfig;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -86,7 +87,7 @@ public final class ButtonScreens {
         if (screen == null) {
             return false;
         }
-        InventoryButtons.closeOpenContainer();
+        GuiContext.closeOpenContainer();
         Minecraft.getInstance().gui.setScreen(screen);
         return true;
     }

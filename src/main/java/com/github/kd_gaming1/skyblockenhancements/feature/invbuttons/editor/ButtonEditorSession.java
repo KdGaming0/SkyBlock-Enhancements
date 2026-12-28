@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -40,10 +39,6 @@ public final class ButtonEditorSession {
 
     /** Set-based selection (single item in v2.1; ready for v2.2 box multi-select). */
     private final Set<String> selectedIds = new LinkedHashSet<>();
-
-    /** Consecutive edits with the same tag (typing in one text box, or nudging) share a single undo step. */
-    private String lastCoalesceTag;
-    private StoreData beforeLiveEdit;
 
     private StyleClipboard copiedStyle;
 
@@ -89,7 +84,7 @@ public final class ButtonEditorSession {
 
     /** Makes the next text edit start a new undo step. */
     void endTypingRun() {
-        lastCoalesceTag = null;
+        history.endTyping();
     }
 
     // ── Button edits ───────────────────────────────────────────────────────────
@@ -98,25 +93,13 @@ public final class ButtonEditorSession {
         editSelected(null, transform);
     }
 
+    /** Consecutive edits with the same tag (typing in one text box, or nudging) share a single undo step. */
     void editSelected(String coalesceTag, UnaryOperator<ShortcutButton> transform) {
         ShortcutButton selected = selected();
         if (selected == null) {
             return;
         }
-        apply(coalesceTag, mapButtons(Set.of(selected.id()), transform));
-    }
-
-    private void apply(String coalesceTag, StoreData updated) {
-        if (updated.equals(data())) {
-            // Must not claim the tag: the next real edit still needs its own undo step.
-            return;
-        }
-        if (coalesceTag != null && coalesceTag.equals(lastCoalesceTag)) {
-            history.replaceCurrent(updated);
-        } else {
-            history.push(updated);
-            lastCoalesceTag = coalesceTag;
-        }
+        history.pushTyping(coalesceTag, mapButtons(Set.of(selected.id()), transform));
     }
 
     /** Adds a button at the end of a dock row. A {@code row} past the last one starts a new row. */
@@ -164,7 +147,7 @@ public final class ButtonEditorSession {
 
     /** {@code place} moves the new button to where it belongs, as part of the same undo step. */
     private void addAndSelect(ShortcutButton button, UnaryOperator<Preset> place) {
-        push(data().mapActivePreset(preset -> {
+        history.push(data().mapActivePreset(preset -> {
             List<ShortcutButton> buttons = new ArrayList<>(preset.buttons());
             buttons.add(button);
             return place.apply(preset.withButtons(buttons));
@@ -176,13 +159,13 @@ public final class ButtonEditorSession {
         if (selectedIds.isEmpty()) {
             return;
         }
-        push(data().mapActivePreset(preset -> preset.withButtons(
+        history.push(data().mapActivePreset(preset -> preset.withButtons(
                 preset.buttons().stream().filter(button -> !isSelected(button.id())).toList())));
         clearSelection();
     }
 
     void nudgeSelected(int dx, int dy) {
-        apply("nudge", mapButtons(selectedIds, button -> button.withPlacement(switch (button.placement()) {
+        history.pushTyping("nudge", mapButtons(selectedIds, button -> button.withPlacement(switch (button.placement()) {
             case Anchored free -> free.withOffset(free.offsetX() + dx, free.offsetY() + dy);
             case Docked(var edge, int group, int order, int x, int y) ->
                     new Docked(edge, group, order, x + dx, y + dy);
@@ -205,12 +188,12 @@ public final class ButtonEditorSession {
 
     /** Buttons with a style of their own keep it. */
     void setDefaultStyle(ButtonStyle style) {
-        push(data().mapActivePreset(preset -> preset.withDefaultStyle(style)));
+        history.push(data().mapActivePreset(preset -> preset.withDefaultStyle(style)));
     }
 
     /** Buttons with a size of their own keep it. */
     void setDefaultSize(int size) {
-        push(data().mapActivePreset(preset -> preset.withDefaultSize(size)));
+        history.push(data().mapActivePreset(preset -> preset.withDefaultSize(size)));
     }
 
     /** Whether the selected button has its own style, size or color. */
@@ -231,7 +214,7 @@ public final class ButtonEditorSession {
 
     /** Limits the whole preset, without changing the menus of its buttons. */
     void setPresetShowIn(ShowIn showIn) {
-        push(data().mapActivePreset(preset -> preset.withShowIn(showIn)));
+        history.push(data().mapActivePreset(preset -> preset.withShowIn(showIn)));
     }
 
     /** Whether the preset leaves out every kind of menu the selected button is meant for. */
@@ -250,7 +233,7 @@ public final class ButtonEditorSession {
 
     /** Buttons with menus of their own keep them. */
     void setDefaultShowIn(ShowIn showIn) {
-        push(data().mapActivePreset(preset -> preset.withDefaultShowIn(showIn)));
+        history.push(data().mapActivePreset(preset -> preset.withDefaultShowIn(showIn)));
     }
 
     void resetSelectedLook() {
@@ -259,7 +242,7 @@ public final class ButtonEditorSession {
 
     /** Gives every button the default look and menus. */
     void resetAllCustom() {
-        push(data().mapActivePreset(preset -> preset.withButtons(preset.buttons().stream()
+        history.push(data().mapActivePreset(preset -> preset.withButtons(preset.buttons().stream()
                 .map(button -> withDefaultLook(preset).apply(button).withShowIn(preset.defaultShowIn()))
                 .toList())));
     }
@@ -331,7 +314,7 @@ public final class ButtonEditorSession {
     void dockSelected(DockEdge edge) {
         ShortcutButton selected = selected();
         if (selected != null) {
-            push(docking(selected.id(), edge, 0, Integer.MAX_VALUE));
+            history.push(docking(selected.id(), edge, 0, Integer.MAX_VALUE));
         }
     }
 
@@ -339,7 +322,7 @@ public final class ButtonEditorSession {
         DockPosition position = selectedDockPosition();
         if (position != null) {
             int index = Math.clamp(position.index() + delta, 0, position.rowSize() - 1);
-            push(docking(selected().id(), position.edge(), position.row(), index));
+            history.push(docking(selected().id(), position.edge(), position.row(), index));
         }
     }
 
@@ -351,7 +334,7 @@ public final class ButtonEditorSession {
         }
         // Taking the only button out of a row removes that row, so the next one takes its number.
         int outwardRow = position.rowSize() == 1 ? position.row() : position.row() + 1;
-        push(docking(
+        history.push(docking(
                 selected().id(),
                 position.edge(),
                 outward ? outwardRow : position.row() - 1,
@@ -409,7 +392,7 @@ public final class ButtonEditorSession {
     // ── Dragging & live changes ───────────────────────────────────────────────────────────────
 
     void beginLiveEdit() {
-        beforeLiveEdit = data();
+        history.beginLive();
     }
 
     /** Moves a button live without recording undo steps until {@link #commitLiveEdit()}. */
@@ -427,7 +410,7 @@ public final class ButtonEditorSession {
      * layout before the edit, so passing over such a color does not make its button follow along.
      */
     void previewDefaultColor(int color) {
-        history.replaceCurrent(beforeLiveEdit.mapActivePreset(preset -> preset.withDefaultColor(color)));
+        history.replaceCurrent(history.beforeLive().mapActivePreset(preset -> preset.withDefaultColor(color)));
     }
 
     /** Docks the dragged button at the drop position; still part of the drag's single undo step. */
@@ -437,20 +420,11 @@ public final class ButtonEditorSession {
 
     /** Records everything since {@link #beginLiveEdit()} as one undo step. */
     void commitLiveEdit() {
-        if (beforeLiveEdit == null) {
-            return;
-        }
-        StoreData dragged = data();
-        history.replaceCurrent(beforeLiveEdit);
-        push(dragged);
-        beforeLiveEdit = null;
+        history.endLive(true);
     }
 
     void cancelLiveEdit() {
-        if (beforeLiveEdit != null) {
-            history.replaceCurrent(beforeLiveEdit);
-            beforeLiveEdit = null;
-        }
+        history.endLive(false);
     }
 
     // ── Presets ────────────────────────────────────────────────────────────────
@@ -468,7 +442,7 @@ public final class ButtonEditorSession {
         if (activePreset().id().equals(presetId)) {
             return;
         }
-        push(data().withActivePreset(presetId));
+        history.push(data().withActivePreset(presetId));
         clearSelection();
     }
 
@@ -520,7 +494,7 @@ public final class ButtonEditorSession {
         if (!trimmed.isEmpty()) {
             Preset active = activePreset();
             String free = freeName(trimmed, active);
-            apply("preset_name:" + active.id(), data().mapActivePreset(preset -> preset.withName(free)));
+            history.pushTyping("preset_name:" + active.id(), data().mapActivePreset(preset -> preset.withName(free)));
         }
     }
 
@@ -556,7 +530,7 @@ public final class ButtonEditorSession {
         Preset active = activePreset();
         Preset owner = data().presetFor(island);
         if (owner == null || owner == active) {
-            push(data().withIsland(island, owner == null ? active.id() : null));
+            history.push(data().withIsland(island, owner == null ? active.id() : null));
         }
     }
 
@@ -589,7 +563,7 @@ public final class ButtonEditorSession {
         List<Preset> remaining =
                 data().presets().stream().filter(preset -> !preset.id().equals(active.id())).toList();
         StoreData updated = data().withPresets(openedPresetId, remaining);
-        push(updated.withActivePreset(ButtonStore.startingPreset(updated, openedPresetId).id()));
+        history.push(updated.withActivePreset(ButtonStore.startingPreset(updated, openedPresetId).id()));
         clearSelection();
     }
 
@@ -616,7 +590,7 @@ public final class ButtonEditorSession {
     private void append(Preset preset, String activePresetId) {
         List<Preset> presets = new ArrayList<>(data().presets());
         presets.add(preset);
-        push(data().withPresets(activePresetId, presets));
+        history.push(data().withPresets(activePresetId, presets));
         clearSelection();
     }
 
@@ -641,12 +615,6 @@ public final class ButtonEditorSession {
     }
 
     private void afterHistoryStep() {
-        endTypingRun();
         selectedIds.removeIf(id -> findButton(id) == null);
-    }
-
-    private void push(StoreData next) {
-        endTypingRun();
-        history.push(next);
     }
 }

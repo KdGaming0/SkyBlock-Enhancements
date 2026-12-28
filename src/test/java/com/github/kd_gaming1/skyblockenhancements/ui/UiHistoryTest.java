@@ -99,4 +99,39 @@ class UiHistoryTest {
         history.redo();
         assertTrue(history.isDirty());
     }
+
+    @Test
+    void typingInOneFieldIsOneStepUntilSomethingElseIsDone() {
+        UiHistory<String> history = new UiHistory<>("start", 10);
+        history.pushTyping("name", "a");
+        history.pushTyping("name", "ab");
+        history.pushTyping("unit", "ab"); // Changes nothing, so it does not end the step.
+        history.pushTyping("name", "abc");
+        history.endTyping();
+        history.pushTyping("name", "abcd");
+
+        assertEquals("abc", history.undo());
+        assertEquals("start", history.undo());
+        assertFalse(history.canUndo());
+    }
+
+    @Test
+    void liveChangeIsOneStepOrNone() {
+        UiHistory<String> history = new UiHistory<>("start", 10);
+        history.beginLive();
+        history.replaceCurrent("drag-1");
+        assertEquals("start", history.beforeLive());
+        history.endLive(false);
+        assertEquals("start", history.current());
+        assertFalse(history.canUndo());
+
+        history.beginLive();
+        history.replaceCurrent("drag-1");
+        history.replaceCurrent("drag-2");
+        history.endLive(true);
+        history.endLive(true); // Nothing is going on anymore.
+        assertEquals("drag-2", history.current());
+        assertEquals("start", history.undo());
+        assertFalse(history.canUndo());
+    }
 }

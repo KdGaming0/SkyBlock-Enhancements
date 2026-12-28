@@ -6,8 +6,10 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -32,6 +34,8 @@ public final class AtomicFiles {
 
     private static final long AWAIT_TIMEOUT_SECONDS = 10;
     private static final long IDLE_TIMEOUT_SECONDS = 30;
+    private static final int READ_ATTEMPTS = 3;
+    private static final long READ_RETRY_MILLIS = 100;
 
     private static volatile ThreadPoolExecutor writer;
 
@@ -95,6 +99,48 @@ public final class AtomicFiles {
 
     public static void writeBytes(Path target, byte[] bytes) throws IOException {
         writeAtomically(target, tmp -> Files.write(tmp, bytes));
+    }
+
+    /** Reads a text file. Tries a few times, since another program can lock it for a moment. */
+    public static String readString(Path file) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return Files.readString(file, StandardCharsets.UTF_8);
+            } catch (CharacterCodingException e) {
+                throw e; // Not text, which waiting does not change.
+            } catch (IOException e) {
+                if (attempt == READ_ATTEMPTS) {
+                    throw e;
+                }
+            }
+            try {
+                Thread.sleep(READ_RETRY_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while waiting to read " + file, e);
+            }
+        }
+    }
+
+    /**
+     * Reads a JSON file, which is never null. How it fails says what to do with the file, for all files that
+     * cannot be downloaded or made again.
+     *
+     * @throws JsonParseException if it is damaged: empty, not text, or not the expected JSON. Move it aside with
+     *     {@link #quarantine} and start over.
+     * @throws IOException if it could not be read now, but may be fine. Keep it, and do not save over it.
+     */
+    public static <T> T readJson(Path file, Gson gson, Class<T> type) throws IOException {
+        T value;
+        try {
+            value = gson.fromJson(readString(file), type);
+        } catch (CharacterCodingException | RuntimeException e) {
+            throw new JsonParseException(file + " is damaged", e);
+        }
+        if (value == null) {
+            throw new JsonParseException(file + " is empty");
+        }
+        return value;
     }
 
     /** Runs a task on the serialized background I/O thread (FIFO-ordered with all async writes). */

@@ -5,11 +5,9 @@ import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -37,22 +35,26 @@ public final class LegacySlotMigration {
         migrateProfileCache(modConfigDir);
     }
 
+    /** Null if there is no such file or it cannot be used. One that cannot be read now is kept for the next start. */
+    private static JsonObject readOrNull(Path legacyFile) {
+        if (!Files.exists(legacyFile)) {
+            return null;
+        }
+        try {
+            return AtomicFiles.readJson(legacyFile, AtomicFiles.prettyGson(), JsonObject.class);
+        } catch (JsonParseException e) {
+            SkyblockEnhancements.LOGGER.warn("Legacy {} is damaged; quarantining", legacyFile, e);
+            AtomicFiles.quarantine(legacyFile);
+        } catch (IOException e) {
+            SkyblockEnhancements.LOGGER.warn("Could not read legacy {}; trying again next start", legacyFile, e);
+        }
+        return null;
+    }
+
     private static void migrateSlotLocks(Path modConfigDir) {
         Path legacyFile = modConfigDir.resolve(LEGACY_SLOTS_FILE);
-        if (!Files.exists(legacyFile)) {
-            return;
-        }
-
-        JsonObject root;
-        try (BufferedReader reader = Files.newBufferedReader(legacyFile, StandardCharsets.UTF_8)) {
-            JsonElement parsed = JsonParser.parseReader(reader);
-            if (!parsed.isJsonObject()) {
-                throw new IllegalStateException("Expected JSON object");
-            }
-            root = parsed.getAsJsonObject();
-        } catch (Exception e) {
-            SkyblockEnhancements.LOGGER.warn("Could not read legacy {}; quarantining", legacyFile, e);
-            AtomicFiles.quarantine(legacyFile);
+        JsonObject root = readOrNull(legacyFile);
+        if (root == null) {
             return;
         }
 
@@ -182,20 +184,8 @@ public final class LegacySlotMigration {
 
     private static void migrateProfileCache(Path modConfigDir) {
         Path legacyCache = modConfigDir.resolve(LEGACY_PROFILE_CACHE);
-        if (!Files.exists(legacyCache)) {
-            return;
-        }
-
-        JsonObject root;
-        try (BufferedReader reader = Files.newBufferedReader(legacyCache, StandardCharsets.UTF_8)) {
-            JsonElement parsed = JsonParser.parseReader(reader);
-            if (!parsed.isJsonObject()) {
-                throw new IllegalStateException("Expected JSON object");
-            }
-            root = parsed.getAsJsonObject();
-        } catch (Exception e) {
-            SkyblockEnhancements.LOGGER.warn("Could not read legacy {}; quarantining", legacyCache, e);
-            AtomicFiles.quarantine(legacyCache);
+        JsonObject root = readOrNull(legacyCache);
+        if (root == null) {
             return;
         }
 

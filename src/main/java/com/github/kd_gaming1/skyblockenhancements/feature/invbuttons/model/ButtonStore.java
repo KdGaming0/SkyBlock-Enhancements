@@ -12,10 +12,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.StandardCharsets;
+import com.github.kd_gaming1.skyblockenhancements.io.JsonFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -33,10 +30,9 @@ public final class ButtonStore {
     public static final String FILE_NAME = "inventory_buttons.json";
     public static final String STARTER_PRESET_ID = "starter";
 
-    private static final int READ_ATTEMPTS = 3;
-    private static final long READ_RETRY_MILLIS = 100;
 
     private final Path file;
+    private final JsonFile<StoreData> saved;
     /** Called on the writer thread. */
     private final Runnable onSaveFailed;
     private StoreData data;
@@ -51,10 +47,6 @@ public final class ButtonStore {
     /** The shown preset without the buttons for other islands, kept until the revision changes. */
     private Preset visiblePreset;
     private long visibleRevision;
-    /** The file is broken and could not be moved aside, so saving would destroy the only copy of the layout. */
-    private boolean brokenFileInPlace;
-    /** The file may be fine but could not be read, so it is left alone until the next load. */
-    private boolean unreadable;
 
     public ButtonStore(Path file) {
         this(file, () -> {});
@@ -62,6 +54,7 @@ public final class ButtonStore {
 
     public ButtonStore(Path file, Runnable onSaveFailed) {
         this.file = Objects.requireNonNull(file, "file");
+        this.saved = new JsonFile<>(file, ButtonJson.GSON, StoreData.class);
         this.onSaveFailed = Objects.requireNonNull(onSaveFailed, "onSaveFailed");
         this.data = createDefaultStoreData();
         this.revision = 1L;
@@ -126,7 +119,7 @@ public final class ButtonStore {
 
     /** Whether changes are lost when the game closes, to keep a file that could not be read. */
     public boolean isReadOnly() {
-        return unreadable || brokenFileInPlace;
+        return saved.isReadOnly();
     }
 
     public long getRevision() {
@@ -187,70 +180,20 @@ public final class ButtonStore {
 
     /** {@code firstLayout} is only asked for if nothing was ever saved. */
     public void load(Supplier<StoreData> firstLayout) {
-        unreadable = false;
-        if (Files.notExists(file)) {
-            setData(firstLayout.get());
+        boolean isFirst = Files.notExists(file);
+        StoreData parsed = saved.readOrNull();
+        if (parsed != null && parsed.presets().isEmpty()) {
+            SkyblockEnhancements.LOGGER.warn(
+                    "Inventory buttons file {} had no presets; resetting to starter layout", file);
+            saved.moveAside();
+            parsed = null;
+        }
+        if (parsed == null) {
+            setData(isFirst ? firstLayout.get() : createDefaultStoreData());
             return;
         }
-        try {
-            String raw = readFile();
-            StoreData parsed = ButtonJson.GSON.fromJson(raw, StoreData.class);
-            if (parsed == null || parsed.presets().isEmpty()) {
-                SkyblockEnhancements.LOGGER.warn(
-                        "Inventory buttons file {} was empty or had no presets; resetting to starter layout", file);
-                replaceBrokenFile();
-                return;
-            }
-            this.data = parsed;
-            this.revision++;
-            this.brokenFileInPlace = false;
-        } catch (CharacterCodingException | JsonParseException e) {
-            SkyblockEnhancements.LOGGER.error(
-                    "Failed to load inventory buttons from {}; quarantining and resetting to starter layout", file, e);
-            replaceBrokenFile();
-        } catch (IOException e) {
-            SkyblockEnhancements.LOGGER.error(
-                    "Could not read inventory buttons from {}; using the starter layout without saving", file, e);
-            this.unreadable = true;
-            setData(createDefaultStoreData());
-        }
-    }
-
-    /** Tries a few times, since another program can lock the file for a moment. */
-    private String readFile() throws IOException {
-        for (int attempt = 1; ; attempt++) {
-            try {
-                return Files.readString(file, StandardCharsets.UTF_8);
-            } catch (CharacterCodingException e) {
-                throw e; // Not text, which waiting does not change.
-            } catch (IOException e) {
-                if (attempt == READ_ATTEMPTS) {
-                    throw e;
-                }
-            }
-            try {
-                Thread.sleep(READ_RETRY_MILLIS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Interrupted while waiting to read " + file, e);
-            }
-        }
-    }
-
-    private void replaceBrokenFile() {
-        this.brokenFileInPlace = true;
-        setData(createDefaultStoreData());
-    }
-
-    /** Tries again to move a broken file aside. False while the file must not be overwritten. */
-    private boolean canWrite() {
-        if (unreadable) {
-            return false;
-        }
-        if (brokenFileInPlace) {
-            brokenFileInPlace = !AtomicFiles.quarantine(file);
-        }
-        return !brokenFileInPlace;
+        this.data = parsed;
+        this.revision++;
     }
 
     /** Whether switching to this preset here changes the normal one. */
@@ -322,7 +265,7 @@ public final class ButtonStore {
     }
 
     private void saveAsync() {
-        if (!canWrite()) {
+        if (!saved.canWrite()) {
             SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the existing file {}", file);
             return;
         }

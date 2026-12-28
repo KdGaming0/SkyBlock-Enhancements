@@ -102,6 +102,21 @@ class SlotStoreTest {
     }
 
     @Test
+    void unreadableFileIsLeftAloneUntilItLoads(@TempDir Path dir) throws IOException {
+        Path file = Files.createDirectory(dir.resolve("slot_locks.json")); // Exists, but reading it fails.
+
+        SlotStore store = new SlotStore();
+        store.load(dir);
+        assertFalse(store.isLoaded());
+        assertTrue(Files.isDirectory(file));
+        assertFalse(Files.exists(dir.resolve("slot_locks.json.corrupt")));
+
+        Files.delete(file);
+        store.load(dir);
+        assertTrue(store.isLoaded());
+    }
+
+    @Test
     void ignoresMalformedBindArrayWithoutDisablingStore(@TempDir Path dir) throws IOException {
         Files.writeString(dir.resolve("slot_locks.json"), """
                 {

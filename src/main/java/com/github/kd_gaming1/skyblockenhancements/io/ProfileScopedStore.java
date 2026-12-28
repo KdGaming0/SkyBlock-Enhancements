@@ -1,12 +1,10 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 
-import java.io.BufferedReader;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -70,8 +68,8 @@ public abstract class ProfileScopedStore {
     /**
      * Loads this store synchronously from {@code profileDir}. If the file is missing, starts empty
      * and marks loaded. If the file is corrupt, quarantines it to {@code .corrupt} and starts
-     * empty. If that fails or {@link #readFrom} throws, stays unloaded so a later save cannot
-     * overwrite real data.
+     * empty. If that fails, the file cannot be read, or {@link #readFrom} throws, stays unloaded so a
+     * later save cannot overwrite real data.
      */
     public final void load(Path profileDir) {
         applySnapshot(readFromDisk(profileDir));
@@ -84,14 +82,14 @@ public abstract class ProfileScopedStore {
             return new DiskSnapshot(null, true);
         }
 
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            JsonElement parsed = JsonParser.parseReader(reader);
-            if (!parsed.isJsonObject()) {
-                throw new IllegalStateException("Expected JSON object in " + fileName);
-            }
-            return new DiskSnapshot(parsed.getAsJsonObject(), true);
-        } catch (Exception e) {
-            SkyblockEnhancements.LOGGER.error("Could not read {}; quarantining and starting fresh", file, e);
+        try {
+            return new DiskSnapshot(AtomicFiles.readJson(file, AtomicFiles.prettyGson(), JsonObject.class), true);
+        } catch (IOException e) {
+            SkyblockEnhancements.LOGGER.error(
+                    "Could not read {}; saving is disabled until the next load, to keep the file", file, e);
+            return new DiskSnapshot(null, false);
+        } catch (JsonParseException e) {
+            SkyblockEnhancements.LOGGER.error("{} is damaged; quarantining and starting fresh", file, e);
             boolean quarantined = AtomicFiles.quarantine(file);
             if (!quarantined) {
                 SkyblockEnhancements.LOGGER.error(

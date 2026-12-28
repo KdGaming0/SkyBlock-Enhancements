@@ -1,12 +1,17 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Downloads;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StatusException;
+import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Version;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -35,21 +40,34 @@ class HttpFetcherTest {
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             if (path.equals("/slow")) {
-                try {
-                    finished.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                waitUntilFinished();
             }
             int status = path.startsWith("/status/") ? Integer.parseInt(path.substring(8)) : 200;
             byte[] body = path.getBytes(StandardCharsets.UTF_8);
+            if (status == 429) {
+                exchange.getResponseHeaders().add("Retry-After", "60");
+            }
             try (exchange) {
                 exchange.sendResponseHeaders(status, body.length);
+                if (path.equals("/stalled")) {
+                    exchange.getResponseBody().write(body, 0, 3);
+                    exchange.getResponseBody().flush();
+                    waitUntilFinished();
+                    return;
+                }
                 exchange.getResponseBody().write(body);
             }
         });
         server.start();
         root = "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort();
+    }
+
+    private void waitUntilFinished() {
+        try {
+            finished.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @AfterEach
@@ -74,6 +92,26 @@ class HttpFetcherTest {
 
         assertEquals(Map.of(root + "/a", "/a"), downloads.bodies());
         assertEquals(Set.of(root + "/slow"), downloads.failed());
+    }
+
+    @Test
+    void aFileThatStopsHalfwayFails() {
+        assertTimeoutPreemptively(LONG, () -> assertThrows(
+                HttpTimeoutException.class,
+                () -> HttpFetcher.fetchStream(
+                        root + "/stalled", Version.NONE, (reader, _) -> reader.readAllAsString(), Duration.ofMillis(500))));
+    }
+
+    @Test
+    void saysHowLongToWait() {
+        assertEquals(Duration.ofSeconds(60), failure("/status/429").retryAfter());
+        assertEquals(Duration.ZERO, failure("/status/500").retryAfter());
+    }
+
+    private StatusException failure(String path) {
+        return assertThrows(
+                StatusException.class,
+                () -> HttpFetcher.fetchStream(root + path, Version.NONE, (reader, _) -> reader.read()));
     }
 
     @Test

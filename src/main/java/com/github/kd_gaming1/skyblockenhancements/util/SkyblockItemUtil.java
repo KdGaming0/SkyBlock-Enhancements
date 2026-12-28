@@ -148,26 +148,55 @@ public final class SkyblockItemUtil {
 
     /** Returns the item's SkyBlock enchantments map ({@code id -> level}), or an empty map. */
     public static Map<String, Integer> getEnchantments(ItemStack stack) {
-        return readEnchantments(stack, false);
+        return readLevels(stack, "enchantments", false);
     }
 
     /** Returns the item's SkyBlock enchantments map with lowercase keys, or an empty map. */
     public static Map<String, Integer> getLowercaseEnchantments(ItemStack stack) {
-        return readEnchantments(stack, true);
+        return readLevels(stack, "enchantments", true);
     }
 
-    private static Map<String, Integer> readEnchantments(ItemStack stack, boolean lowercaseKeys) {
+    /** Returns the item's runes ({@code id -> level}), or an empty map. */
+    public static Map<String, Integer> getRunes(ItemStack stack) {
+        return readLevels(stack, "runes", false);
+    }
+
+    /** Returns the item's attributes ({@code id -> level}), or an empty map. Attribute shards have one. */
+    public static Map<String, Integer> getAttributes(ItemStack stack) {
+        return readLevels(stack, "attributes", false);
+    }
+
+    /** Returns how many stars the item has, with master stars. */
+    public static int getStars(ItemStack stack) {
+        CompoundTag extra = readExtraAttributesReadOnly(stack);
+        if (extra == null) {
+            return 0;
+        }
+        // Items that were not touched for a long time still have the old name.
+        return Math.max(0, extra.getIntOr("upgrade_level", extra.getIntOr("dungeon_item_level", 0)));
+    }
+
+    /** Whether the lore says that it is a dungeon item (e.g. {@code LEGENDARY DUNGEON SWORD}). */
+    public static boolean isDungeonItem(ItemStack stack) {
+        return getRarityLine(stack).map(line -> line.itemType().contains("DUNGEON")).orElse(false);
+    }
+
+    /** Returns the JSON that describes a pet ({@code ExtraAttributes.petInfo}), or {@code null}. */
+    public static String getPetInfoOrNull(ItemStack stack) {
+        return readNonBlankString(readExtraAttributesReadOnly(stack), "petInfo");
+    }
+
+    private static Map<String, Integer> readLevels(ItemStack stack, String tagName, boolean lowercaseKeys) {
         CompoundTag extra = readExtraAttributesReadOnly(stack);
         if (extra == null) {
             return Collections.emptyMap();
         }
-        Tag enchantsTag = extra.get("enchantments");
-        if (!(enchantsTag instanceof CompoundTag enchants) || enchants.isEmpty()) {
+        if (!(extra.get(tagName) instanceof CompoundTag levels) || levels.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<String, Integer> result = HashMap.newHashMap(enchants.size());
-        for (String key : enchants.keySet()) {
-            Tag value = enchants.get(key);
+        Map<String, Integer> result = HashMap.newHashMap(levels.size());
+        for (String key : levels.keySet()) {
+            Tag value = levels.get(key);
             if (value instanceof NumericTag numeric) {
                 String mapKey = lowercaseKeys ? toLowerAsciiFast(key) : key;
                 result.put(mapKey, numeric.intValue());

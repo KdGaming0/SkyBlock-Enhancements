@@ -42,6 +42,7 @@ public final class UiButton extends UiWidget {
     private Integer color;
     private boolean selected;
     private boolean emphasized = true;
+    private boolean switchedOn;
 
     public UiButton(
             UiTheme theme, Variant variant, int x, int y, int w, int h, Component text, Runnable onPress) {
@@ -113,9 +114,14 @@ public final class UiButton extends UiWidget {
         setMessage(Component.literal(UiColor.toHex(color, false)));
     }
 
-    /** Makes this look pressed in, for buttons that switch something on. */
+    /** Makes this look pressed in, for the chosen option and for switches that show the same when on and off. */
     public void setSelected(boolean selected) {
         this.selected = selected;
+    }
+
+    /** Only makes the text gold, for buttons that say {@code On} or {@code Off}. */
+    public void setSwitchedOn(boolean switchedOn) {
+        this.switchedOn = switchedOn;
     }
 
     /** Whether a {@link Variant#PRIMARY} button is gold right now, such as only when there is work to save. */
@@ -156,7 +162,7 @@ public final class UiButton extends UiWidget {
         if (!active) {
             return theme.colors().textFaint();
         }
-        if (selected) {
+        if (selected || switchedOn) {
             return theme.colors().textSelected(); // Also while hovered, so it stays clear what is on.
         }
         if (hovered) {

@@ -16,6 +16,17 @@ NEU’s calculator implementation. The lexer, shunting-yard parsing flow, and Bi
 RPN evaluation were adapted and extended (functions/constants, implicit multiplication,
 scientific notation, configurable decimal separators, and SkyBlock-specific suffixes).
 
+## NotEnoughUpdates Repository
+
+- **Authors:** Moulberry and NotEnoughUpdates contributors
+- **Project:** https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO
+- **License:** MIT; Copyright (c) 2020 Moulberry
+
+The lore and head texture of the example items in the Price Tooltip Editor are from this repository.
+The full license is in
+[`src/main/resources/licenses/NotEnoughUpdates-REPO-MIT.txt`](src/main/resources/licenses/NotEnoughUpdates-REPO-MIT.txt)
+and included in the distributed jars.
+
 ## Firmament
 
 - **Authors:** Firmament contributors

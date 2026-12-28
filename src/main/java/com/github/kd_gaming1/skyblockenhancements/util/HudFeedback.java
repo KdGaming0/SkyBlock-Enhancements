@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
@@ -8,7 +9,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Thin helper for consistent action-bar messages and UI sound feedback across features.
+ * Thin helper for consistent action-bar and chat messages, and UI sound feedback across features.
  */
 public final class HudFeedback {
 
@@ -56,6 +57,17 @@ public final class HudFeedback {
             pendingOverlayTicks = -1;
             internalOverlayUpdate = false;
         }
+    }
+
+    /** A red message in the chat, for when no screen can show it. Can be called on any thread. */
+    public static void sendError(String translationKey) {
+        Minecraft client = Minecraft.getInstance();
+        client.execute(() -> {
+            if (client.player != null) {
+                client.player.sendSystemMessage(
+                        Component.translatable(translationKey).withStyle(ChatFormatting.RED));
+            }
+        });
     }
 
     /** Used by {@code HudOverlayMixin} to ignore server action-bar overwrites while pinned. */

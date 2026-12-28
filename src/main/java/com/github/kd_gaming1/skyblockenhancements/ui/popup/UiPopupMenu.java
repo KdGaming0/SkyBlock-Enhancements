@@ -217,7 +217,8 @@ public final class UiPopupMenu {
 
     /** Opens as a dropdown below {@code anchor}, or above it when there is more room there. */
     public void open(Font font, AbstractWidget anchor, List<Item> choices, int screenW, int screenH) {
-        openList(font, anchor, choices, anchor.getWidth() - 2 * FRAME < MIN_LIST_W, screenW, screenH);
+        boolean hasHints = choices.stream().anyMatch(item -> item.hint() != null);
+        openList(font, anchor, choices, hasHints || anchor.getWidth() - 2 * FRAME < MIN_LIST_W, screenW, screenH);
     }
 
     /** Like {@link #open}, for actions instead of values: it gets wider than the button if a name needs that. */

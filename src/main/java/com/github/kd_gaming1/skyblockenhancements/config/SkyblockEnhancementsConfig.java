@@ -5,6 +5,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.confirmdisconnect.Conf
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.EnchantTooltipMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.missingenchants.NotMaxedLevelTarget;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
 import com.github.kd_gaming1.skyblockenhancements.feature.savecursorposition.CursorFilterMode;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockCornerPosition;
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.LockedDropMode;
@@ -16,19 +17,18 @@ import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;
-import eu.midnightdust.lib.config.MidnightConfigListWidget;
-import eu.midnightdust.lib.config.MidnightConfigScreen;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class SkyblockEnhancementsConfig extends MidnightConfig {
@@ -147,6 +147,11 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static boolean enableInventoryButtons = false;
 
+    /** Gets its button from {@link #withEditorButton}. */
+    @Condition(requiredOption = "enableInventoryButtons", requiredValue = "true")
+    @Comment(category = SKYBLOCK_ENHANCEMENTS)
+    public static Comment openButtonEditor;
+
     @Entry(category = SKYBLOCK_ENHANCEMENTS)
     public static UiThemeMode menuTheme = UiThemeMode.TRANSPARENT;
 
@@ -172,6 +177,17 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
 
     @Entry(category = TOOLTIP_ENHANCEMENTS)
     public static List<String> excludedNotMaxedEnchantments = new ArrayList<>();
+
+    @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
+    public static Comment priceTooltipHeader;
+
+    @Entry(category = TOOLTIP_ENHANCEMENTS)
+    public static boolean enablePriceTooltips = false;
+
+    /** Gets its button from {@link #withEditorButton}. */
+    @Condition(requiredOption = "enablePriceTooltips", requiredValue = "true")
+    @Comment(category = TOOLTIP_ENHANCEMENTS)
+    public static Comment openPriceEditor;
 
     @Comment(category = TOOLTIP_ENHANCEMENTS, centered = true)
     public static Comment tooltipScrollHeader;
@@ -248,19 +264,34 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
         }
     }
 
+    /** Shows the item prices after their look was saved, see {@link #saveValue}. */
+    public static void turnOnPriceTooltips(boolean configScreenOpen) {
+        if (!enablePriceTooltips) {
+            enablePriceTooltips = true;
+            saveValue("enablePriceTooltips", true, configScreenOpen);
+        }
+        if (configScreenOpen) {
+            keepOn("enablePriceTooltips");
+        }
+    }
+
     /**
      * Saves that the Inventory Buttons are on while the config screen is open in the background, which would
      * otherwise go back to the saved value if it is closed without Done. Its other changes stay unsaved.
      */
     public static void keepInventoryButtonsOn() {
+        keepOn("enableInventoryButtons");
+    }
+
+    private static void keepOn(String field) {
         Path file = configInstances.get(SkyblockEnhancements.MOD_ID).getJsonFilePath();
         AtomicFiles.executeAsync(() -> {
             try {
-                JsonObject saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-                saved.addProperty("enableInventoryButtons", true);
+                JsonObject saved = AtomicFiles.readJson(file, AtomicFiles.prettyGson(), JsonObject.class);
+                saved.addProperty(field, true);
                 AtomicFiles.writeJson(file, saved);
             } catch (IOException | RuntimeException e) {
-                SkyblockEnhancements.LOGGER.warn("Could not save that the inventory buttons are on", e);
+                SkyblockEnhancements.LOGGER.warn("Could not save that {} is on", field, e);
             }
         });
     }
@@ -294,24 +325,31 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
         return entry.entry != null && entry.field.getType() == boolean.class;
     }
 
-    @Override
-    public void onTabInit(String tabName, MidnightConfigListWidget list, MidnightConfigScreen screen) {
-        if (SKYBLOCK_ENHANCEMENTS.equals(tabName)) {
-            int buttonX = Math.max(12, screen.width - 185);
-            Button openEditor = Button.builder(
-                            Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor.button"),
-                            _ -> InventoryButtons.openEditor(screen))
-                    .bounds(buttonX, 0, 150, 20)
-                    .build();
-            if (Minecraft.getInstance().player == null) {
-                openEditor.active = false;
-                openEditor.setTooltip(Tooltip.create(
-                        Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor.not_in_game")));
-            }
-            list.addButton(
-                    List.of(openEditor),
-                    Component.translatable("skyblock_enhancements.midnightconfig.openButtonEditor"),
-                    null);
+    /**
+     * The widgets of a row in the config screen. MidnightLib only has text in the rows of comments, so those that
+     * open an editor get their button here.
+     */
+    public static List<AbstractWidget> withEditorButton(EntryInfo info, List<AbstractWidget> widgets, int screenWidth) {
+        if (info == null || !SkyblockEnhancements.MOD_ID.equals(info.modid)) {
+            return widgets;
         }
+        return switch (info.fieldName) {
+            case "openButtonEditor" -> List.of(editorButton(info, screenWidth, InventoryButtons::openEditor));
+            case "openPriceEditor" -> List.of(editorButton(info, screenWidth, PriceTooltip::openEditor));
+            default -> widgets;
+        };
+    }
+
+    private static Button editorButton(EntryInfo info, int screenWidth, Consumer<Screen> open) {
+        Minecraft client = Minecraft.getInstance();
+        Button button = Button.builder(
+                        Component.translatable(info.translationKey + ".button"), _ -> open.accept(client.gui.screen()))
+                .bounds(screenWidth - 185, 0, 150, 20) // Where MidnightLib has its own.
+                .build();
+        if (client.player == null) {
+            button.active = false;
+            button.setTooltip(Tooltip.create(Component.translatable(info.translationKey + ".not_in_game")));
+        }
+        return button;
     }
 }

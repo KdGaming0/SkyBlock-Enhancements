@@ -1,14 +1,10 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker;
 
-import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.MenuTitle;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.io.JsonFile;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
-import com.google.gson.JsonParseException;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,7 +20,7 @@ public final class RecentMenus {
     public static final String FILE_NAME = "recent_menus.json";
     public static final int MAX = 30;
 
-    private static Path savedFile;
+    private static JsonFile<String[]> savedFile;
     private static boolean loaded;
     private static RecentMenus instance = new RecentMenus();
 
@@ -33,7 +29,7 @@ public final class RecentMenus {
     private String newestKey;
 
     public static void init(Path file) {
-        savedFile = file;
+        savedFile = new JsonFile<>(file, AtomicFiles.prettyGson(), String[].class);
         loaded = false;
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!InventoryButtons.isEnabled()
@@ -45,7 +41,7 @@ public final class RecentMenus {
             if (title != null) {
                 ensureLoaded();
                 // Reordering alone is not worth writing to disk every time a menu opens.
-                if (instance.add(title)) {
+                if (instance.add(title) && savedFile.canWrite()) {
                     AtomicFiles.writeStringAsync(file, instance.toJson());
                 }
             }
@@ -64,21 +60,15 @@ public final class RecentMenus {
         return instance.newestFirst();
     }
 
-    public static RecentMenus load(Path file) {
+    public static RecentMenus load(JsonFile<String[]> file) {
         RecentMenus menus = new RecentMenus();
-        if (!Files.exists(file)) {
-            return menus;
-        }
-        try {
-            String[] saved = AtomicFiles.prettyGson().fromJson(
-                    Files.readString(file, StandardCharsets.UTF_8), String[].class);
-            for (String title : saved != null ? saved : new String[0]) {
+        String[] saved = file.readOrNull();
+        if (saved != null) {
+            for (String title : saved) {
                 if (title != null) {
                     menus.add(title);
                 }
             }
-        } catch (IOException | JsonParseException e) {
-            SkyblockEnhancements.LOGGER.warn("Failed to read recently opened menus from {}", file, e);
         }
         return menus;
     }

@@ -3,13 +3,14 @@ package com.github.kd_gaming1.skyblockenhancements.util;
 import java.lang.ref.WeakReference;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Low-overhead cached title lookup for {@link AbstractContainerScreen} instances.
+ * Helpers for {@link AbstractContainerScreen} instances, with a low-overhead cached title lookup.
  *
  * <p>Stripped container titles are cached per screen instance in a {@link WeakHashMap}, so closed
  * screens are garbage-collected automatically with no explicit cleanup. Non-container screens
@@ -94,6 +95,19 @@ public final class GuiContext {
         lastScreenRef = EMPTY_REF;
         lastTitle = null;
         TITLE_CACHE.clear();
+    }
+
+    /**
+     * Call this before replacing a container with another screen. The server would still have it open
+     * otherwise, and closing it later would also close the new screen and lose unsaved edits.
+     */
+    public static void closeOpenContainer() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null
+                && (client.gui.screen() instanceof AbstractContainerScreen<?>
+                        || client.player.containerMenu != client.player.inventoryMenu)) {
+            client.player.closeContainer();
+        }
     }
 
     private static String extractTitle(AbstractContainerScreen<?> container) {

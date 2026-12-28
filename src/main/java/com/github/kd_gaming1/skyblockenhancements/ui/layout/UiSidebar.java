@@ -61,6 +61,8 @@ public final class UiSidebar {
     public int y;
 
     private int cardTop;
+    /** Where the controls of the current card start. */
+    private int labelW = LABEL_W;
 
     private final Host host;
     private final UiScrollArea area;
@@ -75,11 +77,11 @@ public final class UiSidebar {
     }
 
     public int controlX() {
-        return x + LABEL_W;
+        return x + labelW;
     }
 
     public int controlW() {
-        return w - LABEL_W;
+        return w - labelW;
     }
 
     public void nextRow() {
@@ -104,6 +106,7 @@ public final class UiSidebar {
 
     private void startCard() {
         cardTop = y;
+        labelW = LABEL_W;
         host.controls().beginCard();
     }
 
@@ -114,6 +117,11 @@ public final class UiSidebar {
         int infoX = x + w - 1 - font.width(info);
         area.addText(info.getVisualOrderText(), infoX, y + PADDING, Colors::textMuted);
         y += TITLE_H;
+    }
+
+    /** Makes room for longer labels in the current card. Call this before adding its rows. */
+    public void setLabelWidth(int width) {
+        labelW = width;
     }
 
     public void endCard() {

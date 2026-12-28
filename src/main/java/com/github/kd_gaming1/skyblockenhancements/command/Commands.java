@@ -6,6 +6,8 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -27,6 +29,7 @@ public final class Commands {
             var root = literal("skyblockenhancements")
                     .executes(Commands::openConfig)
                     .then(literal("config").executes(Commands::openConfig))
+                    .then(literal("prices").executes(ctx -> openInGame(ctx, () -> PriceTooltip.openEditor(null))))
                     .then(literal("buttons")
                             .executes(Commands::openButtonEditor)
                             .then(literal("edit").executes(Commands::openButtonEditor))
@@ -41,31 +44,29 @@ public final class Commands {
     }
 
     private static int openConfig(CommandContext<FabricClientCommandSource> ctx) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
-            ctx.getSource().sendError(Component.translatable("skyblock_enhancements.command.not_in_game"));
-            return 0;
-        }
-
-        // Schedule to next tick so the chat screen closes before the config screen opens.
-        client.schedule(() -> {
+        return openInGame(ctx, () -> {
             try {
-                InventoryButtons.closeOpenContainer(); // The command may come from a button in one.
+                Minecraft client = Minecraft.getInstance();
+                GuiContext.closeOpenContainer(); // The command may come from a button in one.
                 client.gui.setScreen(MidnightConfig.getScreen(client.gui.screen(), SkyblockEnhancements.MOD_ID));
             } catch (Exception e) {
                 SkyblockEnhancements.LOGGER.error("Failed to open config menu", e);
             }
         });
-        return 1;
     }
 
     private static int openButtonEditor(CommandContext<FabricClientCommandSource> ctx) {
+        return openInGame(ctx, () -> InventoryButtons.openEditor(null));
+    }
+
+    private static int openInGame(CommandContext<FabricClientCommandSource> ctx, Runnable open) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) {
             ctx.getSource().sendError(Component.translatable("skyblock_enhancements.command.not_in_game"));
             return 0;
         }
-        client.schedule(() -> InventoryButtons.openEditor(null));
+        // Schedule to next tick so the chat screen closes before the other one opens.
+        client.schedule(open);
         return 1;
     }
 

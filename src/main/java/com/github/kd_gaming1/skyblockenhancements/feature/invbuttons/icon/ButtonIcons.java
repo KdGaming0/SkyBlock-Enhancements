@@ -10,19 +10,15 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
-import com.google.common.collect.ImmutableMultimap;
-import com.mojang.authlib.GameProfile;
+import com.github.kd_gaming1.skyblockenhancements.util.PlayerHeads;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
 import net.minecraft.client.Minecraft;
@@ -208,7 +204,7 @@ public final class ButtonIcons {
         return switch (spec) {
             case VanillaIcon(var itemId, boolean glint, var dyeColor) -> bakeVanilla(itemId, glint, dyeColor);
             case SkyblockIcon s -> bakeSkyblock(s);
-            case SkullIcon(var base64) -> bakeSkull(base64);
+            case SkullIcon(var base64) -> PlayerHeads.of(base64);
             case CustomImageIcon _, MissingIcon _, UnknownIcon _ -> fallbackStack();
         };
     }
@@ -223,7 +219,7 @@ public final class ButtonIcons {
     private static ItemStack bakeSkyblock(SkyblockIcon icon) {
         ItemStack stack;
         if (icon.skullTexture() != null && !icon.skullTexture().isBlank()) {
-            stack = bakeSkull(icon.skullTexture());
+            stack = PlayerHeads.of(icon.skullTexture());
         } else {
             stack = new ItemStack(resolveItem(icon.itemId()));
         }
@@ -251,18 +247,6 @@ public final class ButtonIcons {
     /** Hypixel's own models are only there while its resource pack is. */
     private static boolean hasModel(Identifier modelId) {
         return !(Minecraft.getInstance().getModelManager().getItemModel(modelId) instanceof MissingItemModel);
-    }
-
-    private static ItemStack bakeSkull(String textureBase64) {
-        ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
-        if (textureBase64 != null && !textureBase64.isBlank()) {
-            String trimmed = textureBase64.trim();
-            UUID uuid = UUID.nameUUIDFromBytes(trimmed.getBytes(StandardCharsets.UTF_8));
-            PropertyMap properties = new PropertyMap(ImmutableMultimap.of("textures", new Property("textures", trimmed)));
-            GameProfile profile = new GameProfile(uuid, "sbe_icon", properties);
-            stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile));
-        }
-        return stack;
     }
 
     private static void applyCosmetics(ItemStack stack, boolean glint, Integer dyeColor) {
