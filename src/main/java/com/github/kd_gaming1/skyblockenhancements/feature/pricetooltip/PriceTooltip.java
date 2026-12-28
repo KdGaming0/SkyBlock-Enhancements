@@ -103,9 +103,11 @@ public final class PriceTooltip {
         PriceLines.State state = PriceLines.State.of(style, keys, data, now);
         if (!state.equals(item.state)) {
             item.state = state;
-            List<Row> rows = data.isUnavailable(style)
-                    ? PriceLines.unavailable()
-                    : PriceLines.build(PriceInfo.of(item.key, item.amount, place.inRift(), data, now), style, keys, textWidth);
+            PriceInfo info = PriceInfo.of(item.key, item.amount, item.maxStack, place.inRift(), data, now);
+            List<Row> rows = PriceLines.build(info, style, keys, textWidth);
+            if (!PriceLines.hasPrice(info, style) && data.isUnavailable(style, item.key)) {
+                rows = PriceLines.withUnavailable(rows);
+            }
             item.lines = rows.stream().map(Row::text).toList();
         }
         lines.addAll(item.lines);
@@ -145,6 +147,7 @@ public final class PriceTooltip {
         /** Null if it has no price. */
         private final PriceKey key;
         private final long amount;
+        private final int maxStack;
         private PriceLines.State state;
         private List<Component> lines = List.of();
 
@@ -160,6 +163,7 @@ public final class PriceTooltip {
                     ? PriceKey.ofShardNamed(TextUtil.stripColorCodes(name.getString()))
                     : known;
             amount = key != null ? StackAmount.of(stack) : 1;
+            maxStack = stack.getMaxStackSize();
         }
 
         boolean matches(ItemStack stack, Place place) {

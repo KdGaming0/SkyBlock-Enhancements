@@ -9,11 +9,13 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
  * What is known about one item. Prices are null or 0 if it has none.
  *
  * @param amount how many items the stack stands for
+ * @param maxStack how many of them fit in one slot
  * @param motes what the Motes Grubber pays without any burgers. 0 outside the Rift, where nobody buys it for Motes.
  * @param george what George pays for a pet
  */
 public record PriceInfo(
         long amount,
+        int maxStack,
         boolean pet,
         Bazaar bazaar,
         double npc,
@@ -39,19 +41,23 @@ public record PriceInfo(
     /** What the next star and all missing ones cost, or 0 if that is not known. {@code left} is at least 1. */
     public record Stars(double next, double all, int left) {}
 
-    public static PriceInfo of(PriceKey key, long amount, boolean inRift, PriceData data, long now) {
+    public static PriceInfo of(
+            PriceKey key, long amount, int maxStack, boolean inRift, PriceData data, long now) {
         ItemInfo item = data.item(key);
         return new PriceInfo(
-                amount, key.pet(), data.bazaar(key),
+                amount, maxStack, key.pet(), data.bazaar(key),
                 item != null ? item.npc() : 0,
                 item != null && inRift ? item.motes() : 0,
                 data.bin(key), data.binLevel100(key), data.george(key), data.stars(key),
                 Age.of(data.bazaar(), now), Age.of(data.bins(), now));
     }
 
-    /** Whether a full stack makes sense. Items that are only sold one at a time in auctions have none. */
-    public boolean canStack() {
-        return amount > 1 || bazaar != null || bin == null && !pet;
+    /**
+     * How many items a full stack has, or 1 if that makes no sense. Items that are only sold one at a time in auctions
+     * have none, even if they look like a head, which the game would stack.
+     */
+    public int fullStack() {
+        return amount > 1 || bazaar != null || bin == null && !pet ? maxStack : 1;
     }
 
     /** Whether there is something to say in this line. {@link PriceLine#AGE} depends on the other lines. */

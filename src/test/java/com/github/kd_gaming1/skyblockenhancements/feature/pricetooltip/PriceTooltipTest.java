@@ -30,8 +30,10 @@ import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.Version;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -58,17 +60,19 @@ class PriceTooltipTest {
 
     private long now = 1_000_000;
     private boolean offline;
+    /** The names of the lists that cannot be downloaded. */
+    private final Set<String> missing = new HashSet<>();
     private Place place = HUB;
 
     private final PriceTooltip feature = new PriceTooltip(new PriceData(
-            source(Map.of(
+            source("Bazaar", Map.of(
                     "ENCHANTED_DIAMOND", new Bazaar(1358.3, 1276, 5_371_369, 17_510_708),
                     "ENCHANTED_HONEYCOMB", new Bazaar(16_067.9, 16_100, 1, 1),
                     "GEM", new Bazaar(20, 10, 1, 1),
                     "ESSENCE_WITHER", new Bazaar(2_000, 1_900, 1, 1),
                     "SHARD_GROVE", new Bazaar(300, 200, 1, 1),
                     "ENCHANTMENT_SHARPNESS_7", new Bazaar(50, 40, 1, 1))),
-            source(Map.of(
+            source("BIN", Map.of(
                     "HYPERION", new Bin(501_000_000, 499_020_279, 514_834_020),
                     "OVERPRICED", new Bin(151, 100, 0),
                     "ELEPHANT;4", new Bin(17_000_000, 15_967_880, 16_342_958),
@@ -76,7 +80,7 @@ class PriceTooltipTest {
                     "BAL;4+100", new Bin(20_000_000, 0, 0),
                     "BLOOD_2_RUNE;3", new Bin(5, 0, 0),
                     "RED_ROSE-4", new Bin(7, 0, 0))),
-            source(Map.of(
+            source("NPC", Map.of(
                     "ENCHANTED_DIAMOND", new ItemInfo(1280, 0, null, false),
                     "ENCHANTED_HONEYCOMB", new ItemInfo(16_000, 0, null, false),
                     "GEM", new ItemInfo(9, 0, null, false),
@@ -85,8 +89,8 @@ class PriceTooltipTest {
                     "DRAGON_SWORD", new ItemInfo(0, 0, STARS, true),
                     "ODD_SWORD", new ItemInfo(
                             0, 0, List.of(Map.of("ESSENCE_WITHER", 1), Map.of("NOT_SOLD", 1)), false))),
-            source(Map.of("ELEPHANT;4", 15_000_000.0)),
-            source(Map.of("GROVE_ELEMENTAL", "SHARD_GROVE", "Grove", "SHARD_GROVE"))), PriceTooltipTest::textWidth);
+            source("George", Map.of("ELEPHANT;4", 15_000_000.0)),
+            source("shard", Map.of("GROVE_ELEMENTAL", "SHARD_GROVE", "Grove", "SHARD_GROVE"))), PriceTooltipTest::textWidth);
 
     @BeforeAll
     static void bootstrap() {
@@ -205,6 +209,29 @@ class PriceTooltipTest {
     }
 
     @Test
+    void aFullStackIsAsBigAsTheItemAllows() {
+        ItemStack pearls = withMaxStack(item("GEM", 3), 16);
+        assertEquals("◆ Bazaar Buy: 320 (x16)", hover(pearls, DEFAULTS, HeldKeys.SHIFT).get(1));
+        assertEquals("◆ Bazaar Buy: 20 (x3: 60, x16: 320)", hover(pearls, DEFAULTS, HeldKeys.CTRL).get(1));
+        assertEquals(
+                "Hold Shift for more, Ctrl for x16", hover(pearls, PriceStyle.DEFAULT, HeldKeys.NONE).getLast());
+    }
+
+    @Test
+    void itemsThatDoNotStackKeepThePriceOfOne() {
+        for (HeldKeys keys : List.of(HeldKeys.NONE, HeldKeys.SHIFT, HeldKeys.CTRL)) {
+            List<String> prices = hover(book(7), DEFAULTS, keys);
+            assertEquals(List.of("◆ Bazaar Buy: 50", "◆ Bazaar Sell: 40"), prices.subList(1, 3));
+        }
+        assertEquals("Hold Shift for more", hover(book(7), PriceStyle.DEFAULT, HeldKeys.NONE).getLast());
+
+        // Like armor that an NPC buys, but that nobody sells in an auction.
+        ItemStack armor = withMaxStack(item("STICK", 1), 1);
+        assertLines(armor, PriceStyle.DEFAULT, false, "", "◆ NPC Sell: 0.25");
+        assertLines(armor, PriceStyle.DEFAULT, true, "", "◆ NPC Sell: 0.25");
+    }
+
+    @Test
     void numbersCanBeWrittenOutWithAKey() {
         PriceStyle full = DEFAULTS.withAmounts(
                 KeyAmounts.DEFAULT.with(Key.SHIFT, ONE.withFullNumbers(true)));
@@ -285,9 +312,7 @@ class PriceTooltipTest {
         rune.put("runes", levels("BLOOD_2", 3));
         assertLines(item(rune, 1), DEFAULTS, false, "", "◆ Lowest BIN: 5");
 
-        CompoundTag book = data("ENCHANTED_BOOK");
-        book.put("enchantments", levels("sharpness", 7));
-        assertLines(item(book, 1), DEFAULTS, false, "", "◆ Bazaar Buy: 50", "◆ Bazaar Sell: 40");
+        assertLines(book(7), DEFAULTS, false, "", "◆ Bazaar Buy: 50", "◆ Bazaar Sell: 40");
 
         assertLines(item("RED_ROSE:4", 1), DEFAULTS, false, "", "◆ Lowest BIN: 7");
     }
@@ -357,7 +382,7 @@ class PriceTooltipTest {
     void smallTrendsAreSteady() {
         for (var expected : Map.of(100.9, "steady", 99.1, "steady", 112.4, "▲ 12%", 50.0, "▼ 50%").entrySet()) {
             PriceInfo info = new PriceInfo(
-                    1, false, null, 0, 0, new Bin(1, expected.getKey(), 100), null, 0, null, Age.NEW, Age.NEW);
+                    1, 1, false, null, 0, 0, new Bin(1, expected.getKey(), 100), null, 0, null, Age.NEW, Age.NEW);
             assertEquals(
                     "◆ Price Trend: " + expected.getValue(),
                     PriceLines.build(info, DEFAULTS, HeldKeys.SHIFT, PriceTooltipTest::textWidth).get(4).text().getString());
@@ -410,11 +435,47 @@ class PriceTooltipTest {
                 "", "◆ Lowest BIN: 501M", "◆ 7-Day Average: 499M", "⚠ Prices may be outdated");
     }
 
-    private <T> PriceSource<T> source(T prices) {
+    @Test
+    void saysWhenTheListWithThePriceIsMissing() {
+        missing.add("BIN");
+        assertLines(item("HYPERION", 1), DEFAULTS, false, "", "Prices could not be loaded");
+        // What stars cost is not the price of the item.
+        assertLines(starred("SCYLLA", 2), DEFAULTS, true, "", "◆ Next Star: 1M", "Prices could not be loaded");
+        // Another list has the price, or this one never does.
+        assertLines(item("STICK", 1), DEFAULTS, false, "", "◆ NPC Sell: 0.25");
+        assertLines(book(1), DEFAULTS, false);
+
+        PriceStyle withoutNpc = DEFAULTS.withLine(PriceLine.NPC_SELL, line -> line.withShow(Show.NEVER));
+        assertLines(item("STICK", 1), withoutNpc, false, "", "Prices could not be loaded");
+        PriceStyle npcOnShift = DEFAULTS.withLine(PriceLine.NPC_SELL, line -> line.withShow(Show.ON_SHIFT));
+        assertLines(item("STICK", 1), npcOnShift, false);
+
+        missing.clear();
+        now += Duration.ofMinutes(1).toMillis();
+        assertEquals("◆ Lowest BIN: 501M", hover(item("HYPERION", 1), DEFAULTS, false).get(1));
+        assertLines(item("NOT_SOLD", 1), DEFAULTS, false);
+    }
+
+    @Test
+    void onlyListsThatCanHaveThePriceAreMissed() {
+        CompoundTag shard = data("ATTRIBUTE_SHARD");
+        shard.put("attributes", levels("grove_elemental", 1));
+        missing.addAll(Set.of("George", "shard"));
+        assertLines(item("NOT_SOLD", 1), DEFAULTS, false);
+        assertLines(item(shard, 1), DEFAULTS, false, "", "Prices could not be loaded");
+
+        CompoundTag pet = data("PET");
+        pet.putString("petInfo", "{\"type\":\"BEE\",\"tier\":\"COMMON\"}");
+        assertLines(item(pet, 1), DEFAULTS, false, "", "Prices could not be loaded");
+        PriceStyle withoutGeorge = DEFAULTS.withLine(PriceLine.GEORGE, line -> line.withShow(Show.NEVER));
+        assertLines(item(pet, 1), withoutGeorge, false);
+    }
+
+    private <T> PriceSource<T> source(String name, T prices) {
         return new PriceSource<>(
-                "test",
+                name,
                 _ -> {
-                    if (offline) {
+                    if (offline || missing.contains(name)) {
                         throw new IOException("offline");
                     }
                     return new StreamResult<>(prices, Version.NONE, false);
@@ -443,7 +504,18 @@ class PriceTooltipTest {
     private static ItemStack item(CompoundTag data, int count) {
         ItemStack stack = new ItemStack(Items.STONE, count);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        return withMaxStack(stack, 64);
+    }
+
+    private static ItemStack withMaxStack(ItemStack stack, int maxStack) {
+        stack.set(DataComponents.MAX_STACK_SIZE, maxStack);
         return stack;
+    }
+
+    private static ItemStack book(int level) {
+        CompoundTag data = data("ENCHANTED_BOOK");
+        data.put("enchantments", levels("sharpness", level));
+        return withMaxStack(item(data, 1), 1);
     }
 
     private static ItemStack starred(String id, int stars) {

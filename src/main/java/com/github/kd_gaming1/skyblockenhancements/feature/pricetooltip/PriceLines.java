@@ -29,6 +29,7 @@ public final class PriceLines {
     private static final double BAZAAR_TAX = 0.0125;
     /** The least space between the columns. */
     private static final int COLUMN_GAP = 12;
+    private static final int EXAMPLE_STACK = 64;
 
     /** {@code line} is null for the heading, messages and the space above. */
     public record Row(PriceLine line, Component text) {}
@@ -69,9 +70,17 @@ public final class PriceLines {
         return new PriceLines(info, style, keys, textWidth).build(always);
     }
 
-    /** For when nothing could be downloaded. */
-    public static List<Row> unavailable() {
-        return List.of(space(), message("unavailable", "Prices could not be loaded"));
+    /** Whether the item has a price in any line that is ever shown. */
+    public static boolean hasPrice(PriceInfo info, PriceStyle style) {
+        return style.order().stream().anyMatch(
+                line -> line.isPrice && info.has(line) && style.line(line).show() != Show.NEVER);
+    }
+
+    /** Adds that the prices could not be downloaded. {@code rows} can be empty, or have lines that are not prices. */
+    public static List<Row> withUnavailable(List<Row> rows) {
+        List<Row> all = new ArrayList<>(rows.isEmpty() ? List.of(space()) : rows);
+        all.add(message("unavailable", "Prices could not be loaded"));
+        return List.copyOf(all);
     }
 
     private List<Row> build(Collection<PriceLine> always) {
@@ -168,8 +177,8 @@ public final class PriceLines {
     private Component changeWith(HeldKeys held, PriceLine line) {
         Amounts before = style.amountsOf(line).at(HeldKeys.NONE);
         Amounts after = style.amountsOf(line).at(held);
-        List<Long> countsBefore = before.counts(info.amount(), info.canStack());
-        List<Long> counts = after.counts(info.amount(), info.canStack());
+        List<Long> countsBefore = before.counts(info.amount(), info.fullStack());
+        List<Long> counts = after.counts(info.amount(), info.fullStack());
         for (long count : counts) {
             if (!countsBefore.contains(count)) {
                 return Component.literal(times(count));
@@ -289,7 +298,7 @@ public final class PriceLines {
             unit = " " + text("motes", "Motes").getString();
         }
         double each = priceOfOne(line);
-        List<Long> counts = amounts.counts(info.amount(), info.canStack());
+        List<Long> counts = amounts.counts(info.amount(), info.fullStack());
         MutableComponent value = Component.empty().append(look.text(numbers.apply(each * counts.getFirst()) + unit));
         String inBrackets = inBrackets(style.numbers(), amounts, each, counts);
         if (!inBrackets.isEmpty()) {
@@ -318,7 +327,7 @@ public final class PriceLines {
 
     /** How a price is written with these amounts, without its unit, for the choices in the editor. */
     public static String example(NumberLook numbers, Amounts amounts, double each, long held) {
-        List<Long> counts = amounts.counts(held, true);
+        List<Long> counts = amounts.counts(held, EXAMPLE_STACK);
         return numbers.format(each * counts.getFirst(), amounts.fullNumbers())
                 + inBrackets(numbers, amounts, each, counts);
     }

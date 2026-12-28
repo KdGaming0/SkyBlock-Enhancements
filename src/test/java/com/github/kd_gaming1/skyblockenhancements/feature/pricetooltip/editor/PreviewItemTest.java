@@ -97,6 +97,7 @@ class PreviewItemTest {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", "HYPERION");
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        stack.set(DataComponents.MAX_STACK_SIZE, 16);
         HeldItem held = new HeldItem(stack, false);
         assertTrue(held.canHavePrices());
         assertNull(held.info(data, 0)); // Not downloaded yet.
@@ -104,6 +105,7 @@ class PreviewItemTest {
         data.refreshIfDue(PriceStyle.DEFAULT);
         assertEquals(100, held.info(data, 0).bin().price());
         assertEquals(3, held.info(data, 0).amount());
+        assertEquals(16, held.info(data, 0).maxStack());
         for (ItemStack unpriced : List.of(ItemStack.EMPTY, new ItemStack(Items.STONE))) {
             assertFalse(new HeldItem(unpriced, false).canHavePrices());
             assertNull(new HeldItem(unpriced, false).info(data, 0));

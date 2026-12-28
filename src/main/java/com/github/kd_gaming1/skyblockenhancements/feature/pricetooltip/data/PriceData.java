@@ -84,10 +84,21 @@ public record PriceData(
         }
     }
 
-    /** Whether everything that should be shown could not be downloaded. */
-    public boolean isUnavailable(PriceStyle style) {
-        List<Source> used = SOURCES.stream().filter(style::uses).toList();
-        return !used.isEmpty() && used.stream().allMatch(source -> of(source).isUnavailable());
+    /** Whether a list that should be shown and could have a price for this item could not be downloaded. */
+    public boolean isUnavailable(PriceStyle style, PriceKey key) {
+        return SOURCES.stream().anyMatch(source -> style.uses(source) && isUnavailable(source, key));
+    }
+
+    private boolean isUnavailable(Source source, PriceKey key) {
+        boolean canHavePrice = switch (source) {
+            case BAZAAR -> key.bazaar() != null || key.shard() != null;
+            case BINS -> key.auction() != null;
+            case NPC -> key.bazaar() != null;
+            case GEORGE -> key.pet();
+            case NONE -> false;
+        };
+        boolean needsShards = source == Source.BAZAAR && key.shard() != null;
+        return canHavePrice && (of(source).isUnavailable() || needsShards && shards.isUnavailable());
     }
 
     private PriceSource<?> of(Source source) {

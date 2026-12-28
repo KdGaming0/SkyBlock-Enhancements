@@ -90,6 +90,7 @@ class SlotStoreTest {
         SlotStore store = new SlotStore();
         store.load(dir);
         assertFalse(store.isLoaded());
+        assertTrue(store.hasLoadFailed());
         store.toggleLock(0);
         store.save(dir);
         AtomicFiles.awaitWrites();
@@ -108,12 +109,28 @@ class SlotStoreTest {
         SlotStore store = new SlotStore();
         store.load(dir);
         assertFalse(store.isLoaded());
+        assertTrue(store.hasLoadFailed());
         assertTrue(Files.isDirectory(file));
         assertFalse(Files.exists(dir.resolve("slot_locks.json.corrupt")));
 
         Files.delete(file);
         store.load(dir);
         assertTrue(store.isLoaded());
+        assertFalse(store.hasLoadFailed());
+    }
+
+    @Test
+    void fileThatCannotBeUnderstoodCountsAsFailed(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("slot_locks.json"), "{\"version\": \"new\"}");
+
+        SlotStore store = new SlotStore();
+        assertFalse(store.hasLoadFailed());
+        store.load(dir);
+        assertFalse(store.isLoaded());
+        assertTrue(store.hasLoadFailed());
+
+        store.unload();
+        assertFalse(store.hasLoadFailed());
     }
 
     @Test

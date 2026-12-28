@@ -25,6 +25,7 @@ public abstract class ProfileScopedStore {
 
     private volatile boolean dirty;
     private boolean loaded;
+    private boolean loadFailed;
     private volatile int loadGeneration;
 
     protected ProfileScopedStore(String fileName, int version) {
@@ -51,6 +52,11 @@ public abstract class ProfileScopedStore {
         return loaded;
     }
 
+    /** Whether there is a file that could not be loaded, so that this stays empty and unloaded until the next try. */
+    public final boolean hasLoadFailed() {
+        return loadFailed;
+    }
+
     public final String fileName() {
         return fileName;
     }
@@ -58,6 +64,7 @@ public abstract class ProfileScopedStore {
     public final void unload() {
         loadGeneration++;
         loaded = false;
+        loadFailed = false;
         dirty = false;
         clearMemory();
     }
@@ -101,14 +108,12 @@ public abstract class ProfileScopedStore {
 
     /** Applies a snapshot read by {@link #readFromDisk(Path)} on the client thread. */
     final void applySnapshot(DiskSnapshot snapshot) {
-        loadGeneration++;
-        loaded = false;
-        dirty = false;
-        clearMemory();
+        unload();
 
         JsonObject root = snapshot.root();
         if (root == null) {
             loaded = snapshot.loadedWhenNoRoot();
+            loadFailed = !loaded;
             return;
         }
 
@@ -121,6 +126,7 @@ public abstract class ProfileScopedStore {
             SkyblockEnhancements.LOGGER.error(
                     "Failed to decode {}; saving is disabled until the next load", fileName, e);
             clearMemory();
+            loadFailed = true;
             return;
         }
 

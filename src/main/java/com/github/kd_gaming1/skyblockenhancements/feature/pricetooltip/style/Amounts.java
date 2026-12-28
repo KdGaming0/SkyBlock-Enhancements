@@ -13,8 +13,6 @@ import java.util.Set;
  */
 public record Amounts(boolean one, boolean held, boolean stack, boolean fullNumbers) {
 
-    private static final long FULL_STACK = 64;
-
     public Amounts {
         one = one || !held && !stack;
     }
@@ -32,8 +30,8 @@ public record Amounts(boolean one, boolean held, boolean stack, boolean fullNumb
         return new Amounts(other.one, other.held, other.stack, fullNumbers);
     }
 
-    /** Never empty, and without doubles. {@code held} is how many items there are. */
-    public List<Long> counts(long held, boolean canStack) {
+    /** Never empty, and without doubles. {@code held} is how many items there are, and {@code fullStack} 1 for none. */
+    public List<Long> counts(long held, long fullStack) {
         Set<Long> counts = new LinkedHashSet<>();
         if (one) {
             counts.add(1L);
@@ -41,8 +39,8 @@ public record Amounts(boolean one, boolean held, boolean stack, boolean fullNumb
         if (this.held) {
             counts.add(held);
         }
-        if (stack && canStack) {
-            counts.add(FULL_STACK);
+        if (stack && fullStack > 1) {
+            counts.add(fullStack);
         }
         return counts.isEmpty() ? List.of(1L) : List.copyOf(counts);
     }

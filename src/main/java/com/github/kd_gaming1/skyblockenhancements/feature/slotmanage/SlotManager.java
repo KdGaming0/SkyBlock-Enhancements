@@ -59,6 +59,11 @@ public final class SlotManager {
         ProfileSession session = ProfileSession.getInstance();
         session.register(STORE);
         session.onProfileChanged(SlotManager::clearTransientUiState);
+        session.onLoadFailed(store -> {
+            if (store == STORE && isEnabled()) {
+                HudFeedback.sendError("skyblock_enhancements.slotlock.load_failed");
+            }
+        });
 
         editKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.skyblock_enhancements.lock_slot",
@@ -362,7 +367,7 @@ public final class SlotManager {
 
     // ── Internals ───────────────────────────────────────────────────────────────
 
-    private static boolean ensureReady(boolean warnIfWaiting) {
+    private static boolean ensureReady(boolean sayWhyNot) {
         ProfileSession session = ProfileSession.getInstance();
         if (!HypixelLocationState.isOnSkyblock()) {
             session.ensureOffSkyblockLoaded();
@@ -370,7 +375,9 @@ public final class SlotManager {
         if (session.isLoaded() && STORE.isLoaded()) {
             return true;
         }
-        if (warnIfWaiting && HypixelLocationState.isOnSkyblock()) {
+        if (sayWhyNot && STORE.hasLoadFailed()) {
+            HudFeedback.showOverlay("skyblock_enhancements.slotlock.not_loaded");
+        } else if (sayWhyNot && HypixelLocationState.isOnSkyblock()) {
             HudFeedback.showOverlay("skyblock_enhancements.slotlock.waiting_profile");
         }
         return false;

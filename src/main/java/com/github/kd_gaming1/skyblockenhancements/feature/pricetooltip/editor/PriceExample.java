@@ -24,25 +24,28 @@ enum PriceExample implements PreviewItem {
     ALL_LINES(
             Items.PAPER,
             new PriceInfo(
-                    16, false, new Bazaar(1_250, 1_000, 5_000_000, 10_000_000), 1_100, 10,
+                    16, 64, false, new Bazaar(1_250, 1_000, 5_000_000, 10_000_000), 1_100, 10,
                     new Bin(50_000_000, 10_000_000, 8_000_000), new Bin(150_000_000, 0, 0), 5_000_000,
                     new Stars(500_000, 5_000_000, 4), new Age(5, false), new Age(5, false))),
     STACK(
             Items.DIAMOND,
             new PriceInfo(
-                    16, false, new Bazaar(1_250, 1_000, 5_000_000, 10_000_000), 1_100, 0, null, null, 0, null,
+                    16, 64, false, new Bazaar(1_250, 1_000, 5_000_000, 10_000_000), 1_100, 0, null, null, 0, null,
                     new Age(5, false), new Age(5, false))),
     WEAPON(
             Items.IRON_SWORD,
             new PriceInfo(
-                    1, false, null, 0, 0, new Bin(500_000_000, 500_000_000, 400_000_000), null, 0,
+                    1, 1, false, null, 0, 0, new Bin(500_000_000, 500_000_000, 400_000_000), null, 0,
                     new Stars(500_000, 5_000_000, 4), new Age(5, false), new Age(5, false))),
     PET(
             Items.PLAYER_HEAD,
             new PriceInfo(
-                    1, true, null, 0, 0, new Bin(100_000_000, 100_000_000, 80_000_000), new Bin(150_000_000, 0, 0),
-                    5_000_000, null, new Age(5, false), new Age(5, false))),
-    RIFT(Items.STICK, new PriceInfo(16, false, null, 1, 10, null, null, 0, null, new Age(5, false), new Age(5, false)));
+                    1, 1, true, null, 0, 0, new Bin(100_000_000, 100_000_000, 80_000_000),
+                    new Bin(150_000_000, 0, 0), 5_000_000, null, new Age(5, false), new Age(5, false))),
+    RIFT(
+            Items.STICK,
+            new PriceInfo(
+                    16, 64, false, null, 1, 10, null, null, 0, null, new Age(5, false), new Age(5, false)));
 
     private static final String DRAGON_TEXTURE =
             "eyJ0aW1lc3RhbXAiOjE1MTg5ODE1ODYzNTksInByb2ZpbGVJZCI6ImQxY2VjOWFkMWRhODQxNzliMWU1NjA0ZjcyYmZiMjI2IiwicHJv"

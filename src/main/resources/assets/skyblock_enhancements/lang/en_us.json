@@ -197,6 +197,8 @@
   "skyblock_enhancements.slotlock.locked": "Slot §clocked",
   "skyblock_enhancements.slotlock.unlocked": "Slot §aunlocked",
   "skyblock_enhancements.slotlock.waiting_profile": "§cWaiting for SkyBlock profile...",
+  "skyblock_enhancements.slotlock.not_loaded": "§cSlot locks could not be loaded. Rejoin to try again.",
+  "skyblock_enhancements.slotlock.load_failed": "[SkyBlock Enhancements] Your slot locks and bindings could not be loaded, so no slot is protected right now. Rejoin to try again. The log file says why.",
   "skyblock_enhancements.slotbind.created": "Slot §abound",
   "skyblock_enhancements.slotbind.removed": "Bind §cremoved",
 

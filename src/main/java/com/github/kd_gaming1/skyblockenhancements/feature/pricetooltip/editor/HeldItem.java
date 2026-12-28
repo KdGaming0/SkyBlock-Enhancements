@@ -51,7 +51,7 @@ final class HeldItem implements PreviewItem {
         if (key == null) {
             return null;
         }
-        PriceInfo info = PriceInfo.of(key, amount, inRift, data, now);
+        PriceInfo info = PriceInfo.of(key, amount, stack.getMaxStackSize(), inRift, data, now);
         return hasPrices(info) ? info : null;
     }
 

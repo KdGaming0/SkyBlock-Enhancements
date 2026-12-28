@@ -4,8 +4,12 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -135,6 +139,41 @@ class ProfileSessionTest {
         session.onProfileSeen("profile-a");
         session.onDisconnect();
         assertFalse(session.isLoading());
+        AtomicFiles.awaitWrites();
+    }
+
+    @Test
+    void tellsWhichStoresCouldNotBeLoaded(@TempDir Path root) throws IOException {
+        // Exists, but reading it fails.
+        Path file = Files.createDirectories(root.resolve("profiles/acct-1/profile-a/slot_locks.json"));
+        List<ProfileScopedStore> failed = new ArrayList<>();
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1");
+        session.register(store);
+        session.onLoadFailed(failed::add);
+
+        session.onEnterSkyblock();
+        assertEquals(List.of(), failed); // Without a profile there is nothing to load yet.
+        session.onProfileSeen("profile-a");
+        assertEquals(List.of(store), failed);
+        assertTrue(store.hasLoadFailed());
+        // The profile is known, so nobody has to wait for it.
+        assertTrue(session.isLoaded());
+        assertFalse(session.isLoading());
+
+        // Rejoining guesses the same profile and tries again.
+        AtomicFiles.awaitWrites();
+        session.onDisconnect();
+        assertFalse(store.hasLoadFailed());
+        session.onEnterSkyblock();
+        assertEquals(List.of(store, store), failed);
+
+        Files.delete(file);
+        session.onDisconnect();
+        session.onEnterSkyblock();
+        assertEquals(2, failed.size());
+        assertTrue(store.isLoaded());
+        assertFalse(store.hasLoadFailed());
         AtomicFiles.awaitWrites();
     }
 
