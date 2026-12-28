@@ -16,12 +16,14 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Look;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Show;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
+import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleCode;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.TextLook;
 import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
 import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
 import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
 import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
+import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
 import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl.Segment;
 import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiStepper;
 import java.util.ArrayList;
@@ -52,6 +54,7 @@ final class PriceEditorPanels {
     /** Label widths for cards with longer labels than usual. */
     private static final int NUMBERS_LABEL_W = 60;
     private static final int LINE_TEXT_LABEL_W = 54;
+    private static final int DONE_TICKS = 30;
 
     private static final List<String> SYMBOLS = List.of("", "•", "›", "»", "→", "◆", "▪", "★", "✦", "-");
     private static final List<String> DIVIDERS = List.of("", ":", " -", " =", " »", " →", " |");
@@ -60,6 +63,12 @@ final class PriceEditorPanels {
     private final PriceEditorScreen screen;
     private final PriceEditorSession session;
     private UiSidebar sidebar;
+    private UiButton exportButton;
+    private UiButton importButton;
+    /** How long the button for exporting or importing still says that it worked. */
+    private int doneTicks;
+    /** Why the last code could not be imported, until the sidebar is built again. Null if it could. */
+    private PriceStyleCode.Problem importProblem;
 
     PriceEditorPanels(PriceEditorScreen screen, PriceEditorSession session) {
         this.screen = screen;
@@ -68,6 +77,9 @@ final class PriceEditorPanels {
 
     void build(UiScrollArea area) {
         sidebar = new UiSidebar(screen, area);
+        exportButton = null;
+        importButton = null;
+        doneTicks = 0;
         PriceLine selected = session.selected();
         if (selected != null) {
             buildLine(selected);
@@ -86,6 +98,12 @@ final class PriceEditorPanels {
         sidebar.finish();
     }
 
+    void tick() {
+        if (doneTicks > 0 && --doneTicks == 0) {
+            nameShareButtons();
+        }
+    }
+
     // ── All lines ──────────────────────────────────────────────────────────────
 
     private void addLooks() {
@@ -95,7 +113,47 @@ final class PriceEditorPanels {
                 screen.theme(), sidebar.x, sidebar.y, sidebar.w, current, look -> change(look::applyTo)));
         PriceEditorScreen.setTip(picker, "look");
         sidebar.nextRow(LookPicker.HEIGHT);
+        addShareButtons();
         sidebar.endCard();
+    }
+
+    private void addShareButtons() {
+        int w = (sidebar.w - 2) / 2;
+        exportButton = sidebar.button(
+                Variant.NEUTRAL, Component.empty(), sidebar.x, w, "export", this::exportStyle);
+        importButton = sidebar.button(
+                Variant.NEUTRAL, Component.empty(), sidebar.x + sidebar.w - w, w, "import", this::importStyle);
+        nameShareButtons();
+        sidebar.nextRow();
+        if (importProblem != null) {
+            sidebar.paragraph(text("import_problem." + key(importProblem)));
+            importProblem = null;
+        }
+    }
+
+    private void nameShareButtons() {
+        exportButton.setMessage(text("export"));
+        importButton.setMessage(text("import"));
+    }
+
+    private void exportStyle() {
+        screen.setClipboard(PriceStyleCode.of(session.style()));
+        nameShareButtons();
+        exportButton.setMessage(text("exported"));
+        doneTicks = DONE_TICKS;
+    }
+
+    /** Shows the imported style right away. Undo takes it back, and nothing is saved yet. */
+    private void importStyle() {
+        PriceStyleCode.Result result = PriceStyleCode.read(screen.clipboard(), session.style());
+        importProblem = result.problem();
+        if (importProblem != null) {
+            screen.edit(() -> {});
+            return;
+        }
+        change(_ -> result.style());
+        importButton.setMessage(text("imported"));
+        doneTicks = DONE_TICKS;
     }
 
     private void addLines() {

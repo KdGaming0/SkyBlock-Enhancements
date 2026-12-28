@@ -291,6 +291,20 @@ public final class PriceEditorScreen extends UiScreen implements UiSidebar.Host 
         return popup.isOpen() || colorPicker.isOpen();
     }
 
+    String clipboard() {
+        return minecraft.keyboardHandler.getClipboard();
+    }
+
+    void setClipboard(String text) {
+        minecraft.keyboardHandler.setClipboard(text);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        panels.tick();
+    }
+
     // ── Rendering ──────────────────────────────────────────────────────────────
 
     @Override

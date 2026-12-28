@@ -14,16 +14,14 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.StoreData;
+import com.github.kd_gaming1.skyblockenhancements.io.ShareCode;
+import com.github.kd_gaming1.skyblockenhancements.io.ShareCode.ShareCodeException;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -36,8 +34,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 /**
  * Share codes for presets, and reading the buttons of Inventory Buttons, NEU and Firmament. Those three save
@@ -55,7 +51,6 @@ public final class ButtonImportExport {
     static final int MAX_EXPRESSION_LENGTH = 128;
 
     private static final String CODE_PREFIX = "SBEBTN:";
-    private static final String CODE_VERSION = "v1:";
     private static final String NEU_PREFIX = "NEUBUTTONS/";
 
     /** What may be the start of a code or of JSON in a longer text. */
@@ -117,15 +112,8 @@ public final class ButtonImportExport {
     // ── Export ─────────────────────────────────────────────────────────────────
 
     public static String export(Preset preset) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (GZIPOutputStream gzip = new GZIPOutputStream(bytes)) {
-            // Through a tree, which leaves out the line breaks of the saved file.
-            JsonElement json = ButtonJson.GSON.toJsonTree(preset, Preset.class);
-            gzip.write(json.toString().getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e); // Cannot happen in memory.
-        }
-        return CODE_PREFIX + CODE_VERSION + Base64.getEncoder().encodeToString(bytes.toByteArray());
+        // Through a tree, which leaves out the line breaks of the saved file.
+        return ShareCode.pack(CODE_PREFIX, ButtonJson.GSON.toJsonTree(preset, Preset.class).toString());
     }
 
     // ── Import ─────────────────────────────────────────────────────────────────
@@ -235,8 +223,7 @@ public final class ButtonImportExport {
         }
         try {
             if (text.startsWith(CODE_PREFIX)) {
-                return List.of(parseNative(
-                        JsonParser.parseString(decodeNative(text.substring(CODE_PREFIX.length())))));
+                return List.of(parseNative(JsonParser.parseString(decodeNative(text))));
             }
             String json = isJson(text) ? text : new String(decodeBase64(text), StandardCharsets.UTF_8).strip();
             if (json.startsWith(NEU_PREFIX)) {
@@ -246,7 +233,7 @@ public final class ButtonImportExport {
                 throw new ImportException(Problem.UNREADABLE); // The parser also accepts plain words.
             }
             return parseAny(JsonParser.parseString(json), icons);
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             throw new ImportException(Problem.UNREADABLE);
         }
     }
@@ -272,17 +259,15 @@ public final class ButtonImportExport {
         return Base64.getDecoder().decode(text.replaceAll("\\s", ""));
     }
 
-    private static String decodeNative(String code) throws ImportException, IOException {
-        if (!code.startsWith(CODE_VERSION)) {
-            throw new ImportException(code.matches("(?s)v\\d+:.*") ? Problem.NEWER_VERSION : Problem.UNREADABLE);
-        }
-        byte[] packed = decodeBase64(code.substring(CODE_VERSION.length()));
-        try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(packed))) {
-            byte[] json = gzip.readNBytes(MAX_LENGTH + 1);
-            if (json.length > MAX_LENGTH) {
-                throw new ImportException(Problem.TOO_LARGE);
-            }
-            return new String(json, StandardCharsets.UTF_8);
+    private static String decodeNative(String code) throws ImportException {
+        try {
+            return ShareCode.unpack(CODE_PREFIX, code, MAX_LENGTH);
+        } catch (ShareCodeException e) {
+            throw new ImportException(switch (e.problem()) {
+                case UNREADABLE -> Problem.UNREADABLE;
+                case NEWER_VERSION -> Problem.NEWER_VERSION;
+                case TOO_LARGE -> Problem.TOO_LARGE;
+            });
         }
     }
 
