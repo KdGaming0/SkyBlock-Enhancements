@@ -24,9 +24,9 @@
 - **[Potion & Compactor Overlay](#potion--compactor-overlay):** Highlight enabled and disabled slots in Toggle Potion Effects and Personal Compactor menus.
 - **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
 - **[Inventory Buttons](#inventory-buttons):** Add customizable shortcut buttons around inventory and container screens for quick commands, screens, settings, and presets.
-- **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
 - **[Item Prices](#item-prices):** See Bazaar, Auction House, and NPC prices in item tooltips, and customize how they look.
 - **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
+- **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
 - **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
 - **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, hidden item frames, and multiplayer disconnect confirmation.
 
@@ -63,7 +63,7 @@ Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen
 
 ### Inventory Buttons
 
-<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/inventory-buttons-editor.webp" alt="Visual Button Editor showing the Showcase preset with Docked and Free buttons around the inventory, stepping through Left, Right, Shift+L, and Mid click actions for Quick Warps" width="450" align="right" style="float: right; margin-left: 16px">
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/inventory-buttons-editor.webp" alt="Visual Button Editor showing the Showcase preset with Docked and Free buttons around the inventory, stepping through Left, Right, Shift+L, and Mid click actions for Quick Warps" width="380" align="right" style="float: right; margin-left: 16px">
 
 Add your own shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default; opening the editor (`/sbe buttons`) enables them.
 
@@ -81,22 +81,9 @@ Add your own shortcut buttons around your inventory and container screens for qu
 
 <br clear="right">
 
-### Missing & Not-Maxed Enchantments
-
-<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/missing-enchants.webp" alt="Warped Aspect of the Void tooltip with Shift held, showing the expanded Missing enchantments and Not maxed enchantments sections" width="320" align="right" style="float: right; margin-left: 16px">
-
-Appends missing enchantments and enchantments below their target max level directly to the item tooltip.
-
-- **Display Modes:** Choose between **Compact Until Shift** (shows a summary line that expands when holding <kbd>Shift</kbd>), **Shift Only**, or **Always**.
-- **Not-Maxed Target:** Compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
-- **Exclusion Lists:** Hide specific enchantments from the missing list, the not-maxed list, or both.
-- Enchantment data is loaded from a local cache and refreshed in the background from the NEU repository.
-
-<br clear="right">
-
 ### Item Prices
 
-<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/item-price-editor.webp" alt="Item Price Editor showing built-in styles, clicking lines directly in the live preview to edit them, switching layouts, and previewing items with Shift and Ctrl" width="450" align="right" style="float: right; margin-left: 16px">
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/item-price-editor.webp" alt="Item Price Editor showing built-in styles, clicking lines directly in the live preview to edit them, switching layouts, and previewing items with Shift and Ctrl" width="380" align="right" style="float: right; margin-left: 16px">
 
 Shows what an item is worth directly in its tooltip while you are on SkyBlock. Enabled by default.
 
@@ -113,13 +100,26 @@ Shows what an item is worth directly in its tooltip while you are on SkyBlock. E
 
 ### Tooltip Scrolling
 
-<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/tooltip-scrolling.webp" alt="Scrolling in Enhanced Storage: normal scroll moves storage pages, Left Alt + Scroll scrolls the hovered Archaic Spade tooltip vertically, and Left Alt + Ctrl + Scroll scrolls it sideways" width="450" align="right" style="float: right; margin-left: 16px">
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/tooltip-scrolling.webp" alt="Scrolling in Enhanced Storage: normal scroll moves storage pages, Left Alt + Scroll scrolls the hovered Archaic Spade tooltip vertically, and Left Alt + Ctrl + Scroll scrolls it sideways" width="380" align="right" style="float: right; margin-left: 16px">
 
 Scroll long item tooltips smoothly with your mouse wheel.
 
 - **Smooth or Instant Scrolling:** Frame-rate-independent smooth scrolling by default (or switch to instant scrolling), with configurable scroll speed, inverted direction, and top-anchoring for tall tooltips.
 - **Horizontal Scroll Mode:** Choose between **Ctrl + Scroll** (default, keeping <kbd>Shift</kbd> free for expanding Missing Enchantments), **Shift + Scroll**, **Native Only** (trackpad/tilt-wheel), or **Off**.
 - **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens (shown here with [Enhanced Storage](https://modrinth.com/mod/skyblock-enhanced-storage)).
+
+<br clear="right">
+
+### Missing & Not-Maxed Enchantments
+
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/missing-enchants.webp" alt="Warped Aspect of the Void tooltip with Shift held, showing the expanded Missing enchantments and Not maxed enchantments sections" width="280" align="right" style="float: right; margin-left: 16px">
+
+Appends missing enchantments and enchantments below their target max level directly to the item tooltip.
+
+- **Display Modes:** Choose between **Compact Until Shift** (shows a summary line that expands when holding <kbd>Shift</kbd>), **Shift Only**, or **Always**.
+- **Not-Maxed Target:** Compare against **Absolute Max** (including T6/T7 books) or **Enchantment Table Max**.
+- **Exclusion Lists:** Hide specific enchantments from the missing list, the not-maxed list, or both.
+- Enchantment data is loaded from a local cache and refreshed in the background from the NEU repository.
 
 <br clear="right">
 
