@@ -59,11 +59,27 @@ class HttpFetcherTest {
                     waitUntilFinished();
                     return;
                 }
+                if (path.equals("/trickle")) {
+                    for (byte part : body) {
+                        exchange.getResponseBody().write(part);
+                        exchange.getResponseBody().flush();
+                        pause();
+                    }
+                    return;
+                }
                 exchange.getResponseBody().write(body);
             }
         });
         server.start();
         root = "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort();
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(200);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void waitUntilFinished() {
@@ -104,6 +120,13 @@ class HttpFetcherTest {
                 HttpTimeoutException.class,
                 () -> HttpFetcher.fetchStream(
                         root + "/stalled", Version.NONE, (reader, _) -> reader.readAllAsString(), Duration.ofMillis(500))));
+    }
+
+    @Test
+    void aSlowFileThatKeepsArrivingIsNotStopped() throws Exception {
+        // It takes longer than the limit, but is never silent for that long.
+        assertEquals("/trickle", HttpFetcher.fetchStream(
+                root + "/trickle", Version.NONE, (reader, _) -> reader.readAllAsString(), Duration.ofMillis(1_000)).value());
     }
 
     @Test

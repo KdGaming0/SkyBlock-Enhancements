@@ -36,6 +36,7 @@ public final class PriceLines {
     private static final Component BOLD_SPACE_COMPONENT = Component.literal(" ").withStyle(ChatFormatting.BOLD);
     private static final Style BOLD_STYLE = Style.EMPTY.withBold(true);
     private static final Style HINT_KEY_STYLE = Style.EMPTY.withColor(ChatFormatting.GRAY);
+    private static final Style MESSAGE_STYLE = Style.EMPTY.withColor(ChatFormatting.GRAY).withItalic(true);
     private static final Style HINT_STYLE = Style.EMPTY.withColor(ChatFormatting.DARK_GRAY);
 
     /** {@code line} is null for the heading, messages and the space above. */
@@ -106,15 +107,27 @@ public final class PriceLines {
         return false;
     }
 
-    /** Adds that the prices could not be downloaded. {@code rows} can be empty, or have lines that are not prices. */
-    public static List<Row> withUnavailable(List<Row> rows) {
-        List<Row> all = new ArrayList<>(rows.isEmpty() ? 2 : rows.size() + 1);
-        if (rows.isEmpty()) {
-            all.add(SPACE_ROW);
-        } else {
-            all.addAll(rows);
+    /** Adds that the prices are on their way. {@code rows} can be empty, or have lines that are not prices. */
+    public static List<Row> withLoading(List<Row> rows) {
+        return withMessages(rows, List.of(message("loading", "Loading prices…")));
+    }
+
+    /** Adds which servers the prices could not be downloaded from, if there are any. */
+    public static List<Row> withUnavailable(List<Row> rows, List<String> servers) {
+        if (servers.isEmpty()) {
+            return rows;
         }
-        all.add(message("unavailable", "Prices could not be loaded"));
+        List<Row> messages = new ArrayList<>(servers.size() + 1);
+        messages.add(message("unavailable", "Prices could not be loaded from:"));
+        for (String server : servers) {
+            messages.add(new Row(null, Component.literal(server).withStyle(MESSAGE_STYLE)));
+        }
+        return withMessages(rows, messages);
+    }
+
+    private static List<Row> withMessages(List<Row> rows, List<Row> messages) {
+        List<Row> all = new ArrayList<>(rows.isEmpty() ? List.of(SPACE_ROW) : rows);
+        all.addAll(messages);
         return List.copyOf(all);
     }
 
@@ -633,7 +646,7 @@ public final class PriceLines {
     }
 
     private static Row message(String key, String fallback) {
-        return new Row(null, text(key, fallback).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        return new Row(null, text(key, fallback).withStyle(MESSAGE_STYLE));
     }
 
     private static MutableComponent text(String key, String fallback, Object... args) {

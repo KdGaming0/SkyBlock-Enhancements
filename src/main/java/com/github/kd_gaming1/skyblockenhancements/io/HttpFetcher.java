@@ -10,7 +10,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collection;
@@ -20,24 +19,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
+import net.fabricmc.loader.api.FabricLoader;
 
 /** Downloads text, and can skip it if nothing changed. Blocks, so never call it on the client thread. */
 public final class HttpFetcher {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
     /** Until the answer starts. Java does not count the time that the file itself takes. */
-    private static final Duration TIMEOUT = Duration.ofSeconds(30);
-    /** For the file itself. Long enough for several megabytes over a slow connection. */
-    private static final Duration BODY_LIMIT = Duration.ofMinutes(2);
+    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+    /** How long the file can stop arriving. Some providers cut off a connection after its first few kilobytes. */
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
+    /** For a file that keeps arriving. Long enough for several megabytes over a very slow connection. */
+    private static final Duration BODY_LIMIT = Duration.ofMinutes(10);
     private static final int PARALLEL_DOWNLOADS = 8;
     private static final long MAX_RETRY_AFTER_SECONDS = Duration.ofDays(1).toSeconds();
-    private static final String USER_AGENT = "SkyblockEnhancements";
+    private static final String USER_AGENT = "SkyblockEnhancements/" + FabricLoader.getInstance()
+            .getModContainer(SkyblockEnhancements.MOD_ID)
+            .map(mod -> mod.getMetadata().getVersion().getFriendlyString())
+            .orElse("dev");
 
     /** What identifies the version that is already saved. Either can be null. */
     public record Version(String etag, String lastModified) {
@@ -151,12 +155,12 @@ public final class HttpFetcher {
     /** Like {@link #getIfChangedStream}, for callers that need to know why it failed. */
     public static <T> StreamResult<T> fetchStream(String url, Version saved, StreamParser<T> parser)
             throws IOException, InterruptedException {
-        return fetchStream(url, saved, parser, BODY_LIMIT);
+        return fetchStream(url, saved, parser, SILENCE_LIMIT);
     }
 
-    static <T> StreamResult<T> fetchStream(String url, Version saved, StreamParser<T> parser, Duration bodyLimit)
+    static <T> StreamResult<T> fetchStream(String url, Version saved, StreamParser<T> parser, Duration silence)
             throws IOException, InterruptedException {
-        return fetch(sharedClient(), url, saved, parser, bodyLimit);
+        return fetch(sharedClient(), url, saved, parser, silence);
     }
 
     /** Downloads several small files at once. Those that are not done within {@code limit} have failed. */
@@ -170,7 +174,7 @@ public final class HttpFetcher {
                         Executors.newFixedThreadPool(PARALLEL_DOWNLOADS, Thread.ofVirtual().factory())) {
             List<Callable<String>> tasks = links.stream()
                     .<Callable<String>>map(url ->
-                            () -> fetch(http, url, Version.NONE, (reader, _) -> readAll(reader), BODY_LIMIT)
+                            () -> fetch(http, url, Version.NONE, (reader, _) -> readAll(reader), SILENCE_LIMIT)
                                     .value())
                     .toList();
             List<Future<String>> results = downloads.invokeAll(tasks, limit.toMillis(), TimeUnit.MILLISECONDS);
@@ -203,11 +207,12 @@ public final class HttpFetcher {
         return HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .connectTimeout(CONNECT_TIMEOUT)
+                .proxy(new SystemProxy())
                 .build();
     }
 
     private static <T> StreamResult<T> fetch(
-            HttpClient http, String url, Version saved, StreamParser<T> parser, Duration bodyLimit)
+            HttpClient http, String url, Version saved, StreamParser<T> parser, Duration silence)
             throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -234,41 +239,15 @@ public final class HttpFetcher {
                     .firstValue("Content-Encoding")
                     .filter("gzip"::equalsIgnoreCase)
                     .isPresent();
-            CompletableFuture<Void> done = closeAfter(raw, bodyLimit);
-            try (InputStream decoded = gzip ? new GZIPInputStream(raw, 16_384) : raw;
+            InputStream body = new StallGuard(raw, silence, BODY_LIMIT);
+            try (InputStream decoded = gzip ? new GZIPInputStream(body, 16_384) : body;
                     Reader reader = new BufferedReader(
                             new InputStreamReader(decoded, StandardCharsets.UTF_8), 16_384)) {
                 return new StreamResult<>(parser.parse(reader, version), version, false);
-            } catch (IOException e) {
-                if (done.isCompletedExceptionally()) {
-                    HttpTimeoutException timeout =
-                            new HttpTimeoutException("not done within " + bodyLimit.toMillis() + " ms");
-                    timeout.initCause(e);
-                    throw timeout;
-                }
-                throw e;
             } finally {
-                done.complete(null);
+                body.close(); // Also if it was not gzip after all, so that the guard stops.
             }
         }
-    }
-
-    /**
-     * Closes the stream after {@code limit}, unless the result is completed before. A read that waits for a
-     * connection that went silent then fails, instead of waiting forever.
-     */
-    private static CompletableFuture<Void> closeAfter(InputStream stream, Duration limit) {
-        CompletableFuture<Void> done = new CompletableFuture<>();
-        done.orTimeout(limit.toMillis(), TimeUnit.MILLISECONDS).whenComplete((_, timeout) -> {
-            if (timeout != null) {
-                try {
-                    stream.close();
-                } catch (IOException e) {
-                    SkyblockEnhancements.LOGGER.debug("Could not close a download that took too long", e);
-                }
-            }
-        });
-        return done;
     }
 
     /** Only the form in seconds. The other form is a date, which would depend on the player's clock. */

@@ -168,8 +168,10 @@ public final class PriceTooltip {
             item.cachedMinute = minute;
             PriceInfo info = PriceInfo.of(item.key, item.amount, item.maxStack, place.inRift(), data, now);
             List<Row> rows = PriceLines.build(info, style, keys, textWidth);
-            if (!PriceLines.hasPrice(info, style) && data.isUnavailable(style, item.key)) {
-                rows = PriceLines.withUnavailable(rows);
+            if (!PriceLines.hasPrice(info, style)) {
+                rows = data.isLoading(style, item.key)
+                        ? PriceLines.withLoading(rows)
+                        : PriceLines.withUnavailable(rows, data.unavailableServers(style, item.key));
             }
             int size = rows.size();
             if (size == 0) {

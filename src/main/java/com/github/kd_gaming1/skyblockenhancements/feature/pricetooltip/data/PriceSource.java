@@ -97,6 +97,11 @@ public final class PriceSource<T> {
         return snapshot != null && failures > 0;
     }
 
+    /** Whether the first list is on its way. Not while trying again after a failure. */
+    boolean isLoading() {
+        return snapshot == null && loading && failures == 0;
+    }
+
     /** Whether there is still no list although it was tried. */
     boolean isUnavailable() {
         return snapshot == null && failures > 0;

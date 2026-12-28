@@ -10,10 +10,13 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher;
 import com.github.kd_gaming1.skyblockenhancements.io.HttpFetcher.StreamParser;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -41,6 +44,11 @@ public record PriceData(
     /** Made from the Hypixel SkyBlock Wiki, whose license does not allow it to be a part of the mod. */
     private static final String GEORGE_URL = NEU_URL + "george.json";
     private static final String SHARDS_URL = NEU_URL + "attribute_shards.json";
+
+    private static final String BAZAAR_SERVER = URI.create(BAZAAR_URL).getHost();
+    private static final String BIN_SERVER = URI.create(BIN_URL).getHost();
+    private static final String ITEMS_SERVER = URI.create(ITEMS_URL).getHost();
+    private static final String NEU_SERVER = URI.create(NEU_URL).getHost();
 
     public static PriceData create(Path folder, Executor clientThread) {
         return new PriceData(
@@ -166,27 +174,57 @@ public record PriceData(
         }
     }
 
-    /** Whether a list that should be shown and could have a price for this item could not be downloaded. */
-    public boolean isUnavailable(PriceStyle style, PriceKey key) {
-        for (int i = 0, size = SOURCES.size(); i < size; i++) {
-            Source source = SOURCES.get(i);
-            if (isUnavailable(source, key) && style.uses(source)) {
+    /** Whether a list that should be shown and could have a price for this item is still on its way. */
+    public boolean isLoading(PriceStyle style, PriceKey key) {
+        for (Source source : SOURCES) {
+            if (canHavePrice(source, key)
+                    && (of(source).isLoading() || needsShards(source, key) && shards.isLoading())
+                    && style.uses(source)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean isUnavailable(Source source, PriceKey key) {
-        boolean canHavePrice = switch (source) {
+    /** The servers of the lists that should be shown and could have a price for this item, but did not download. */
+    public List<String> unavailableServers(PriceStyle style, PriceKey key) {
+        Set<String> servers = new LinkedHashSet<>();
+        for (Source source : SOURCES) {
+            if (!canHavePrice(source, key) || !style.uses(source)) {
+                continue;
+            }
+            if (of(source).isUnavailable()) {
+                servers.add(serverOf(source));
+            }
+            if (needsShards(source, key) && shards.isUnavailable()) {
+                servers.add(NEU_SERVER);
+            }
+        }
+        return List.copyOf(servers);
+    }
+
+    private static boolean canHavePrice(Source source, PriceKey key) {
+        return switch (source) {
             case BAZAAR -> key.bazaar() != null || key.shard() != null;
             case BINS -> key.auction() != null;
             case NPC -> key.bazaar() != null;
             case GEORGE -> key.pet();
             case NONE -> false;
         };
-        boolean needsShards = source == Source.BAZAAR && key.shard() != null;
-        return canHavePrice && (of(source).isUnavailable() || needsShards && shards.isUnavailable());
+    }
+
+    private static boolean needsShards(Source source, PriceKey key) {
+        return source == Source.BAZAAR && key.shard() != null;
+    }
+
+    private static String serverOf(Source source) {
+        return switch (source) {
+            case BAZAAR -> BAZAAR_SERVER;
+            case BINS -> BIN_SERVER;
+            case NPC -> ITEMS_SERVER;
+            case GEORGE -> NEU_SERVER;
+            case NONE -> throw new IllegalArgumentException("There is no list for this");
+        };
     }
 
     private PriceSource<?> of(Source source) {

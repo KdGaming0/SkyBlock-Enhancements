@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -63,6 +64,9 @@ class PriceTooltipTest {
     /** The names of the lists that cannot be downloaded. */
     private final Set<String> missing = new HashSet<>();
     private Place place = HUB;
+    /** Runs the downloads, right away unless a test holds them back. */
+    private Executor downloads = Runnable::run;
+    private final List<Runnable> waiting = new ArrayList<>();
 
     private final PriceTooltip feature = new PriceTooltip(new PriceData(
             source("Bazaar", Map.of(
@@ -423,7 +427,7 @@ class PriceTooltipTest {
     void saysWhenPricesAreOldOrMissing() {
         ItemStack stack = item("HYPERION", 1);
         offline = true;
-        assertLines(stack, DEFAULTS, false, "", "Prices could not be loaded");
+        assertLines(stack, DEFAULTS, false, "", "Prices could not be loaded from:", "api.hypixel.net", "scamscreener.creepans.net");
 
         offline = false;
         now += Duration.ofMinutes(1).toMillis();
@@ -438,15 +442,15 @@ class PriceTooltipTest {
     @Test
     void saysWhenTheListWithThePriceIsMissing() {
         missing.add("BIN");
-        assertLines(item("HYPERION", 1), DEFAULTS, false, "", "Prices could not be loaded");
+        assertLines(item("HYPERION", 1), DEFAULTS, false, "", "Prices could not be loaded from:", "scamscreener.creepans.net");
         // What stars cost is not the price of the item.
-        assertLines(starred("SCYLLA", 2), DEFAULTS, true, "", "◆ Next Star: 1M", "Prices could not be loaded");
+        assertLines(starred("SCYLLA", 2), DEFAULTS, true, "", "◆ Next Star: 1M", "Prices could not be loaded from:", "scamscreener.creepans.net");
         // Another list has the price, or this one never does.
         assertLines(item("STICK", 1), DEFAULTS, false, "", "◆ NPC Sell: 0.25");
         assertLines(book(1), DEFAULTS, false);
 
         PriceStyle withoutNpc = DEFAULTS.withLine(PriceLine.NPC_SELL, line -> line.withShow(Show.NEVER));
-        assertLines(item("STICK", 1), withoutNpc, false, "", "Prices could not be loaded");
+        assertLines(item("STICK", 1), withoutNpc, false, "", "Prices could not be loaded from:", "scamscreener.creepans.net");
         PriceStyle npcOnShift = DEFAULTS.withLine(PriceLine.NPC_SELL, line -> line.withShow(Show.ON_SHIFT));
         assertLines(item("STICK", 1), npcOnShift, false);
 
@@ -462,13 +466,39 @@ class PriceTooltipTest {
         shard.put("attributes", levels("grove_elemental", 1));
         missing.addAll(Set.of("George", "shard"));
         assertLines(item("NOT_SOLD", 1), DEFAULTS, false);
-        assertLines(item(shard, 1), DEFAULTS, false, "", "Prices could not be loaded");
+        assertLines(item(shard, 1), DEFAULTS, false, "", "Prices could not be loaded from:", "raw.githubusercontent.com");
 
         CompoundTag pet = data("PET");
         pet.putString("petInfo", "{\"type\":\"BEE\",\"tier\":\"COMMON\"}");
-        assertLines(item(pet, 1), DEFAULTS, false, "", "Prices could not be loaded");
+        assertLines(item(pet, 1), DEFAULTS, false, "", "Prices could not be loaded from:", "raw.githubusercontent.com");
         PriceStyle withoutGeorge = DEFAULTS.withLine(PriceLine.GEORGE, line -> line.withShow(Show.NEVER));
         assertLines(item(pet, 1), withoutGeorge, false);
+    }
+
+    @Test
+    void saysWhenPricesAreStillLoading() {
+        ItemStack stack = item("HYPERION", 1);
+        downloads = waiting::add;
+        assertLines(stack, DEFAULTS, false, "", "Loading prices…");
+        assertLines(item("NOT_SOLD", 1), DEFAULTS, false, "", "Loading prices…");
+
+        missing.add("BIN");
+        runWaiting();
+        assertLines(stack, DEFAULTS, false, "", "Prices could not be loaded from:", "scamscreener.creepans.net");
+        assertLines(item("NOT_SOLD", 1), DEFAULTS, false, "", "Prices could not be loaded from:", "scamscreener.creepans.net");
+
+        // The reason stays while it is tried again.
+        missing.clear();
+        now += Duration.ofMinutes(1).toMillis();
+        assertLines(stack, DEFAULTS, false, "", "Prices could not be loaded from:", "scamscreener.creepans.net");
+        runWaiting();
+        assertEquals("◆ Lowest BIN: 501M", hover(stack, DEFAULTS, false).get(1));
+    }
+
+    private void runWaiting() {
+        List<Runnable> tasks = List.copyOf(waiting);
+        waiting.clear();
+        tasks.forEach(Runnable::run);
     }
 
     private <T> PriceSource<T> source(String name, T prices) {
@@ -480,7 +510,7 @@ class PriceTooltipTest {
                     }
                     return new StreamResult<>(prices, Version.NONE, false);
                 },
-                PriceSource.Store.none(), Duration.ofMinutes(5), Runnable::run, Runnable::run, () -> now);
+                PriceSource.Store.none(), Duration.ofMinutes(5), task -> downloads.execute(task), Runnable::run, () -> now);
     }
 
     /** Like the game's font: a space is 4 wide, other characters are 6, and bold ones are 1 wider. */

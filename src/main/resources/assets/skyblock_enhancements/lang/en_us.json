@@ -244,7 +244,8 @@
   "skyblock_enhancements.price_tooltip.hint.full_numbers": "full numbers",
   "skyblock_enhancements.price_tooltip.hint.short_numbers": "short numbers",
   "skyblock_enhancements.price_tooltip.outdated": "⚠ Prices may be outdated",
-  "skyblock_enhancements.price_tooltip.unavailable": "Prices could not be loaded",
+  "skyblock_enhancements.price_tooltip.loading": "Loading prices…",
+  "skyblock_enhancements.price_tooltip.unavailable": "Prices could not be loaded from:",
 
   "skyblock_enhancements.price_editor.title": "Price Tooltip Editor",
   "skyblock_enhancements.price_editor.sidebar": "Price settings",
