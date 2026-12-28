@@ -254,7 +254,7 @@ class PriceStyleTest {
     void linesMoveToTheClosestPlace() {
         PriceStyle style = PriceStyle.DEFAULT.withLineAt(PriceLine.BAZAAR_BUY, 2);
         assertEquals(
-                List.of(PriceLine.BAZAAR_SELL, PriceLine.NPC_SELL, PriceLine.BAZAAR_BUY), style.order().subList(0, 3));
+                List.of(PriceLine.BAZAAR_SELL, PriceLine.LOWEST_BIN, PriceLine.BAZAAR_BUY), style.order().subList(0, 3));
         assertEquals(PriceLine.BAZAAR_BUY, style.withLineAt(PriceLine.BAZAAR_BUY, 99).order().getLast());
         assertEquals(PriceStyle.DEFAULT, style.withLineAt(PriceLine.BAZAAR_BUY, -1));
     }

@@ -79,6 +79,7 @@ class PriceTooltipTest {
             source("BIN", Map.of(
                     "HYPERION", new Bin(501_000_000, 499_020_279, 514_834_020),
                     "OVERPRICED", new Bin(151, 100, 0),
+                    "SOLD_TO_NPCS", new Bin(900, 800, 0),
                     "ELEPHANT;4", new Bin(17_000_000, 15_967_880, 16_342_958),
                     "ELEPHANT;4+100", new Bin(18_000_000, 0, 0),
                     "BAL;4+100", new Bin(20_000_000, 0, 0),
@@ -88,6 +89,7 @@ class PriceTooltipTest {
                     "ENCHANTED_DIAMOND", new ItemInfo(1280, 0, null, false),
                     "ENCHANTED_HONEYCOMB", new ItemInfo(16_000, 0, null, false),
                     "GEM", new ItemInfo(9, 0, null, false),
+                    "SOLD_TO_NPCS", new ItemInfo(3, 0, null, false),
                     "STICK", new ItemInfo(0.25, 15, null, false),
                     "SCYLLA", new ItemInfo(0, 0, STARS, false),
                     "DRAGON_SWORD", new ItemInfo(0, 0, STARS, true),
@@ -127,6 +129,12 @@ class PriceTooltipTest {
         assertLines(item("HYPERION", 1), WITH_AGE, true,
                 "", "◆ Lowest BIN: 501M", "◆ 7-Day Average: 499M", "◆ 30-Day Average: 515M", "◆ Price Trend: ▼ 3%",
                 "◆ Prices Last Updated: 3 min ago");
+    }
+
+    @Test
+    void auctionPricesAreAboveWhatNpcsPay() {
+        assertLines(item("SOLD_TO_NPCS", 1), DEFAULTS, false,
+                "", "◆ Lowest BIN: 900", "◆ 7-Day Average: 800", "◆ NPC Sell: 3");
     }
 
     @Test
@@ -306,7 +314,10 @@ class PriceTooltipTest {
         CompoundTag pet = data("PET");
         pet.putString("petInfo", "{\"type\":\"ELEPHANT\",\"tier\":\"LEGENDARY\",\"exp\":1.5E7}");
         assertLines(item(pet, 1), DEFAULTS, false,
-                "", "◆ Lowest BIN (any level): 17M", "◆ Lowest BIN (Lvl 100): 18M", "◆ 7-Day Average: 16M", "◆ George: 15M");
+                "", "◆ Lowest BIN (any level): 17M", "◆ 7-Day Average: 16M", "◆ Lowest BIN (Lvl 100): 18M");
+        assertLines(item(pet, 1), DEFAULTS, true,
+                "", "◆ Lowest BIN (any level): 17M", "◆ 7-Day Average: 16M", "◆ Lowest BIN (Lvl 100): 18M",
+                "◆ 30-Day Average: 16.3M", "◆ Price Trend: ▼ 2%", "◆ George: 15M");
 
         CompoundTag onlyLevel100 = data("PET");
         onlyLevel100.putString("petInfo", "{\"type\":\"BAL\",\"tier\":\"LEGENDARY\"}");

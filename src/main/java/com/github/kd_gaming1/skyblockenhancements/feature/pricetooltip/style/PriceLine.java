@@ -4,20 +4,23 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
-/** Every line there is, in the order they start in. The names are saved, so do not rename them. */
+/**
+ * Every line there is, in the order they start in: what the market pays, then what NPCs pay, then the details for
+ * Shift, so that the lines above them stay where they are. The names are saved, so do not rename them.
+ */
 public enum PriceLine {
     BAZAAR_BUY("Bazaar Buy", Show.ALWAYS, Source.BAZAAR, true),
     BAZAAR_SELL("Bazaar Sell", Show.ALWAYS, Source.BAZAAR, true),
+    LOWEST_BIN("Lowest BIN", Show.ALWAYS, Source.BINS, true),
+    AVERAGE_7D("7-Day Average", Show.ALWAYS, Source.BINS, true),
+    LOWEST_BIN_LEVEL_100("Lowest BIN (Lvl 100)", Show.ALWAYS, Source.BINS, true),
     NPC_SELL("NPC Sell", Show.ALWAYS, Source.NPC, true),
     MOTES_SELL("Motes Sell", Show.ALWAYS, Source.NPC, true),
-    LOWEST_BIN("Lowest BIN", Show.ALWAYS, Source.BINS, true),
-    LOWEST_BIN_LEVEL_100("Lowest BIN (Lvl 100)", Show.ALWAYS, Source.BINS, true),
-    AVERAGE_7D("7-Day Average", Show.ALWAYS, Source.BINS, true),
-    GEORGE("George", Show.ALWAYS, Source.GEORGE, true),
     SPREAD("Bazaar Spread", Show.ON_SHIFT, Source.BAZAAR, false),
     VOLUME("Weekly Volume", Show.ON_SHIFT, Source.BAZAAR, false),
     AVERAGE_30D("30-Day Average", Show.ON_SHIFT, Source.BINS, true),
     TREND("Price Trend", Show.ON_SHIFT, Source.BINS, false),
+    GEORGE("George", Show.ON_SHIFT, Source.GEORGE, true),
     NEXT_STAR("Next Star", Show.ON_SHIFT, Source.BAZAAR, false),
     ALL_STARS("All Stars", Show.ON_SHIFT, Source.BAZAAR, false),
     AGE("Prices Last Updated", Show.NEVER, Source.NONE, false);

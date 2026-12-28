@@ -1,6 +1,6 @@
 ## Update 2.1.0
 
-SkyBlock Enhancements 2.1 introduces **Inventory Buttons**. This feature is heavily inspired by [Inventory Buttons](https://github.com/afranz29/Inventory-Buttons) (by afranz29) and [NotEnoughUpdates (NEU)](https://github.com/NotEnoughUpdates/NotEnoughUpdates) and built for deeper customization on the latest Minecraft versions.
+SkyBlock Enhancements 2.1 adds two big features: **Inventory Buttons**, shortcut buttons around your inventory, and **Item Prices**, which shows what your items are worth. Both have their own editor, so you can make them look and work the way you want.
 
 ### **Inventory Buttons**
 - **Customizable Shortcut Buttons:** Add shortcut buttons around your inventory and container menus. Disabled by default for new installs; opening the editor (`/sbe buttons`) enables them.
@@ -20,10 +20,23 @@ SkyBlock Enhancements 2.1 introduces **Inventory Buttons**. This feature is heav
 - **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, auto-switch presets by **SkyBlock island**, and limit presets or individual buttons to specific SkyBlock islands or container menus (pick a recently opened menu, type text to match every menu with it in the title, or use a regular expression). The editor tells you when a preset hides a button in some of its menus.
 - **Import, Export & Automatic Migration:** Share presets via `SBEBTN` codes, or import codes and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a pre-import action preview. Existing layouts and profiles from the **Inventory Buttons** mod are automatically imported on first start.
 
-### **Performance & Reliability**
-- **Background Loading:** Per-profile slot lock files and the SkyBlock item catalog now load in the background (slots remain safely protected from accidental drops while your profile loads, and the SkyBlock item list is streamed to reduce memory usage).
-- **Lower UI & Frame Overhead:** Isolated GUI rendering strata, reduced per-frame render, tooltip, and tick allocations, and released unused textures, item data, and caches automatically on disconnect.
-- **Safer Storage & Filtering:** Added read retries and safeguards so unreadable layout or slot lock files are never overwritten (with a clear notice in the button editor), a chat message if your buttons cannot be saved, and execution timeouts to menu title regular expressions so complex patterns cannot freeze the game.
+### **Item Prices**
+- **Item Prices:** See Bazaar buy and sell prices, Lowest BIN with its 7-day average (plus a separate price for level 100 pets), and NPC sell values directly in item tooltips — including pets, runes, enchanted books, attribute shards, and Rift Motes.
+- **Best Sell Indicator:** Highlights whether selling to the Bazaar or an NPC pays more right now.
+- **Price Spike Warning:** Flags when the Lowest BIN is far above its average.
+- **Hold Shift for Details:** View full-stack prices along with Bazaar spread, weekly volume, 30-day average, price trend, George pet sell value, and missing star costs.
+- **Hold Ctrl to Compare Amounts:** See the price of a single item, your current amount, and a full stack all at once.
+- **Item Price Editor:** Open with `/sbe prices` or the config screen to customize how prices look and behave, complete with a live preview and **Undo / Redo**:
+  - Start from **9 built-in styles** or customize colors, formatting, symbols, and number formats yourself.
+  - Rename and reorder lines, and set each one to show **Always**, **On Shift**, or **Never**.
+  - Choose which amounts are shown normally, with **Shift**, and with **Ctrl**.
+  - Export and import setups with `SBEPRICE` codes to share them with friends.
+
+### **Improvements**
+- **Background Loading:** Slot locks and SkyBlock items now load in the background while keeping your slots protected the whole time.
+- **Better Performance:** Menus and tooltips run more efficiently and use less memory.
+- **Safer Slot Locks:** Unreadable slot lock files are never overwritten, and a chat warning lets you know if they fail to load.
+- **More Reliable Downloads:** Blocked or broken connections fail much sooner, and downloads now use your Windows proxy settings. If prices fail to load, see the FAQ in the [README](https://github.com/KdGaming0/SkyBlock-Enhancements#faq).
 
 ## Update 2.0.0
 

@@ -182,7 +182,7 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
     public static Comment priceTooltipHeader;
 
     @Entry(category = TOOLTIP_ENHANCEMENTS)
-    public static boolean enablePriceTooltips = false;
+    public static boolean enablePriceTooltips = true;
 
     /** Gets its button from {@link #withEditorButton}. */
     @Condition(requiredOption = "enablePriceTooltips", requiredValue = "true")

@@ -25,6 +25,7 @@
 - **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
 - **[Inventory Buttons](#inventory-buttons):** Add customizable shortcut buttons around inventory and container screens for quick commands, screens, settings, and presets.
 - **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
+- **[Item Prices](#item-prices):** See Bazaar, Auction House, and NPC prices in item tooltips, and customize how they look.
 - **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
 - **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
 - **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, hidden item frames, and multiplayer disconnect confirmation.
@@ -40,14 +41,14 @@ Keep important items safe and swap gear quickly between your inventory and hotba
 
 ### Rarity Drop Guard
 
-Prevent accidentally dropping SkyBlock items over a chosen minimum rarity (default **Rare**).
+Stops you from accidentally dropping valuable SkyBlock items. Disabled by default.
 
-- Protects items at or above your chosen minimum SkyBlock rarity (default **Rare**), covering both pressing the drop key and dragging items outside an inventory screen.
+- Protects items at or above a rarity you choose (**Rare** by default), both from the drop key and from being dragged out of an inventory screen.
 - **Triple-Drop Escape Hatch:** Lets you drop items at or above the minimum rarity by pressing drop three times in a short time window.
 
 ### Save Cursor Position
 
-Saves the cursor position when switching between menus fast.
+Keeps your cursor where it was when you quickly switch from one menu to the next.
 
 - Configurable timeout window (in milliseconds), or enable **Never Reset** to always restore your last cursor position when opening a container.
 - Optional **Whitelist** or **Blacklist** filtering by menu title.
@@ -62,13 +63,15 @@ Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen
 
 ### Inventory Buttons
 
-Add customizable shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default; opening the editor (`/sbe buttons`) enables them.
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/inventory-buttons-editor.webp" alt="Visual Button Editor showing the Showcase preset with Docked and Free buttons around the inventory, stepping through Left, Right, Shift+L, and Mid click actions for Quick Warps" width="450" align="right" style="float: right; margin-left: 16px">
 
-- **5 Click Triggers & 6 Action Types:** You can assign independent actions to **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click for each button with the action types:
-  - **Run a Command / send a Chat message** with support for `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` placeholders in the command.
-  - **Copy Text** with support for the same placeholders.
-  - **Open URL** with placeholder support and vanilla's link confirmation prompt.
-  - **Switch Preset** so you can with the click of one button change what buttons you have available.
+Add your own shortcut buttons around your inventory and container screens for quick SkyBlock commands and actions. Disabled by default; opening the editor (`/sbe buttons`) enables them.
+
+- **Up to Five Actions per Button:** **Left**, **Right**, **Shift + Left**, **Shift + Right**, and **Middle** click can each do something different:
+  - **Run a Command** or send a chat message, with `{player}`, `{x}`, `{y}`, `{z}`, `{coords}`, and `{island}` as placeholders.
+  - **Copy Text**, with the same placeholders.
+  - **Open URL**, with the same placeholders and Minecraft's usual question before opening a link.
+  - **Switch Preset** to change to another set of buttons with one click.
   - **Open Screen** (Minecraft options, SBE config, Button Editor, Mod Menu, or any other mod's config screen via Mod Menu).
   - **Toggle Setting** (SBE settings, selected vanilla options, and other mods' MidnightLib settings).
 - **Visual Button Editor:** Open with `/sbe buttons`, the configurable keybind, or the config screen. Supports **Docked** (edge/row) and **Free** (corner-anchored) buttons with drag-and-drop placement, optional grid and alignment snapping, live previews, a sidebar for editing button properties, **Undo / Redo**, 5 button styles (**Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color**) with adjustable sizes (icons grow with larger buttons), and **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
@@ -76,7 +79,11 @@ Add customizable shortcut buttons around your inventory and container screens fo
 - **Presets, Islands & Menu Rules:** Create multiple presets, switch with `/sbe buttons preset <name>` or a button, assign presets to **SkyBlock islands** so they switch automatically when you warp, and restrict presets or individual buttons to specific SkyBlock islands or container menus (by title, listing recent open menus, with regular expression support).
 - **Import, Export & Migration:** Share presets using `SBEBTN` codes, or import presets and configs from **Inventory Buttons**, **NEU**, and **Firmament** with a safety preview before importing. Existing setups from the **Inventory Buttons** mod are imported automatically on first start.
 
+<br clear="right">
+
 ### Missing & Not-Maxed Enchantments
+
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/missing-enchants.webp" alt="Warped Aspect of the Void tooltip with Shift held, showing the expanded Missing enchantments and Not maxed enchantments sections" width="320" align="right" style="float: right; margin-left: 16px">
 
 Appends missing enchantments and enchantments below their target max level directly to the item tooltip.
 
@@ -85,13 +92,36 @@ Appends missing enchantments and enchantments below their target max level direc
 - **Exclusion Lists:** Hide specific enchantments from the missing list, the not-maxed list, or both.
 - Enchantment data is loaded from a local cache and refreshed in the background from the NEU repository.
 
+<br clear="right">
+
+### Item Prices
+
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/item-price-editor.webp" alt="Item Price Editor showing built-in styles, clicking lines directly in the live preview to edit them, switching layouts, and previewing items with Shift and Ctrl" width="450" align="right" style="float: right; margin-left: 16px">
+
+Shows what an item is worth directly in its tooltip while you are on SkyBlock. Enabled by default.
+
+- **Bazaar & NPC:** Instant buy and sell prices, NPC sell values, and a **Best Sell Indicator** highlighting whichever pays more right now.
+- **Auction House:** Lowest BIN with its 7-day average, a **Price Spike Warning** when it is far above average, and a separate price for level 100 pets.
+- **Pets, Shards & the Rift:** Also works for pets, runes, enchanted books, and attribute shards, and shows Motes values while you are in the Rift.
+- **Instant Totals:** Automatically shows the total value for stacks, sacks, and Bazaar orders.
+- **Hold <kbd>Shift</kbd> for Details:** View full-stack prices along with Bazaar spread, weekly volume, 30-day average, price trend, George pet sell value, and missing star costs.
+- **Hold <kbd>Ctrl</kbd> to Compare Amounts:** See the price of a single item, your current amount, and a full stack all at once.
+- **Item Price Editor:** Open with `/sbe prices` or the config screen, complete with a live preview and **Undo / Redo**. Start from **9 built-in styles** or customize colors, formatting, symbols, and number formats yourself. Rename and reorder lines, set each line to show **Always**, **On Shift**, or **Never**, and choose which amounts appear normally, with <kbd>Shift</kbd>, and with <kbd>Ctrl</kbd>.
+- **Import & Export:** Export and import setups with `SBEPRICE` codes to share them with friends.
+
+<br clear="right">
+
 ### Tooltip Scrolling
+
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/tooltip-scrolling.webp" alt="Scrolling in Enhanced Storage: normal scroll moves storage pages, Left Alt + Scroll scrolls the hovered Archaic Spade tooltip vertically, and Left Alt + Ctrl + Scroll scrolls it sideways" width="450" align="right" style="float: right; margin-left: 16px">
 
 Scroll long item tooltips smoothly with your mouse wheel.
 
 - **Smooth or Instant Scrolling:** Frame-rate-independent smooth scrolling by default (or switch to instant scrolling), with configurable scroll speed, inverted direction, and top-anchoring for tall tooltips.
 - **Horizontal Scroll Mode:** Choose between **Ctrl + Scroll** (default, keeping <kbd>Shift</kbd> free for expanding Missing Enchantments), **Shift + Scroll**, **Native Only** (trackpad/tilt-wheel), or **Off**.
-- **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens.
+- **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens (shown here with [Enhanced Storage](https://modrinth.com/mod/skyblock-enhanced-storage)).
+
+<br clear="right">
 
 ### Fullbright
 
@@ -121,6 +151,7 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 | Open settings | `/sbe` or `/skyblockenhancements` |
 | Open settings (alias) | `/sbe config` or `/skyblockenhancements config` |
 | Open Inventory Button Editor | `/sbe buttons` or `/sbe buttons edit` (also `/skyblockenhancements buttons`) |
+| Open Item Price Editor | `/sbe prices` (also `/skyblockenhancements prices`) |
 | Switch Inventory Buttons preset | `/sbe buttons preset <name>` (also `/skyblockenhancements buttons preset <name>`) |
 
 You can change keybinds in **Options → Controls → Key Binds** under **SkyBlock Enhancements**, and open the settings anytime through `/sbe` or [Mod Menu](https://modrinth.com/mod/modmenu).
@@ -159,6 +190,20 @@ No. Your 1.x slot lock files are automatically migrated into the new per-profile
 
 Yes. If you previously used the Inventory Buttons mod, your buttons and profiles are imported automatically on first start. You can also import share codes and configs from SkyBlock Enhancements, Inventory Buttons, NEU, and Firmament directly in the Button Editor.
 
+**Why do I see every price twice?**
+
+Another mod is also showing item prices. Turn them off in one of the two mods — here, disable **Show Item Prices** in the **Tooltips** settings; in Skyblocker, they are under **General → Item Tooltip**.
+
+**The tooltip says "Prices could not be loaded from". What can I do?**
+
+Your game could not reach the server listed below that line. It may be temporarily down, and the mod will retry automatically. If it never loads, your ISP or firewall may be blocking it (allowing these domains in your firewall, or using a VPN or unblocking tool, can help). These are the domains the mod connects to:
+
+- `api.hypixel.net`: Bazaar, NPC, and Motes prices, and SkyBlock items
+- `scamscreener.creepans.net`: Lowest BIN and average prices
+- `raw.githubusercontent.com`: Enchantments, attribute shards, George's pet prices, and icons for SkyBlock items
+
+On Windows, downloads automatically use your system proxy settings.
+
 ## Support & Community
 
 Found a bug or have a feature request? Come say hi.
@@ -183,8 +228,10 @@ SkyBlock Enhancements is partnered with **Bisect Hosting**. They're great for mo
 
 - [MidnightLib](https://modrinth.com/mod/midnightlib) by MidnightDust: the settings menu.
 - [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron: Hypixel Mod API client, used for SkyBlock, island, and dungeon detection.
-- [NotEnoughUpdates (NEU) Repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO): enchantment definitions used for Missing & Not-Maxed Enchantments.
-- [Hypixel Public API](https://api.hypixel.net/): SkyBlock item definitions used in the Inventory Buttons icon picker.
+- [NotEnoughUpdates (NEU) Repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO): enchantment definitions used for Missing & Not-Maxed Enchantments, and the lists of attribute shards and of George's pet prices.
+- [Hypixel SkyBlock Wiki](https://hypixelskyblock.minecraft.wiki/w/George/Prices): source of George's pet prices, licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). They are downloaded from the NEU repository and not part of the mod.
+- [Hypixel Public API](https://api.hypixel.net/): SkyBlock item definitions used in the Inventory Buttons icon picker, and Bazaar, NPC, and Motes prices and star costs. SkyBlock Enhancements is not affiliated with or endorsed by Hypixel.
+- [ScamScreener](https://scamscreener.creepans.net/): lowest BIN and average prices, used with permission.
 
 **Inspiration & Acknowledgements**
 
