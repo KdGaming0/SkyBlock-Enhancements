@@ -15,20 +15,20 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkullIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiModal;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiColorPicker;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl.Segment;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiScreen;
+import com.github.kdgaming0.enhancedui.UiTexts;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiModal;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl;
+import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl.Segment;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,7 +42,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
@@ -89,7 +88,6 @@ public final class IconPickerScreen extends UiScreen {
         CUSTOM
     }
 
-    private final Screen parent;
     private final Consumer<IconSpec> onSelect;
     private final IconSpec current;
 
@@ -130,8 +128,6 @@ public final class IconPickerScreen extends UiScreen {
     private UiButton glintButton;
     private UiButton dyeButton;
     private UiButton removeDyeButton;
-    private final UiPopupMenu popup = new UiPopupMenu(THEME);
-    private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("dye"));
     private UiButton selectButton;
     private Component refreshTip;
     private long lastRefreshCheckedAt = Long.MIN_VALUE;
@@ -143,8 +139,7 @@ public final class IconPickerScreen extends UiScreen {
     private int footerY;
 
     public IconPickerScreen(Screen parent, IconSpec current, Consumer<IconSpec> onSelect) {
-        super(text("title"));
-        this.parent = parent;
+        super(THEME, text("title"), parent);
         this.onSelect = onSelect;
         this.current = current;
         switch (current) {
@@ -171,9 +166,7 @@ public final class IconPickerScreen extends UiScreen {
     // ── Widgets ────────────────────────────────────────────────────────────────
 
     @Override
-    protected void init() {
-        colorPicker.close();
-        popup.close();
+    protected void build() {
         if (vanilla == null) {
             vanilla = VanillaIcons.load(minecraft);
         }
@@ -199,7 +192,7 @@ public final class IconPickerScreen extends UiScreen {
         List<Segment> segments = Arrays.stream(Tab.values())
                 .map(value -> new Segment(text("tab." + value.name().toLowerCase(Locale.ROOT))))
                 .toList();
-        tabs = addRenderableWidget(new UiSegmentedControl(
+        tabs = add("tabs", new UiSegmentedControl(
                 THEME,
                 modal.x() + UiModal.PADDING,
                 modal.y() + UiModal.HEADER_H,
@@ -216,6 +209,9 @@ public final class IconPickerScreen extends UiScreen {
         updateTab();
         applyFilter();
         grid.scrollToSelected();
+        if (getFocused() == null) {
+            focus(searchField); // A click on the tab ended typing.
+        }
     }
 
     private void addSearchRow() {
@@ -231,10 +227,10 @@ public final class IconPickerScreen extends UiScreen {
             applyFilter();
             grid.setScrollAmount(0);
         });
-        addRenderableWidget(searchField);
+        add("search", searchField);
 
         refreshTip = null;
-        refreshButton = addRenderableWidget(new UiButton(
+        refreshButton = add("refresh", new UiButton(
                         THEME, Variant.NEUTRAL, x + searchW - UiTheme.CONTROL_H, y, UiTheme.CONTROL_H,
                         UiTheme.CONTROL_H, text("refresh"), this::refreshCatalog)
                 .withIcon(THEME.icon("refresh")));
@@ -247,8 +243,8 @@ public final class IconPickerScreen extends UiScreen {
         heldButton.active = !held.isEmpty();
         heldButton.setSilent(); // Plays its own sound.
         setTip(heldButton, held.isEmpty() ? "use_held_empty" : "use_held");
-        addRenderableWidget(heldButton);
-        addRenderableWidget(customTab.createFolderButton(x + searchW + UiTheme.GAP, y, HELD_W));
+        add("use_held", heldButton);
+        add("open_folder", customTab.createFolderButton(x + searchW + UiTheme.GAP, y, HELD_W));
     }
 
     private void addFilterRow() {
@@ -259,12 +255,12 @@ public final class IconPickerScreen extends UiScreen {
         int sortLabelW = font.width(SORT_LABEL) + 5;
         int room = right - groupsX - 8 - sortLabelW;
         int sortW = Math.min(MAX_SORT_W, room * 2 / 5);
-        groupsButton = addRenderableWidget(new UiButton(
+        groupsButton = add("groups", new UiButton(
                         THEME, Variant.NEUTRAL, groupsX, y, room - sortW, UiTheme.CONTROL_H, Component.empty(),
                         this::openGroups)
                 .asDropdown());
         setTip(groupsButton, "groups");
-        sortButton = addRenderableWidget(new UiButton(
+        sortButton = add("sort", new UiButton(
                         THEME, Variant.NEUTRAL, right - sortW, y, sortW, UiTheme.CONTROL_H, Component.empty(),
                         this::openSorting)
                 .asDropdown());
@@ -286,7 +282,7 @@ public final class IconPickerScreen extends UiScreen {
     }
 
     private void openGroups() {
-        popup.openChecklist(font, groupsButton, this::groupItems, width, height);
+        openChecklist(groupsButton, this::groupItems);
     }
 
     private List<UiPopupMenu.Item> groupItems() {
@@ -309,12 +305,7 @@ public final class IconPickerScreen extends UiScreen {
 
     private void openSorting() {
         IconFilter filter = filter();
-        popup.open(
-                font,
-                sortButton,
-                List.of(sortItem(filter, tab == Tab.VANILLA), sortItem(filter, tab != Tab.VANILLA)),
-                width,
-                height);
+        openMenu(sortButton, List.of(sortItem(filter, tab == Tab.VANILLA), sortItem(filter, tab != Tab.VANILLA)));
     }
 
     private UiPopupMenu.Item sortItem(IconFilter filter, boolean byRank) {
@@ -433,14 +424,14 @@ public final class IconPickerScreen extends UiScreen {
 
     private void addFooter() {
         int y = footerY;
-        addRenderableWidget(customTab.createHeadField(
+        add("head", customTab.createHeadField(
                 font,
                 modal.x() + UiModal.PADDING,
                 y - UiTheme.CONTROL_H - UiTheme.GAP,
                 modal.w() - 2 * UiModal.PADDING));
         int x = modal.x() + UiModal.PADDING + SLOT + 4;
 
-        glintButton = addRenderableWidget(new UiButton(
+        glintButton = add("glint", new UiButton(
                 THEME, Variant.NEUTRAL, x, y, 36, UiTheme.CONTROL_H, text("glint"), () -> {
                     glint = !glint;
                     updateControls();
@@ -450,40 +441,26 @@ public final class IconPickerScreen extends UiScreen {
 
         dyeLabelX = x;
         x += font.width(text("dye")) + 4;
-        dyeButton = addRenderableWidget(new UiButton(
+        dyeButton = add("dye", new UiButton(
                 THEME, Variant.NEUTRAL, x, y, DYE_W, UiTheme.CONTROL_H, text("no_dye"), this::openDyePicker));
-        removeDyeButton = addRenderableWidget(new UiButton(
+        removeDyeButton = add("remove_dye", new UiButton(
                 THEME, Variant.NEUTRAL, x + DYE_W + 1, y, UiTheme.CONTROL_H, UiTheme.CONTROL_H,
                 Component.literal("×"), () -> setDye(null)));
         setTip(removeDyeButton, "remove_dye");
 
         int buttonW = 43;
         int selectX = modal.x() + modal.w() - UiModal.PADDING - buttonW;
-        selectButton = addRenderableWidget(new UiButton(
-                THEME, Variant.PRIMARY, selectX, y, buttonW, UiTheme.CONTROL_H, text("select"), this::confirm));
-        addRenderableWidget(new UiButton(
+        selectButton = add("select", new UiButton(
+                THEME, Variant.PRIMARY, selectX, y, buttonW, UiTheme.CONTROL_H, UiTexts.SELECT, this::confirm));
+        add("cancel", new UiButton(
                 THEME, Variant.NEUTRAL, selectX - buttonW - 1, y, buttonW, UiTheme.CONTROL_H,
                 CommonComponents.GUI_CANCEL, this::onClose));
     }
 
     private void openDyePicker() {
         Integer before = dyeColor;
-        colorPicker.open(dyeButton, before != null ? before : LEATHER_COLOR, false, new UiColorPicker.Listener() {
-            @Override
-            public void onChange(int color) {
-                setDye(color & 0xFFFFFF);
-            }
-
-            @Override
-            public void onClose(boolean keep) {
-                if (!keep) {
-                    setDye(before);
-                }
-                if (getFocused() == searchField) {
-                    searchField.setFocused(true); // The picker's own text field may have ended typing.
-                }
-            }
-        }, width, height);
+        openColorPicker(dyeButton, before != null ? before : LEATHER_COLOR, false,
+                color -> setDye(color & 0xFFFFFF), () -> setDye(before));
     }
 
     private void setDye(Integer color) {
@@ -572,11 +549,6 @@ public final class IconPickerScreen extends UiScreen {
     // ── Rendering ──────────────────────────────────────────────────────────────
 
     @Override
-    protected boolean isPopupOpen() {
-        return colorPicker.isOpen() || popup.isOpen();
-    }
-
-    @Override
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (tab == Tab.CUSTOM && (customTab.entries().isEmpty() || listEmpty)) {
             renderMessage(graphics, customTab.entries().isEmpty() ? MSG_DROP_FILES : MSG_NO_MATCHES_CUSTOM);
@@ -590,18 +562,12 @@ public final class IconPickerScreen extends UiScreen {
         } else if (tab != Tab.CUSTOM && matches == 0) {
             renderMessage(graphics, filter().showsAll() ? MSG_NO_MATCHES : MSG_NO_MATCHES_HIDDEN);
         }
-        if (colorPicker.isOpen()) {
-            colorPicker.render(graphics, mouseX, mouseY);
-        } else if (popup.isOpen()) {
-            popup.render(graphics, font, mouseX, mouseY);
-        } else {
-            renderTooltip(graphics, mouseX, mouseY);
-        }
+        renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        modal.render(graphics, THEME, font, title, info, width, height);
+        modal.render(graphics, THEME, font, title, info);
 
         int previewX = modal.x() + UiModal.PADDING;
         int previewY = footerY - 1;
@@ -673,20 +639,10 @@ public final class IconPickerScreen extends UiScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (navigate(event)) {
-            return true;
-        }
-        if (colorPicker.isOpen()) {
-            colorPicker.mouseClicked(event, doubleClick);
-            return true;
-        }
-        if (popup.isOpen()) {
-            popup.mouseClicked(event);
-            return true;
-        }
         // Handled here rather than in the grid, so the search field keeps its focus.
-        IconEntry clicked =
-                event.button() == InputConstants.MOUSE_BUTTON_LEFT ? grid.entryAt(event.x(), event.y()) : null;
+        IconEntry clicked = !isPopupOpen() && event.button() == InputConstants.MOUSE_BUTTON_LEFT
+                ? grid.entryAt(event.x(), event.y())
+                : null;
         if (clicked == null) {
             return super.mouseClicked(event, doubleClick);
         }
@@ -708,66 +664,27 @@ public final class IconPickerScreen extends UiScreen {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (colorPicker.isOpen()) {
-            colorPicker.mouseDragged(event, dragX, dragY);
-            return true;
-        }
-        return super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        colorPicker.mouseReleased();
-        return super.mouseReleased(event);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (popup.isOpen()) {
-            popup.mouseScrolled(scrollY);
-            return true;
-        }
-        return colorPicker.isOpen() || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public boolean charTyped(CharacterEvent event) {
-        if (colorPicker.isOpen()) {
-            colorPicker.charTyped(event);
-            return true;
-        }
-        return popup.isOpen() || super.charTyped(event);
-    }
-
-    @Override
     public boolean keyPressed(KeyEvent event) {
-        if (colorPicker.isOpen()) {
-            colorPicker.keyPressed(event);
-            return true;
-        }
-        if (popup.isOpen()) {
-            popup.keyPressed(event);
-            return true;
-        }
-        boolean typing = getFocused() == searchField || getFocused() == customTab.headField();
-        if (event.isConfirmation() && typing && picked != null) {
-            // On 26.4 a field reached with the arrow keys needs Enter to start typing.
-            if (!super.keyPressed(event)) {
-                confirm();
-            }
+        if (!isPopupOpen() && event.isConfirmation() && focusedWidget() == null) {
+            endTyping(event);
             return true;
         }
         return super.keyPressed(event);
     }
 
+    @Override
+    protected void endTyping(KeyEvent event) {
+        if (event.isEscape()) {
+            onClose();
+        } else if (picked != null) {
+            confirm();
+        }
+    }
+
     /** Files dropped on the window, on any tab. */
     @Override
     public void onFilesDrop(List<Path> paths) {
-        if (colorPicker.isOpen()) {
-            return;
-        }
-        popup.close();
+        refresh(); // Closes an open popup.
         CustomImageIcon imported = customTab.importFiles(paths);
         if (imported != null) {
             customTab.clearHead();
@@ -800,23 +717,18 @@ public final class IconPickerScreen extends UiScreen {
         catalog.releaseMemory();
     }
 
-    @Override
-    public void onClose() {
-        minecraft.gui.setScreen(parent);
-    }
-
     private void captureHeldItem() {
         IconSpec captured = ButtonIcons.captureFromItemStack(heldStack());
         if (captured != null) {
             HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.25f);
             onSelect.accept(captured);
-            onClose();
+            leave();
         }
     }
 
     private void confirm() {
         onSelect.accept(chosenIcon());
-        onClose();
+        leave();
     }
 
     // ── Items ──────────────────────────────────────────────────────────────────
@@ -896,18 +808,6 @@ public final class IconPickerScreen extends UiScreen {
             case UP_TO_DATE -> text("up_to_date_count", count);
             case READY -> count;
         };
-    }
-
-    @Override
-    protected void goBack() {
-        if (colorPicker.isOpen()) {
-            colorPicker.close();
-        } else if (popup.isOpen()) {
-            popup.close();
-        } else {
-            onClose();
-            ButtonEditorScreen.canGoForwardTo(this, parent);
-        }
     }
 
     private ItemStack heldStack() {

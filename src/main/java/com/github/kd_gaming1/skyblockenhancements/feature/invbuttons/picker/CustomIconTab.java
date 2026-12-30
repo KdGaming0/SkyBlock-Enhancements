@@ -10,11 +10,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.HeadTe
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.IconEntry;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.CustomImageIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkullIcon;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import com.mojang.blaze3d.Blaze3D;
 import java.io.IOException;
 import java.nio.file.Path;

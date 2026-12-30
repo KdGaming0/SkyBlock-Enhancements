@@ -24,21 +24,22 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl.Segment;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiStepper;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl.Segment;
+import com.github.kdgaming0.enhancedui.widget.UiStepper;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -121,7 +122,7 @@ final class ButtonInspector {
                         Component.empty(),
                         screen::openIconPicker)
                 .withItem(ButtonIcons.graphic(selected.icon())));
-        ButtonEditorScreen.setTip(icon, "pick_icon");
+        icon.setTooltip(Tooltip.create(screen.tip("pick_icon")));
 
         builder.y = rowY + 1;
         int size = UiSidebar.CONTROL_H;

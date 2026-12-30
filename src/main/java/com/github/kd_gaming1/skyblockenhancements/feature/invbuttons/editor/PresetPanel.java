@@ -14,14 +14,15 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.InventoryButtonsMod;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiListRow;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiRow;
+import com.github.kdgaming0.enhancedui.widget.UiRowContent;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -44,7 +45,7 @@ final class PresetPanel {
             new InventoryButtonsMod(FabricLoader.getInstance().getConfigDir()).layouts();
 
     /** Button ids by their row in the list. */
-    private final Map<UiListRow, String> rows = new LinkedHashMap<>();
+    private final Map<UiRow, String> rows = new LinkedHashMap<>();
 
     private UiTextField nameField;
     private UiButton exportButton;
@@ -70,7 +71,7 @@ final class PresetPanel {
 
     /** The button whose list entry is under the mouse, or null. */
     String hoveredButtonId() {
-        for (Map.Entry<UiListRow, String> row : rows.entrySet()) {
+        for (Map.Entry<UiRow, String> row : rows.entrySet()) {
             if (row.getKey().isHovered()) {
                 return row.getValue();
             }
@@ -94,11 +95,8 @@ final class PresetPanel {
 
     private void addPreset(UiSidebar builder, Preset active) {
         builder.beginCard(text("section.preset"), text("button_count", active.buttons().size()));
-        UiButton[] picker = new UiButton[1];
-        picker[0] = builder.button(
-                        Variant.NEUTRAL, Component.literal(active.name()), builder.x, builder.w, "preset_menu",
-                        () -> screen.openPopup(picker[0], presetItems()))
-                .asDropdown();
+        UiButton picker = builder.dropdown(
+                Component.literal(active.name()), builder.x, builder.w, "preset_menu", this::presetItems);
         builder.nextRow();
         addNewPresetActions(builder);
         builder.divider();
@@ -115,7 +113,7 @@ final class PresetPanel {
                 value -> {
                     session.renameActivePreset(value);
                     nameField.setInvalid(value.isBlank());
-                    picker[0].setMessage(Component.literal(session.activePreset().name()));
+                    picker.setMessage(Component.literal(session.activePreset().name()));
                 });
         builder.nextRow();
         ShowInControls.add(
@@ -226,17 +224,11 @@ final class PresetPanel {
     private void addRows(UiSidebar builder, List<ShortcutButton> buttons) {
         for (ShortcutButton button : buttons) {
             Component name = button.label().isBlank() ? unnamed(button) : Component.literal(button.label());
-            UiListRow row = builder.add("button", new UiListRow(
-                    ButtonEditorScreen.THEME,
-                    builder.x,
-                    builder.y,
-                    builder.w,
-                    ButtonIcons.graphic(button.icon()),
-                    name,
-                    info(button),
-                    () -> screen.selectFromList(button.id())));
+            UiRow row = builder.row("button",
+                    new UiRowContent(name).withSlot(ButtonIcons.graphic(button.icon())).withInfo(info(button)),
+                    _ -> screen.selectFromList(button.id()));
             rows.put(row, button.id());
-            builder.y += UiTheme.SLOT_SIZE + 1;
+            builder.y++;
         }
         builder.y += UiTheme.GAP - 1;
     }

@@ -2,10 +2,10 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonStyle;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiWidget;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.widget.UiWidget;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;

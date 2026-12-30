@@ -4,11 +4,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl.Segment;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl.Segment;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;

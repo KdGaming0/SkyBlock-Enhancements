@@ -1,4 +1,4 @@
-package com.github.kd_gaming1.skyblockenhancements.ui.popup;
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
 import com.mojang.brigadier.context.StringRange;
 import com.mojang.brigadier.suggestion.Suggestion;
@@ -12,7 +12,7 @@ import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
 
 /**
- * What {@link UiSuggestionList} shows. A server can take a moment to answer, so until then the last answer
+ * What {@link SuggestionList} shows. A server can take a moment to answer, so until then the last answer
  * stays, without what no longer fits the text.
  */
 final class SuggestionState {

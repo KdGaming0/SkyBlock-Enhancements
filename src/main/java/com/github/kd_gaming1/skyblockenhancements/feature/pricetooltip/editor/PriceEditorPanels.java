@@ -18,14 +18,16 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleCode;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.TextLook;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiSegmentedControl.Segment;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiStepper;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiReorderRows;
+import com.github.kdgaming0.enhancedui.widget.UiRowContent;
+import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl.Segment;
+import com.github.kdgaming0.enhancedui.widget.UiStepper;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,17 +39,17 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /** What the sidebar of {@link PriceEditorScreen} shows: the settings for all lines, or for the selected one. */
 final class PriceEditorPanels {
 
-    static final String LINE_ROW = "line";
+    private static final String LINES = "lines";
 
     private static final int TOGGLE_W = 15;
     private static final int TOGGLE_GAP = 1;
     /** The toggles for bold, italic, underlined and strikethrough. */
     private static final int TOGGLES_W = 4 * TOGGLE_W + 3 * TOGGLE_GAP;
-    private static final int SWITCH_W = 28;
     /** What the choices for stack prices are shown with. The same as in the preview when the editor opens. */
     private static final PriceInfo EXAMPLE = PriceExample.ALL_LINES.info;
     private static final int PICK_W = 44;
@@ -163,19 +165,24 @@ final class PriceEditorPanels {
         if (disabled == 0) {
             session.setDisabledHidden(false); // Or the next one would be gone right away.
         }
-        for (PriceLine line : session.listedLines()) {
-            LineStyle own = style.line(line);
-            sidebar.add(LINE_ROW, new PriceLineRow(
-                    screen.theme(), sidebar.x, sidebar.y, sidebar.w,
-                    own.name().isEmpty() ? line.title() : Component.literal(own.name()),
-                    own.show() == Show.ALWAYS ? Component.empty() : text("show_info." + key(own.show())),
-                    own.show() == Show.NEVER,
-                    line == screen.draggedLine(),
-                    y -> screen.pressLine(line, y),
-                    () -> screen.openLine(line)));
-            sidebar.y += PriceLineRow.HEIGHT;
-        }
-        sidebar.y += UiTheme.GAP;
+        List<UiRowContent> rows = session.listedLines().stream().map(line -> row(line, style.line(line))).toList();
+        sidebar.reorderRows(LINES, text("section.lines"), rows, new UiReorderRows.Listener() {
+            @Override
+            public void onDrag(int from, int to) {
+                session.previewMove(from, to);
+            }
+
+            @Override
+            public void onMove(int from, int to) {
+                screen.edit(() -> session.moveLine(from, to));
+            }
+
+            @Override
+            public void onPress(int index) {
+                screen.openLine(session.listedLines().get(index));
+            }
+        });
+        sidebar.endRows();
         if (disabled > 0) {
             boolean hidden = session.isDisabledHidden();
             sidebar.button(
@@ -184,6 +191,15 @@ final class PriceEditorPanels {
             sidebar.nextRow();
         }
         sidebar.endCard();
+    }
+
+    private UiRowContent row(PriceLine line, LineStyle own) {
+        MutableComponent name = own.name().isEmpty() ? line.title().copy() : Component.literal(own.name());
+        if (own.show() == Show.NEVER) {
+            name.withColor(screen.theme().colors().textFaint() & 0xFFFFFF);
+        }
+        UiRowContent row = new UiRowContent(name);
+        return own.show() == Show.ALWAYS ? row : row.withInfo(text("show_info." + key(own.show())));
     }
 
     private void addText() {
@@ -308,10 +324,10 @@ final class PriceEditorPanels {
         sidebar.beginCard(text("section.amounts"), text("example_items", EXAMPLE.amount()));
         addCountDropdowns(style.amounts(), Show.ALWAYS.keys, changed -> s -> s.withAmounts(changed));
         sidebar.label(text("key_hint"));
-        addSwitch(style.keyHint(), "key_hint", () -> screen.edit(() -> {
-            session.edit(s -> s.withKeyHint(!style.keyHint()));
+        sidebar.toggle(style.keyHint(), "key_hint", on -> {
+            session.edit(s -> s.withKeyHint(on));
             screen.preview().showAmountsKey(Key.NORMAL, false); // It never shows with a key held.
-        }));
+        });
         sidebar.nextRow();
         sidebar.endCard();
     }
@@ -483,8 +499,9 @@ final class PriceEditorPanels {
                 change -> style -> setter.apply(style, change.apply(getter.apply(style)));
         sidebar.beginCard(text("section." + key), Component.empty());
         sidebar.label(text("text"));
-        addSwitch(extra.on(), "show_" + key, () -> change(changing.apply(e -> e.withOn(!extra.on()))));
-        int fieldX = sidebar.controlX() + SWITCH_W + UiTheme.GAP;
+        UiButton toggle = sidebar.toggle(
+                extra.on(), "show_" + key, on -> session.edit(changing.apply(e -> e.withOn(on))));
+        int fieldX = toggle.getRight() + UiTheme.GAP;
         sidebar.field(text("text"), fieldX, sidebar.x + sidebar.w - fieldX, defaultText(key),
                         PriceStyle.MAX_TEXT, extra.text(), "extra_text",
                         typed -> session.type(key, changing.apply(e -> e.withText(typed))))
@@ -620,12 +637,6 @@ final class PriceEditorPanels {
         sidebar.button(Variant.NEUTRAL, text("letter." + key).copy().withStyle(format), x, TOGGLE_W, key,
                 () -> change(change)).setSelected(on);
         return x + TOGGLE_W + TOGGLE_GAP;
-    }
-
-    /** Says whether it is on, so it does not have to look pressed in too. */
-    private void addSwitch(boolean on, String tip, Runnable toggle) {
-        sidebar.button(Variant.NEUTRAL, text(on ? "on" : "off"), sidebar.controlX(), SWITCH_W, tip, toggle)
-                .setSwitchedOn(on);
     }
 
     /** A dropdown with every value of an enum. */

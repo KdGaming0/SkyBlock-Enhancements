@@ -13,7 +13,7 @@ SkyBlock Enhancements is a Fabric client mod for Minecraft (Hypixel SkyBlock) pr
 This repo uses **Stonecutter** (`dev.kikugie.stonecutter` 0.10.1) + **loom-back-compat** (0.4.3) targeting Minecraft `26.3` and `26.4` (Fabric-only).
 
 - Edit source **only** in `src/main/java` and `src/main/resources` — **never edit anything under `versions/`** (generated per-version working copies managed by Stonecutter).
-- Centralized properties (mod metadata, Fabric Loader, Fabric API, MidnightLib, HM API, ModMenu, RPC versions) live in `stonecutter.properties.toml`.
+- Centralized properties (mod metadata, Fabric Loader, Fabric API, MidnightLib, Enhanced UI, HM API, ModMenu, RPC versions) live in `stonecutter.properties.toml`.
 - `loomx.loom_version` lives in `gradle.properties` (`loom-back-compat` 0.4.3 reads it as a Gradle property, not from TOML).
 - `deps.rpc_version` is pinned by Modrinth version **ID** (`IM1rEA8n`) to avoid resolving the wrong MC version's `1.3.0-fabric` artifact.
 - `fabric.mod.json` and `skyblock_enhancements.mixins.json` are templated via `processResources` (`${id}`, `${version}`, `${minecraft}`, `${java}`, etc.) — do not hand-edit resolved values.
@@ -32,6 +32,7 @@ Run all Gradle commands through the wrapper (`./gradlew`):
 
 ## Conventions
 
+- Menus are made with **Enhanced UI** (`com.github.kdgaming0.enhancedui`), a separate library mod bundled with jar-in-jar. General widgets, themes and UI textures belong there; only what a single menu here needs belongs in this repo.
 - All user-facing text goes in `src/main/resources/assets/skyblock_enhancements/lang/en_us.json` (literal `%` written as `%%`), not hardcoded English `Component.literal(...)`.
 - When asked to create a git commit, always include a `Co-Authored-By` trailer (e.g. `Co-Authored-By: Antigravity <noreply@google.com>`).
 

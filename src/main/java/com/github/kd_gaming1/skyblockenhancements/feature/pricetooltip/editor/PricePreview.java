@@ -9,8 +9,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Key
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceLine;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Show;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiTheme;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;

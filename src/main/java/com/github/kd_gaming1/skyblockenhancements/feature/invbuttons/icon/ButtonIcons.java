@@ -8,9 +8,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockItemUtil;
 import com.github.kd_gaming1.skyblockenhancements.util.PlayerHeads;
+import com.github.kdgaming0.enhancedui.UiGraphic;
 import com.mojang.authlib.properties.Property;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;

@@ -1,4 +1,4 @@
-package com.github.kd_gaming1.skyblockenhancements.ui.popup;
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

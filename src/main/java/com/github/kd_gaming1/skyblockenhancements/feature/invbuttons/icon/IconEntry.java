@@ -4,7 +4,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.IconSpec;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.IconPickerScreen;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiGraphic;
 import java.util.Locale;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;

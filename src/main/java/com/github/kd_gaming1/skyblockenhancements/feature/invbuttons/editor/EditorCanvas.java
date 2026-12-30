@@ -18,9 +18,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiTheme;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

@@ -1,15 +1,17 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.UiTexts;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.layout.UiToolbar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -23,14 +25,15 @@ import net.minecraft.world.item.Items;
  */
 final class EditorToolbar {
 
-    static final int HEIGHT = 28;
+    static final int HEIGHT = UiToolbar.HEIGHT;
 
-    private static final int BUTTON_Y = 6;
     private static final int SIZE = UiTheme.LARGE_CONTROL_H;
-    private static final int MARGIN = 6;
+    private static final int MARGIN = UiToolbar.MARGIN;
     private static final int GAP = 1;
     private static final int GROUP_GAP = 6;
     private static final int ACTION_GAP = 2;
+    /** How wide Cancel and Save are together at most, which is as wide as the cards. */
+    private static final int CARDS_W = UiSidebar.DEFAULT_W - UiSidebar.SCROLLBAR_SPACE;
     private static final int MIN_PRESET_W = 60;
     private static final int MAX_PRESET_W = 128;
     private static final int PAIR_W = 2 * SIZE + GAP;
@@ -48,8 +51,6 @@ final class EditorToolbar {
     private UiButton presetButton;
     private String lastPresetName;
     private UiButton gridButton;
-    private UiButton undoButton;
-    private UiButton redoButton;
     private UiButton saveButton;
 
     EditorToolbar(ButtonEditorScreen screen, ButtonEditorSession session, EditorCanvas canvas) {
@@ -61,10 +62,8 @@ final class EditorToolbar {
     void updateButtons() {
         // Nothing else can be changed or saved until the new preset is made or cancelled.
         boolean editing = !screen.isMakingPreset();
-        undoButton.active = editing && session.canUndo();
-        redoButton.active = editing && session.canRedo();
         saveButton.active = editing;
-        saveButton.setEmphasized(session.isDirty());
+        saveButton.setEmphasized(session.history().isDirty());
         if (presetButton == null) {
             return;
         }
@@ -80,7 +79,7 @@ final class EditorToolbar {
     void build(int sidebarX, int canvasW, boolean withPreset) {
         int minLeftW = MIN_LEFT_W + (withPreset ? MIN_PRESET_W + GROUP_GAP : 0);
         // Cancel and Save fill the space above the sidebar, but shrink when the rest needs some of it.
-        int right = sidebarX + UiSidebar.CARD_W;
+        int right = sidebarX + CARDS_W;
         int themeW = GROUP_GAP + SIZE;
         int actionW = actionWidth(right - minLeftW - themeW);
         boolean showTheme = right - actionsWidth(actionW) >= minLeftW + themeW;
@@ -121,14 +120,14 @@ final class EditorToolbar {
         presetButton = addButton(
                 "preset_panel", Variant.NEUTRAL, Component.literal(lastPresetName), MARGIN, w, screen::togglePresetPanel);
         presetButton.setSelected(screen.isShowingPresetPanel());
-        ButtonEditorScreen.setTip(presetButton, "preset_panel");
+        presetButton.setTooltip(Tooltip.create(screen.tip("preset_panel")));
     }
 
     /** How wide Cancel and Save can each be with this much space for both, but never too small for their text. */
     private int actionWidth(int space) {
         Font font = screen.getFont();
-        int min = Math.max(font.width(CommonComponents.GUI_CANCEL), font.width(text("save"))) + 10;
-        int max = (UiSidebar.CARD_W - ACTION_GAP) / 2;
+        int min = Math.max(font.width(CommonComponents.GUI_CANCEL), font.width(UiTexts.SAVE)) + 10;
+        int max = (CARDS_W - ACTION_GAP) / 2;
         return Math.clamp((space - ACTION_GAP) / 2, Math.min(min, max), max);
     }
 
@@ -138,26 +137,28 @@ final class EditorToolbar {
 
     private void addCancelAndSave(int x, int w) {
         addButton("cancel", Variant.NEUTRAL, CommonComponents.GUI_CANCEL, x, w, screen::onClose);
-        saveButton = addButton("save", Variant.PRIMARY, text("save"), x + w + ACTION_GAP, w, screen::saveAndClose);
-        saveButton.setSilent(); // These three play their own sounds.
+        saveButton = addButton("save", Variant.PRIMARY, UiTexts.SAVE, x + w + ACTION_GAP, w, screen::saveAndClose);
+        saveButton.setSilent(); // Plays its own sound.
     }
 
     private void addThemeButton(int x) {
-        UiThemeMode mode = ButtonEditorScreen.THEME.mode();
-        UiButton button = addButton("theme", Variant.NEUTRAL, text("theme"), x, SIZE, screen::switchTheme)
-                .withPicture(ButtonEditorScreen.THEME.modeIcon());
-        ButtonEditorScreen.setTip(button, "theme." + mode.name().toLowerCase(Locale.ROOT));
+        addButton("theme", Variant.NEUTRAL, UiTexts.THEME, x, SIZE, screen::switchTheme)
+                .withPicture(ButtonEditorScreen.THEME.modeIcon())
+                .setTooltip(Tooltip.create(UiTexts.themeTip(ButtonEditorScreen.THEME.mode())));
     }
 
     private void addHistory(int x) {
-        undoButton = addButton("undo", Variant.NEUTRAL, text("undo"), x, SIZE, screen::performUndo)
-                .withIcon(ButtonEditorScreen.THEME.icon("undo"));
-        redoButton = addButton("redo", Variant.NEUTRAL, text("redo"), x + SIZE + GAP, SIZE, screen::performRedo)
-                .withIcon(ButtonEditorScreen.THEME.icon("redo"));
-        ButtonEditorScreen.setTip(undoButton, "undo");
-        ButtonEditorScreen.setTip(redoButton, "redo");
-        undoButton.setSilent();
-        redoButton.setSilent();
+        addHistoryButton("undo", UiTexts.UNDO, UiTexts.UNDO_TIP, x, screen::canUndo, screen::undo);
+        addHistoryButton("redo", UiTexts.REDO, UiTexts.REDO_TIP, x + SIZE + GAP, screen::canRedo, screen::redo);
+    }
+
+    private void addHistoryButton(
+            String key, Component name, Component tip, int x, BooleanSupplier usable, Runnable onPress) {
+        UiButton button = addButton(key, Variant.NEUTRAL, name, x, SIZE, onPress)
+                .withIcon(ButtonEditorScreen.THEME.icon(key));
+        button.setTooltip(Tooltip.create(tip));
+        button.activeWhen(usable);
+        button.setSilent(); // Plays its own sound.
     }
 
     private void addPreviewOptions(int startX, boolean sidePanels) {
@@ -184,12 +185,12 @@ final class EditorToolbar {
                 Component.literal(String.valueOf(step)),
                 x,
                 SIZE,
-                () -> screen.openPopup(gridButton, gridMenuItems()));
+                () -> screen.openMenu(gridButton, gridMenuItems()));
         if (step == 0) {
             gridButton.withIcon(ButtonEditorScreen.THEME.icon("grid"));
         }
         gridButton.setSelected(step != 0 || canvas.isAligning());
-        ButtonEditorScreen.setTip(gridButton, "grid");
+        gridButton.setTooltip(Tooltip.create(screen.tip("grid")));
     }
 
     private void addToggle(String key, Item item, int x, boolean enabled, boolean on, Runnable toggle) {
@@ -197,7 +198,7 @@ final class EditorToolbar {
                 .withItem(new ItemStack(item));
         button.active = enabled;
         button.setSelected(on);
-        ButtonEditorScreen.setTip(button, key);
+        button.setTooltip(Tooltip.create(screen.tip(key)));
     }
 
     private List<UiPopupMenu.Item> gridMenuItems() {
@@ -219,10 +220,8 @@ final class EditorToolbar {
 
     /** {@code key} lets the button keep the keyboard focus when the toolbar is rebuilt. */
     private UiButton addButton(String key, Variant variant, Component text, int x, int w, Runnable onPress) {
-        UiButton button = screen.add(new UiButton(
-                ButtonEditorScreen.THEME, variant, x, BUTTON_Y, w, SIZE, text, onPress));
-        screen.controls().add(key, button);
-        return button;
+        return screen.add(key, new UiButton(
+                ButtonEditorScreen.THEME, variant, x, UiToolbar.MARGIN, w, SIZE, text, onPress));
     }
 
     private static Component text(String key, Object... args) {

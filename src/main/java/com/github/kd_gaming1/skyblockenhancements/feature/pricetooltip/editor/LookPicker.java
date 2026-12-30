@@ -5,9 +5,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Look;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.TextLook;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiWidget;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.widget.UiWidget;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Consumer;

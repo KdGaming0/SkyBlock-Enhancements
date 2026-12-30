@@ -28,6 +28,7 @@
   "depends": {
     "fabricloader": ">=${fabricloader}",
     "fabric-api": ">=${fabric_api}",
+    "enhanced_ui": ">=${enhanced_ui}",
     "minecraft": "${minecraft}"
   }
 }

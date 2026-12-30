@@ -1,11 +1,15 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor.ButtonEditorScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.MenuTitle;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShowIn;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiOptionRow;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.dialog.UiSearchDialog;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiRow;
+import com.github.kdgaming0.enhancedui.widget.UiRowContent;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,7 +21,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /** Picks menus by title: recently opened ones, any part of a title, or a regular expression. */
-public final class MenuPickerScreen extends PickerScreen {
+public final class MenuPickerScreen extends UiSearchDialog {
 
     private static final int REGEX_W = 22;
 
@@ -28,7 +32,7 @@ public final class MenuPickerScreen extends PickerScreen {
     private boolean regex;
 
     public MenuPickerScreen(Screen parent, List<MenuTitle> current, Consumer<List<MenuTitle>> onPick) {
-        super(parent, text("menus.title"), text("menus.search"), CommonComponents.GUI_DONE);
+        super(ButtonEditorScreen.THEME, text("menus.title"), parent, text("menus.search"));
         this.chosen = new LinkedHashSet<>(current);
         this.listedFirst = new ArrayList<>(chosen);
         this.onPick = onPick;
@@ -50,14 +54,18 @@ public final class MenuPickerScreen extends PickerScreen {
     @Override
     protected void addSearchControls(int x, int y) {
         UiButton[] button = new UiButton[1];
-        button[0] = addRenderableWidget(new UiButton(
-                THEME, Variant.NEUTRAL, x, y, REGEX_W, UiTheme.CONTROL_H, Component.literal(".*"), () -> {
+        button[0] = add("regex", new UiButton(
+                theme(), Variant.NEUTRAL, x, y, REGEX_W, UiTheme.CONTROL_H, Component.literal(".*"), () -> {
                     regex = !regex;
                     button[0].setSelected(regex);
                     rebuildList(false);
                 }));
         button[0].setSelected(regex);
         button[0].setTooltip(Tooltip.create(text("menus.regex_tip")));
+    }
+
+    private UiTextField searchField() {
+        return (UiTextField) controls().find("search");
     }
 
     private MenuTitle typed() {
@@ -68,7 +76,7 @@ public final class MenuPickerScreen extends PickerScreen {
     protected void addRows() {
         MenuTitle typed = typed();
         boolean searching = !typed.text().isEmpty();
-        searchField.setInvalid(searching && !typed.isValid());
+        searchField().setInvalid(searching && !typed.isValid());
 
         List<MenuTitle> first = listedFirst.stream()
                 .filter(menu -> !searching || typed.matches(menu.text()))
@@ -87,8 +95,8 @@ public final class MenuPickerScreen extends PickerScreen {
         recent.removeAll(listedFirst);
 
         if (typed.isValid() && !listedFirst.contains(typed)) {
-            addRow(newRow(UiOptionRow.HEIGHT, text(regex ? "menus.add_regex" : "menus.add_text", typed.text()),
-                    Component.empty(), false, _ -> addTyped()).asAdd());
+            Component name = text(regex ? "menus.add_regex" : "menus.add_text", typed.text());
+            addRow(new UiRowContent(name).asAdd(), _ -> addTyped());
             addGap();
         }
         addMenus(text("menus.chosen"), first);
@@ -106,17 +114,16 @@ public final class MenuPickerScreen extends PickerScreen {
         }
         addGroup(group);
         for (MenuTitle menu : menus) {
-            UiOptionRow[] row = new UiOptionRow[1];
-            row[0] = newRow(UiOptionRow.HEIGHT, label(menu), Component.empty(), false, _ -> {
+            UiRow[] row = new UiRow[1];
+            row[0] = addRow(new UiRowContent(label(menu)).withCheckBox(), _ -> {
                 boolean added = chosen.add(menu);
                 if (!added) {
                     chosen.remove(menu);
                 }
                 row[0].setSelected(added);
                 updateConfirm();
-            }).withCheckBox();
+            });
             row[0].setSelected(chosen.contains(menu));
-            addRow(row[0]);
         }
         addGap();
     }
@@ -127,7 +134,7 @@ public final class MenuPickerScreen extends PickerScreen {
         if (!listedFirst.contains(typed)) {
             listedFirst.add(typed);
         }
-        searchField.setValue(""); // Also rebuilds the list.
+        searchField().setValue(""); // Also rebuilds the list.
     }
 
     /** Adds what was typed, or finishes if there is nothing to add. */
@@ -159,7 +166,16 @@ public final class MenuPickerScreen extends PickerScreen {
     }
 
     @Override
+    protected Component confirmText() {
+        return CommonComponents.GUI_DONE;
+    }
+
+    @Override
     protected void confirm() {
         onPick.accept(List.copyOf(chosen));
+    }
+
+    private static Component text(String key, Object... args) {
+        return Component.translatable("skyblock_enhancements.invbuttons.picker." + key, args);
     }
 }

@@ -3,7 +3,7 @@ package com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.editor;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceLine;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Show;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiHistory;
+import com.github.kdgaming0.enhancedui.UiHistory;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
@@ -58,9 +58,25 @@ final class PriceEditorSession {
                 .toList();
     }
 
-    /** Moves a line to a place in {@link #listedLines}. */
-    PriceStyle withListedLineAt(PriceLine line, int index) {
-        return style().withLineAt(line, style().order().indexOf(listedLines().get(index)));
+    private PriceStyle withListedLineMoved(int from, int to) {
+        List<PriceLine> lines = listedLines();
+        return style().withLineAt(lines.get(from), style().order().indexOf(lines.get(to)));
+    }
+
+    /** Moves a line to another place in {@link #listedLines}. */
+    void moveLine(int from, int to) {
+        history.endLive(false); // The places are those from before the drag.
+        history.push(withListedLineMoved(from, to));
+    }
+
+    /** Shows where a line would be while it is dragged. Nothing is left of it if {@code to} is {@code from}. */
+    void previewMove(int from, int to) {
+        history.endLive(false);
+        if (from != to) {
+            PriceStyle moved = withListedLineMoved(from, to);
+            history.beginLive();
+            history.replaceCurrent(moved);
+        }
     }
 
     void edit(UnaryOperator<PriceStyle> change) {
@@ -72,36 +88,12 @@ final class PriceEditorSession {
         history.pushTyping(field, change.apply(style()));
     }
 
-    /** For a change that is shown while it goes on, such as dragging. All of it is one step. */
-    void beginLive() {
-        history.beginLive();
-    }
-
+    /** For a change that is shown while it goes on, such as in the color picker, which makes it one step. */
     void live(UnaryOperator<PriceStyle> change) {
         history.replaceCurrent(change.apply(style()));
     }
 
-    void endLive(boolean keep) {
-        history.endLive(keep);
-    }
-
-    boolean canUndo() {
-        return history.canUndo();
-    }
-
-    boolean canRedo() {
-        return history.canRedo();
-    }
-
-    void undo() {
-        history.undo();
-    }
-
-    void redo() {
-        history.redo();
-    }
-
-    boolean isDirty() {
-        return history.isDirty();
+    UiHistory<PriceStyle> history() {
+        return history;
     }
 }

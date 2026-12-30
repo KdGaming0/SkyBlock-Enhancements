@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.ButtonRenderer;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor.ButtonEditorScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ButtonIcons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.CustomIcons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ImportedIcons;
@@ -14,16 +15,16 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkyblockIcon;
-import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.PickerScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.ImportException;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.Problem;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.Result;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiListRow;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiOptionRow;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.dialog.UiSearchDialog;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.widget.UiRow;
+import com.github.kdgaming0.enhancedui.widget.UiRowContent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +42,7 @@ import net.minecraft.network.chat.MutableComponent;
  * Shows what a share code or a layout of Inventory Buttons contains before it is added as a new preset.
  * Every action is listed in full, since a code can come from anyone.
  */
-public final class ImportScreen extends PickerScreen {
+public final class ImportScreen extends UiSearchDialog {
 
     private static final int PASTE_W = 38;
 
@@ -74,6 +75,8 @@ public final class ImportScreen extends PickerScreen {
     private Component cachedInfo = Component.empty();
     private Result cachedInfoResult;
     private boolean waiting;
+    /** Where the list starts. */
+    private int listX;
 
     /** Reads the clipboard if {@code layout} is null. */
     public ImportScreen(
@@ -82,7 +85,7 @@ public final class ImportScreen extends PickerScreen {
             UnaryOperator<String> presetName,
             Predicate<Preset> hasOnlyTakenIslands,
             Consumer<Preset> onImport) {
-        super(parent, text("import.title"), text("import.name"), text("import.confirm"));
+        super(ButtonEditorScreen.THEME, text("import.title"), parent, text("import.name"));
         this.fromClipboard = layout == null;
         this.presetName = presetName;
         this.hasOnlyTakenIslands = hasOnlyTakenIslands;
@@ -97,9 +100,10 @@ public final class ImportScreen extends PickerScreen {
 
     /** The items were released if the screen was closed before, so they may have to load again. */
     @Override
-    protected void init() {
+    protected void buildContent(int x, int y, int w, int h) {
+        listX = x;
         updateWaiting();
-        super.init();
+        super.buildContent(x, y, w, h);
     }
 
     // ── Reading ────────────────────────────────────────────────────────────────
@@ -213,8 +217,8 @@ public final class ImportScreen extends PickerScreen {
     @Override
     protected void addSearchControls(int x, int y) {
         if (fromClipboard) {
-            UiButton paste = addRenderableWidget(new UiButton(
-                    THEME, Variant.NEUTRAL, x, y, PASTE_W, UiTheme.CONTROL_H, text("import.paste"),
+            UiButton paste = add("paste", new UiButton(
+                    theme(), Variant.NEUTRAL, x, y, PASTE_W, UiTheme.CONTROL_H, text("import.paste"),
                     this::paste));
             paste.setTooltip(Tooltip.create(text("import.paste_tip")));
         }
@@ -247,10 +251,8 @@ public final class ImportScreen extends PickerScreen {
         if (results.size() > 1) {
             addGroup(text("import.found", results.size()));
             for (Result found : results) {
-                UiOptionRow row = addRow(newRow(
-                        UiOptionRow.HEIGHT, Component.literal(nameOf(found)), describe(found), false,
-                        _ -> choose(found)));
-                row.setSelected(found == result);
+                UiRowContent content = new UiRowContent(Component.literal(nameOf(found))).withInfo(describe(found));
+                addRow(content, _ -> choose(found)).setSelected(found == result);
             }
             addGap();
             addGroup(text("import.content"));
@@ -261,7 +263,10 @@ public final class ImportScreen extends PickerScreen {
             addHint(text("import.loading"));
         } else if (neuIcons.hasFailed(result.unknownItems())) {
             addHint(text("import.icons_failed"));
-            addButton(text("import.retry"), this::retry);
+            Component retry = text("import.retry");
+            addToList(new UiButton(theme(), Variant.NEUTRAL, listX, nextY(), UiButton.widthFor(font, retry),
+                    UiTheme.CONTROL_H, retry, this::retry));
+            addGap();
         }
         if (hasOnlyTakenIslands.test(result.preset())) {
             addHint(text("import.islands_taken"));
@@ -282,7 +287,7 @@ public final class ImportScreen extends PickerScreen {
 
     private void addButtonRow(ShortcutButton button, Component action) {
         UiGraphic icon = localIcons.computeIfAbsent(button.icon(), ButtonIcons::createGraphic);
-        UiListRow row = addRow(newListRow(icon, action, iconInfo(button)));
+        UiRow row = addRow(new UiRowContent(action).withSlot(icon).withInfo(iconInfo(button)), _ -> {});
         MutableComponent tip = Component.empty();
         String label = ButtonRenderer.shortLabel(button);
         if (!label.isEmpty()) {
@@ -348,7 +353,16 @@ public final class ImportScreen extends PickerScreen {
     }
 
     @Override
+    protected Component confirmText() {
+        return text("import.confirm");
+    }
+
+    @Override
     protected void confirm() {
         onImport.accept(result.preset().withName(query.strip()));
+    }
+
+    private static Component text(String key, Object... args) {
+        return Component.translatable("skyblock_enhancements.invbuttons.picker." + key, args);
     }
 }

@@ -2,7 +2,7 @@
 mod.id = "skyblock_enhancements"
 mod.name = "SkyBlock Enhancements"
 mod.group = "com.github.kd_gaming1"
-mod.version = "2.1.0"
+mod.version = "2.1.1"
 
 deps.fabric_loader = "0.20.1"
 deps.devauth_version = "1.2.2"
@@ -16,6 +16,7 @@ mod.mc_releases = ["26.3"]
 
 deps.fabric_api = "0.169.4+26.3"
 deps.midnightlib_version = "1.10.1+26.3-fabric"
+deps.enhanced_ui_version = "0.1.2+26.3"
 deps.modmenu_version = "21.0.3"
 deps.hm_api_version = "1.0.5+26.3"
 deps.rpc_version = "IM1rEA8n"
@@ -28,6 +29,7 @@ mod.mc_releases = ["26.4", "26.4.1"]
 
 deps.fabric_api = "0.169.5+26.4.1"
 deps.midnightlib_version = "1.10.1+26.4-fabric"
+deps.enhanced_ui_version = "0.1.2+26.4"
 deps.modmenu_version = "22.0.0-rc.2"
 deps.hm_api_version = "1.0.6+26.4"
 deps.sodium_version = "mc26.4-0.9.4-fabric"

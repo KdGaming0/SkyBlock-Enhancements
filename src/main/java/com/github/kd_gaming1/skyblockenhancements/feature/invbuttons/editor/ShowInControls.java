@@ -4,9 +4,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ScreenScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShowIn;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.MenuPickerScreen;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;

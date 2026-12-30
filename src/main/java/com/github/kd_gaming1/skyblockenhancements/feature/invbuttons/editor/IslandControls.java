@@ -4,13 +4,12 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryBu
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShowOn;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton.Variant;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiButton;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -152,24 +151,19 @@ final class IslandControls {
             Consumer<String> toggle,
             List<String> offered,
             Function<Choice, Item> style) {
-        UiButton[] button = new UiButton[1];
         Function<String, Item> itemFor = island -> {
             boolean isChosen = chosen.get().contains(island);
             Item item = Item.check(SkyblockIslands.name(island), isChosen, () -> {
                 toggle.accept(island);
-                button[0].setMessage(summary(chosen.get(), whenEmpty));
+                // Not the one from below, which can be from before a rebuild.
+                if (screen.controls().find(tip) instanceof UiButton shown) {
+                    shown.setMessage(summary(chosen.get(), whenEmpty));
+                }
             });
             return style.apply(new Choice(island, isChosen, item));
         };
-        button[0] = builder.button(
-                        Variant.NEUTRAL,
-                        summary(chosen.get(), whenEmpty),
-                        builder.controlX(),
-                        builder.controlW(),
-                        tip,
-                        () -> screen.openChecklist(
-                                tip, button[0], () -> offered.stream().map(itemFor).toList()))
-                .asDropdown();
+        builder.checklist(summary(chosen.get(), whenEmpty), builder.controlX(), builder.controlW(), tip,
+                () -> offered.stream().map(itemFor).toList());
         builder.nextRow();
     }
 

@@ -1,6 +1,5 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
-import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon.ButtonIcons;
@@ -15,38 +14,28 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.Icon
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ImportScreen;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.InventoryButtonsMod;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiScreen;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiControls;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiScrollArea;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiColorPicker;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiPopupMenu.Item;
-import com.github.kd_gaming1.skyblockenhancements.ui.popup.UiSuggestionList;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiButton;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiHistory;
+import com.github.kdgaming0.enhancedui.UiScreen;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.dialog.UiConfirm;
+import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import com.mojang.blaze3d.platform.InputConstants;
 import eu.midnightdust.lib.config.MidnightConfigScreen;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
-import java.util.function.IntConsumer;
-import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
@@ -56,32 +45,20 @@ import net.minecraft.sounds.SoundEvents;
  * {@link EditorToolbar} and the sidebar, which shows {@link ButtonInspector} for the selected button or
  * {@link PresetPanel} when there is none. {@link NewPresetPanel} replaces both while making a preset.
  */
-public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host {
+public final class ButtonEditorScreen extends UiScreen {
 
-    public static final UiTheme THEME =
-            new UiTheme(SkyblockEnhancements.MOD_ID, () -> SkyblockEnhancementsConfig.menuTheme);
+    public static final UiTheme THEME = new UiTheme(() -> SkyblockEnhancementsConfig.menuTheme);
 
     private static final int STATUS_BAR_H = 16;
-    /** The cards, and the scrollbar in the margin beside them. */
-    private static final int SIDEBAR_W = UiSidebar.CARD_W + 6;
+    private static final int SIDEBAR_W = UiSidebar.DEFAULT_W;
 
-    private final Screen parent;
     private final ButtonEditorSession session;
     private final EditorCanvas canvas;
     private final EditorToolbar toolbar;
     private final ButtonInspector inspector;
     private final PresetPanel presetPanel;
     private final NewPresetPanel newPresetPanel;
-    private final UiPopupMenu popup = new UiPopupMenu(THEME);
-    private final UiColorPicker colorPicker = new UiColorPicker(THEME, text("color"));
-
-    private final UiSuggestionList suggestions = new UiSuggestionList(THEME);
-
-    private boolean checklistOpen;
-    /** Opens the current popup again. */
-    private Runnable reopenPopup;
-    /** What {@link #goBack} left, the last one first. Doing anything else clears it. */
-    private final Deque<Runnable> forward = new ArrayDeque<>();
+    private final SuggestionList suggestions = new SuggestionList(THEME);
 
     private int canvasW;
     private int canvasBottom;
@@ -92,15 +69,12 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     /** Whether the preset panel was asked for; only matters while {@link #compact}. */
     private boolean presetPanelOpen;
 
-    private UiScrollArea sidebar;
-    /** What the sidebar shows, so it only keeps its scroll position while that stays the same. */
-    private String sidebarContent;
-    private final UiControls<AbstractWidget> controls = new UiControls<>();
+    /** The text field to go on typing in after Undo or Redo, or null. */
+    private String typedField;
     private long iconGeneration = ButtonIcons.getCacheGeneration();
 
     public ButtonEditorScreen(Screen parent) {
-        super(text("title"));
-        this.parent = parent;
+        super(THEME, text("title"), parent);
         this.session = new ButtonEditorSession(InventoryButtons.getStore().dataToEdit());
         this.canvas = new EditorCanvas(session);
         this.toolbar = new EditorToolbar(this, session, canvas);
@@ -113,11 +87,8 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     // ── Widgets ────────────────────────────────────────────────────────────────
 
     @Override
-    protected void init() {
-        popup.close();
+    protected void build() {
         suggestions.detach();
-        checklistOpen = false;
-        colorPicker.close();
         sidebarX = width - SIDEBAR_W;
         compact = sidebarX < EditorCanvas.PREVIEW_W + 2 * EditorCanvas.PREVIEW_MARGIN;
         canvasW = compact ? width : sidebarX - 6;
@@ -137,7 +108,6 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         sidebarVisible =
                 !compact || isMakingPreset() || (!canvas.isHoldingButton() && (empty || selected != null || presetPanelOpen));
 
-        controls.clear();
         toolbar.build(sidebarX, canvasW, compact);
         buildSidebar(selected, active);
     }
@@ -145,14 +115,11 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     private void buildSidebar(ShortcutButton selected, Preset active) {
         inspector.clear();
         presetPanel.clear();
-        String content = isMakingPreset() ? "new_preset" : selected != null ? selected.id() : active.id();
-        double scroll = sidebar != null && content.equals(sidebarContent) ? sidebar.scrollAmount() : 0;
-        sidebarContent = content;
-        sidebar = new UiScrollArea(
-                THEME, sidebarX, EditorToolbar.HEIGHT, SIDEBAR_W, height - EditorToolbar.HEIGHT, text("sidebar"));
         if (!sidebarVisible) {
             return;
         }
+        UiScrollArea sidebar = new UiScrollArea(
+                THEME, sidebarX, EditorToolbar.HEIGHT, SIDEBAR_W, height - EditorToolbar.HEIGHT, text("sidebar"));
         if (isMakingPreset()) {
             newPresetPanel.build(sidebar);
         } else if (selected != null) {
@@ -160,36 +127,15 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         } else {
             presetPanel.build(sidebar);
         }
-        add(sidebar);
-        sidebar.setScrollAmount(scroll);
+        addArea(isMakingPreset() ? "new_preset" : selected != null ? selected.id() : active.id(), sidebar);
     }
 
-    /**
-     * Rebuilds every widget from the session. Use this instead of calling {@link #init()} directly. A
-     * control reached with Tab keeps its focus, so the next arrow key does not move the button instead.
-     */
-    void refresh() {
-        refresh(false);
-    }
-
-    /** {@code keepTyping} also leaves the focus on a text field. */
-    private void refresh(boolean keepTyping) {
-        AbstractWidget focused = focusedWidget();
-        boolean typing = focused instanceof EditBox;
-        UiControls.Place place = focused != null && (keepTyping || !typing)
-                ? controls.placeOf(focused)
-                : null;
-        String content = sidebarContent;
-        clearWidgets();
-        clearFocus();
-        init();
-        if (place == null) {
-            return;
-        }
-        if (place.isInToolbar() || content.equals(sidebarContent)) {
-            focusWidget(controls.at(place));
-        } else if (typing) {
-            focusField(place.key());
+    /** Undo can lead to another sidebar. Backspace would delete the button if that ended typing. */
+    @Override
+    protected void onBuilt() {
+        if (typedField != null) {
+            focusField(typedField);
+            typedField = null;
         }
     }
 
@@ -204,52 +150,22 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         }
     }
 
-    /** Vanilla calls this after another screen closes, and would move the focus to the toolbar. */
+    /** Nothing can be undone until the new preset is made or cancelled. */
     @Override
-    protected void rebuildWidgets() {
-        refresh();
-    }
-
-    @Override
-    public UiControls<AbstractWidget> controls() {
-        return controls;
-    }
-
-    <T extends AbstractWidget> T add(T widget) {
-        return addRenderableWidget(widget);
+    protected UiHistory<?> history() {
+        return isMakingPreset() ? null : session.history();
     }
 
     @Override
-    public void openPopup(AbstractWidget anchor, List<Item> items) {
-        showPopup(() -> popup.open(font, anchor, items, width, height));
+    protected void onHistoryMoved() {
+        session.afterHistoryStep();
+        EditBox field = focusedField();
+        typedField = field != null ? controls().placeOf(field).key() : null;
     }
 
-    /** For a menu of actions, see {@link UiPopupMenu#openActions}. */
-    void openActions(AbstractWidget anchor, List<Item> items) {
-        showPopup(() -> popup.openActions(font, anchor, items, width, height));
-    }
-
-    private void openMenuAt(MouseButtonEvent event, List<Item> items) {
-        showPopup(() -> popup.openAt(font, (int) event.x(), (int) event.y(), items, width, height));
-    }
-
-    private void showPopup(Runnable open) {
-        reopenPopup = () -> showPopup(open);
-        open.run();
-    }
-
-    /**
-     * For choosing several things, see {@link UiPopupMenu#openChecklist}. The result shows once it closes.
-     * {@code key} is that of the button {@code anchor}. Closing replaces it, so opening again presses the new one.
-     */
-    void openChecklist(String key, AbstractWidget anchor, Supplier<List<Item>> items) {
-        popup.openChecklist(font, anchor, items, width, height);
-        checklistOpen = true;
-        reopenPopup = () -> {
-            if (controls.find(key) instanceof UiButton button) {
-                button.press();
-            }
-        };
+    @Override
+    protected boolean hasUnsavedChanges() {
+        return session.history().isDirty();
     }
 
     /** Suggests commands while typing in this field of the sidebar. */
@@ -257,57 +173,9 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         suggestions.attach(field, CommandCompleter::suggest);
     }
 
-    private void refreshIfChecklistClosed() {
-        if (checklistOpen && !popup.isOpen()) {
-            refresh();
-        }
-    }
-
-    /** The change is one undo step, however long the picker is open. {@code preview} gets every color. */
-    @Override
-    public void openColorPicker(AbstractWidget anchor, int color, IntConsumer preview) {
-        session.beginLiveEdit();
-        colorPicker.open(anchor, color, false, new UiColorPicker.Listener() {
-            @Override
-            public void onChange(int picked) {
-                preview.accept(picked);
-            }
-
-            @Override
-            public void onClose(boolean keep) {
-                if (keep) {
-                    session.commitLiveEdit();
-                } else {
-                    session.cancelLiveEdit();
-                }
-            }
-        }, width, height);
-    }
-
-    /** Shows the result once the color picker has closed. */
-    private void refreshIfColorPicked() {
-        if (!colorPicker.isOpen()) {
-            refresh();
-        }
-    }
-
-    @Override
-    protected boolean isPopupOpen() {
-        return popup.isOpen() || colorPicker.isOpen() || suggestions.isOpen();
-    }
-
-    @Override
-    public UiTheme theme() {
-        return THEME;
-    }
-
     @Override
     public Component tip(String key) {
         return text("tip." + key);
-    }
-
-    static void setTip(AbstractWidget widget, String key) {
-        widget.setTooltip(Tooltip.create(text("tip." + key)));
     }
 
     EditorCanvas canvas() {
@@ -320,7 +188,9 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     protected void renderBehind(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         toolbar.updateButtons();
         suggestions.update(focusedField());
-        graphics.fill(0, 0, width, height, UiTheme.SCRIM);
+        if (suggestions.isOpen() && !isPopupOpen()) {
+            showPopup(suggestions, () -> {}, null);
+        }
         canvas.setHighlighted(presetPanel.hoveredButtonId());
         canvas.render(graphics, font, mouseX, mouseY, canHoverCanvas(mouseX, mouseY));
         if (canvasBottom < height) {
@@ -345,13 +215,7 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
 
     @Override
     protected void renderInFront(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (colorPicker.isOpen()) {
-            colorPicker.render(graphics, mouseX, mouseY);
-        } else if (popup.isOpen()) {
-            popup.render(graphics, font, mouseX, mouseY);
-        } else if (suggestions.isOpen()) {
-            suggestions.render(graphics, font, mouseX, mouseY, width, height);
-        } else if (canHoverCanvas(mouseX, mouseY)) {
+        if (canHoverCanvas(mouseX, mouseY)) {
             canvas.renderTooltip(graphics, font, mouseX, mouseY);
         }
     }
@@ -378,28 +242,13 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (navigate(event)) {
-            return true;
-        }
-        forward.clear();
-        if (suggestions.isOpen() && suggestions.mouseClicked(event)) {
-            return true;
-        }
-        if (colorPicker.isOpen()) {
-            colorPicker.mouseClicked(event, doubleClick);
-            refreshIfColorPicked();
-            return true;
-        }
-        if (popup.isOpen()) {
-            popup.mouseClicked(event);
-            refreshIfChecklistClosed();
-            return true;
-        }
         if (canvas.isHoldingButton()) {
             return true; // Another mouse button was pressed during a drag.
         }
-        if (getFocused() != sidebar) {
-            setFocused(null); // Or the arrow keys would stay with the toolbar after picking a button.
+        boolean navigates = event.button() == InputConstants.MOUSE_BUTTON_4
+                || event.button() == InputConstants.MOUSE_BUTTON_5;
+        if (suggestions.isOpen() && !navigates && !suggestions.isOver(event)) {
+            suggestions.close(); // The click is also for what is there.
         }
         if (super.mouseClicked(event, doubleClick) || isMakingPreset()) {
             return true;
@@ -410,7 +259,6 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
             return false;
         }
 
-        setFocused(null);
         boolean closesPanel = compact && presetPanelOpen;
         presetPanelOpen = false;
         ResolvedButton hit = canvas.buttonAt(event.x(), event.y());
@@ -421,7 +269,7 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
             }
             refresh();
             if (rightClick) {
-                openMenuAt(event, buttonMenuItems(hit.button()));
+                openMenuAt(event.x(), event.y(), buttonMenuItems(hit.button()));
             }
             return true;
         }
@@ -429,7 +277,7 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         if (rightClick) {
             session.clearSelection();
             refresh();
-            openMenuAt(event, emptySpaceMenuItems(slot, event.x(), event.y()));
+            openMenuAt(event.x(), event.y(), emptySpaceMenuItems(slot, event.x(), event.y()));
             return true;
         }
         if (slot != null) {
@@ -444,54 +292,24 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         return false;
     }
 
-    /** Popups first, then what the sidebar shows, and then the config screen, if the editor was opened there. */
+    /** What the sidebar shows closes before the editor does. */
     @Override
-    protected void goBack() {
-        if (canvas.isHoldingButton()) {
-            return;
-        }
+    protected Runnable closeInner() {
         ShortcutButton selected = session.selected();
-        if (suggestions.isOpen()) {
-            suggestions.close();
-        } else if (colorPicker.isOpen()) {
-            colorPicker.close();
-            refresh();
-        } else if (popup.isOpen()) {
-            Runnable reopenSubmenu = popup.closeSubmenu();
-            if (reopenSubmenu != null) {
-                forward.push(reopenSubmenu);
-            } else {
-                forward.push(reopenPopup);
-                popup.close();
-                refreshIfChecklistClosed();
-            }
-        } else if (isMakingPreset()) {
-            forward.push(this::openNewPreset);
+        if (isMakingPreset()) {
             closeNewPreset();
-        } else if (selected != null) {
-            forward.push(() -> selectFromList(selected.id()));
+            return this::openNewPreset;
+        }
+        if (selected != null) {
             openPresetPanel();
-        } else if (compact && presetPanelOpen) {
-            forward.push(this::openPresetPanel);
+            return () -> selectFromList(selected.id());
+        }
+        if (compact && presetPanelOpen) {
             presetPanelOpen = false;
             refresh();
-        } else if (parent != null) {
-            onClose();
+            return this::openPresetPanel;
         }
-    }
-
-    @Override
-    protected void goForward() {
-        if (!canvas.isHoldingButton() && !forward.isEmpty()) {
-            forward.pop().run();
-        }
-    }
-
-    /** For a screen that was left with the back button of the mouse. */
-    public static void canGoForwardTo(Screen left, Screen parent) {
-        if (parent instanceof ButtonEditorScreen editor) {
-            editor.forward.push(() -> editor.minecraft.gui.setScreen(left));
-        }
+        return null;
     }
 
     private List<Item> emptySpaceMenuItems(DockSlot slot, double mouseX, double mouseY) {
@@ -528,23 +346,12 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         return items;
     }
 
-    /** Makes a change and shows the result. */
-    @Override
-    public void edit(Runnable change) {
-        change.run();
-        refresh();
-    }
-
     private static boolean isNudged(ShortcutButton button) {
         return button.placement() instanceof Docked(_, _, _, int x, int y) && (x != 0 || y != 0);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (colorPicker.isOpen()) {
-            colorPicker.mouseDragged(event, dragX, dragY);
-            return true;
-        }
         if (!canvas.isHoldingButton() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseDragged(event, dragX, dragY);
         }
@@ -558,24 +365,7 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (colorPicker.isOpen()) {
-            return true;
-        }
-        if (popup.isOpen()) {
-            popup.mouseScrolled(scrollY);
-            return true;
-        }
-        if (suggestions.isOpen()) {
-            suggestions.mouseScrolled(scrollY);
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        colorPicker.mouseReleased();
         if (!canvas.isHoldingButton() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseReleased(event);
         }
@@ -589,29 +379,18 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (colorPicker.isOpen()) {
-            colorPicker.charTyped(event);
-            return true;
-        }
-        return popup.isOpen() || super.charTyped(event);
+        return suggestions.passOn(() -> super.charTyped(event));
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        forward.clear();
         suggestions.update(focusedField()); // Something may have been typed since the last frame.
-        if (suggestions.keyPressed(event)) {
-            return true;
-        }
-        if (colorPicker.isOpen()) {
-            colorPicker.keyPressed(event);
-            refreshIfColorPicked();
-            return true;
-        }
-        if (popup.isOpen()) {
-            popup.keyPressed(event);
-            refreshIfChecklistClosed();
-            return true;
+        return suggestions.useKey(event) || suggestions.passOn(() -> useKey(event));
+    }
+
+    private boolean useKey(KeyEvent event) {
+        if (isPopupOpen()) {
+            return super.keyPressed(event);
         }
         if (canvas.isHoldingButton()) {
             if (event.isEscape()) {
@@ -620,31 +399,16 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
             }
             return true; // Other shortcuts would edit the layout in the middle of the drag.
         }
-        boolean typing = focusedField() != null;
         if (isMakingPreset()) {
             if (event.isEscape()) {
                 closeNewPreset();
                 return true;
             }
-            if (event.isConfirmation() && typing) {
-                if (!super.keyPressed(event)) {
-                    createPreset();
-                }
-                return true;
-            }
             return super.keyPressed(event);
         }
-        if (event.hasControlDown()) {
-            // The letter on the key. key() is its position, which has other letters on other keyboard layouts.
-            int letter = Character.toLowerCase(event.shortcutKey());
-            if (letter == 'y' || (letter == 'z' && event.hasShiftDown())) {
-                performRedo();
-                return true;
-            }
-            if (letter == 'z') {
-                performUndo();
-                return true;
-            }
+        boolean typing = focusedField() != null;
+        if (event.hasControlDown() && !event.hasAltDown()) {
+            int letter = letterOf(event);
             if (letter == 'd' && !typing) {
                 duplicateSelected();
                 return true;
@@ -654,20 +418,22 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
                 return true;
             }
         }
-        if (typing && (event.isEscape() || event.isConfirmation())) {
-            // On 26.4 a field reached with the arrow keys needs Enter to start typing.
-            if (event.isEscape() || !super.keyPressed(event)) {
-                setFocused(null);
-            }
-            return true;
-        }
-        if (focusedControl() != null && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())) {
+        if (focusedWidget() != null && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())) {
             return super.keyPressed(event); // These belong to the control reached with Tab, not to the button.
         }
         if (!typing && session.selected() != null && handleSelectionKey(event)) {
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    protected void endTyping(KeyEvent event) {
+        if (isMakingPreset()) {
+            createPreset(); // Esc never gets here then.
+        } else {
+            super.endTyping(event);
+        }
     }
 
     private boolean handleSelectionKey(KeyEvent event) {
@@ -746,7 +512,9 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     /** Selects a button that the current preview may not show. */
     void selectFromList(String buttonId) {
         session.select(buttonId);
-        canvas.switchToShow(session.selected());
+        if (session.selected() != null) { // Undo may have removed it since the mouse went back from it.
+            canvas.switchToShow(session.selected());
+        }
         refresh();
     }
 
@@ -781,12 +549,12 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
 
     void showPreset(String presetId) {
         AbstractWidget focused = focusedWidget();
-        boolean keepFocus = focused != null && focused == controls.find("preset_menu");
+        boolean keepFocus = focused != null && focused == controls().find("preset_menu");
         session.selectPreset(presetId);
         presetPanelOpen = true;
         refresh();
         if (keepFocus) {
-            focusWidget(controls.find("preset_menu")); // The sidebar counts as a new one for another preset.
+            focus(controls().find("preset_menu")); // The sidebar counts as a new one for another preset.
         }
     }
 
@@ -825,17 +593,13 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
 
     /** Asks first, since a preset can be a lot of work and Undo is gone once the editor closes. */
     void deletePreset() {
-        minecraft.gui.setScreen(new ConfirmScreen(
-                delete -> {
-                    if (delete) {
-                        session.deleteActivePreset();
-                    }
-                    minecraft.gui.setScreen(this);
-                },
+        minecraft.gui.setScreen(UiConfirm.danger(
+                THEME,
+                this,
                 text("delete_preset_title", session.activePreset().name()),
                 text("delete_preset_message"),
                 text("delete"),
-                CommonComponents.GUI_CANCEL));
+                () -> edit(session::deleteActivePreset)));
     }
 
     void exportPreset() {
@@ -844,24 +608,8 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
     }
 
     void switchTheme() {
-        SkyblockEnhancementsConfig.setMenuTheme(THEME.mode().next(), parent instanceof MidnightConfigScreen);
-        refresh();
-    }
-
-    void performUndo() {
-        if (session.canUndo()) {
-            session.undo();
-            HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 0.9f);
-            refresh(true); // Backspace would delete the button if this ended typing.
-        }
-    }
-
-    void performRedo() {
-        if (session.canRedo()) {
-            session.redo();
-            HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
-            refresh(true); // Backspace would delete the button if this ended typing.
-        }
+        edit(() -> SkyblockEnhancementsConfig.setMenuTheme(
+                THEME.mode().next(), parent instanceof MidnightConfigScreen));
     }
 
     /** The text field being typed in, or null. */
@@ -869,50 +617,23 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
         return focusedWidget() instanceof EditBox field ? field : null;
     }
 
-    /** The control reached with Tab, other than a text field, or null. */
-    private AbstractWidget focusedControl() {
-        AbstractWidget focused = focusedWidget();
-        return focused instanceof EditBox ? null : focused;
-    }
-
-    /** In the toolbar or the sidebar. */
-    private AbstractWidget focusedWidget() {
-        GuiEventListener focused = getFocused() == sidebar ? sidebar.getFocused() : getFocused();
-        return focused instanceof AbstractWidget widget ? widget : null;
-    }
-
     /** Focuses the sidebar's text field with this key. Returns null if there is none. */
     private EditBox focusField(String key) {
-        if (!(controls.find(key) instanceof EditBox field)) {
+        if (!(controls().find(key) instanceof EditBox field)) {
             return null;
         }
-        focusWidget(field);
+        focus(field);
         return field;
     }
 
     void focusWidget(AbstractWidget control) {
-        if (control != null && sidebar.children().contains(control)) {
-            setFocused(sidebar);
-            sidebar.setFocused(control);
-        } else if (control != null) {
-            setFocused(control);
-        }
+        focus(control);
     }
 
-    /** Esc and Cancel both land here, and ask first if there are unsaved edits. */
     @Override
     public void onClose() {
-        canvas.finishDrag(); // The confirmation would otherwise swallow the mouse release.
-        if (!session.isDirty()) {
-            minecraft.gui.setScreen(parent);
-            return;
-        }
-        minecraft.gui.setScreen(new ConfirmScreen(
-                discard -> minecraft.gui.setScreen(discard ? parent : this),
-                text("discard_title"),
-                text("discard_message"),
-                text("discard_confirm"),
-                text("discard_keep_editing")));
+        canvas.finishDrag(); // Another screen would otherwise swallow the mouse release.
+        super.onClose();
     }
 
     void saveAndClose() {
@@ -921,7 +642,7 @@ public final class ButtonEditorScreen extends UiScreen implements UiSidebar.Host
             SkyblockEnhancementsConfig.keepInventoryButtonsOn();
         }
         HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.2f);
-        minecraft.gui.setScreen(parent);
+        leave();
     }
 
     static Component text(String key, Object... args) {

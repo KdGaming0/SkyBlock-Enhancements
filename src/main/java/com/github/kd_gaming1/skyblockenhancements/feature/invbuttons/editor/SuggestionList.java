@@ -1,15 +1,18 @@
-package com.github.kd_gaming1.skyblockenhancements.ui.popup;
+package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
-import com.github.kd_gaming1.skyblockenhancements.ui.UiDraw;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiTextField;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiWidget;
+import com.github.kdgaming0.enhancedui.UiDraw;
+import com.github.kdgaming0.enhancedui.UiTheme;
+import com.github.kdgaming0.enhancedui.popup.UiPopup;
+import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
+import com.github.kdgaming0.enhancedui.widget.UiTextField;
+import com.github.kdgaming0.enhancedui.widget.UiWidget;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,11 +22,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 /**
- * Suggestions below a text field while typing in it, or after clicking in it. Unlike {@link UiPopupMenu}, the
- * field keeps the input: the screen offers it to this list first. Tab or a click takes a suggestion. Enter
- * does not, since what was typed can already be complete.
+ * Suggestions below a text field while typing in it, or after clicking in it. Unlike with {@link UiPopupMenu}, the
+ * field keeps the input: the screen offers it to this list first, and uses {@link #passOn} for the rest. Tab or a
+ * click takes a suggestion. Enter does not, since what was typed can already be complete.
  */
-public final class UiSuggestionList {
+final class SuggestionList implements UiPopup {
 
     private static final int ROW_H = 12;
     private static final int MAX_ROWS = 8;
@@ -41,6 +44,7 @@ public final class UiSuggestionList {
     private String lastText = "";
     private int lastCursor;
     private boolean wasFocused;
+    private boolean hidden;
 
     private int scroll;
     private int lastMouseX;
@@ -54,12 +58,12 @@ public final class UiSuggestionList {
     private int cachedTextWidth = -1;
     private Component[] cachedFittedTexts;
 
-    public UiSuggestionList(UiTheme theme) {
+    SuggestionList(UiTheme theme) {
         this.theme = theme;
     }
 
     /** Waits for typing in {@code newField}. */
-    public void attach(UiTextField newField, BiFunction<String, Integer, CompletableFuture<Suggestions>> newSource) {
+    void attach(UiTextField newField, BiFunction<String, Integer, CompletableFuture<Suggestions>> newSource) {
         detach();
         field = newField;
         source = newSource;
@@ -68,16 +72,28 @@ public final class UiSuggestionList {
     }
 
     /** Call this when the field is gone. */
-    public void detach() {
+    void detach() {
         close();
         field = null;
         source = null;
     }
 
+    @Override
     public boolean isOpen() {
-        return !shown().isEmpty();
+        return !hidden && !shown().isEmpty();
     }
 
+    /** Runs {@code input} as if this was closed, for what the field or the screen has to handle. */
+    boolean passOn(BooleanSupplier input) {
+        hidden = true;
+        try {
+            return input.getAsBoolean();
+        } finally {
+            hidden = false;
+        }
+    }
+
+    @Override
     public void close() {
         state.clear();
         cachedShown = null;
@@ -94,7 +110,7 @@ public final class UiSuggestionList {
     }
 
     /** Call this every frame and before {@link #keyPressed}, with the field that is being typed in, or null. */
-    public void update(Object focused) {
+    void update(Object focused) {
         if (field == null) {
             return;
         }
@@ -131,8 +147,10 @@ public final class UiSuggestionList {
 
     // ── Drawing ────────────────────────────────────────────────────────────────
 
-    public void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, int screenW, int screenH) {
-        layout(font, screenW, screenH);
+    @Override
+    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Font font = Minecraft.getInstance().font;
+        layout(graphics.guiWidth(), graphics.guiHeight());
         // Only a moving mouse takes the highlight, so it does not fight the arrow keys.
         if (mouseX != lastMouseX || mouseY != lastMouseY) {
             boolean first = lastMouseX == Integer.MIN_VALUE;
@@ -143,7 +161,6 @@ public final class UiSuggestionList {
                 state.highlight(hovered);
             }
         }
-        graphics.nextStratum();
         int h = visibleRows * ROW_H;
         UiDraw.sprite(graphics, theme.popupCard(), x - FRAME, y - FRAME, w + 2 * FRAME, h + 2 * FRAME);
         List<Suggestion> items = shown();
@@ -177,7 +194,7 @@ public final class UiSuggestionList {
     }
 
     /** Below the field, or above it if there is more room. */
-    private void layout(Font font, int screenW, int screenH) {
+    private void layout(int screenW, int screenH) {
         w = field.getWidth() - 2 * FRAME;
         x = Math.max(SCREEN_MARGIN, Math.min(field.getX() + FRAME, screenW - w - SCREEN_MARGIN));
         int wanted = Math.min(MAX_ROWS, shown().size());
@@ -205,20 +222,22 @@ public final class UiSuggestionList {
 
     // ── Input ──────────────────────────────────────────────────────────────────
 
-    /** Returns whether the click was on the list. Any other click closes it. */
-    public boolean mouseClicked(MouseButtonEvent event) {
+    boolean isOver(MouseButtonEvent event) {
+        return rowAt(event.x(), event.y()) >= 0;
+    }
+
+    @Override
+    public void mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int index = rowAt(event.x(), event.y());
         if (index < 0) {
             close();
-            return false;
-        }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             take(index);
         }
-        return true;
     }
 
     /** The highlight goes along, so that Tab never takes something that cannot be seen. */
+    @Override
     public void mouseScrolled(double amount) {
         scroll = Math.clamp(scroll - (int) Math.signum(amount), 0, Math.max(0, shown().size() - visibleRows));
         int hovered = rowAt(lastMouseX, lastMouseY);
@@ -227,8 +246,13 @@ public final class UiSuggestionList {
                 : Math.clamp(state.highlighted(), scroll, scroll + Math.max(1, visibleRows) - 1));
     }
 
+    @Override
+    public void keyPressed(KeyEvent event) {
+        useKey(event);
+    }
+
     /** Returns whether the key was for the list. All others are for the field. */
-    public boolean keyPressed(KeyEvent event) {
+    boolean useKey(KeyEvent event) {
         if (!isOpen()) {
             // It was meant for the suggestions that are about to come, not for leaving the field.
             return event.isCycleFocus() && state.isWaiting();

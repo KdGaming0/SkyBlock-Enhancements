@@ -22,8 +22,7 @@ class PriceEditorSessionTest {
         session.setDisabledHidden(true);
         assertFalse(session.listedLines().contains(PriceLine.BAZAAR_SELL));
         for (int index : new int[] {1, 0, 4}) { // Down past the hidden one, back up, and further down.
-            PriceStyle moved = session.withListedLineAt(PriceLine.BAZAAR_BUY, index);
-            session.edit(_ -> moved);
+            session.moveLine(session.listedLines().indexOf(PriceLine.BAZAAR_BUY), index);
             assertEquals(index, session.listedLines().indexOf(PriceLine.BAZAAR_BUY));
         }
 
@@ -38,21 +37,21 @@ class PriceEditorSessionTest {
         for (String typed : List.of("c", "co", "coi")) {
             session.type("unit", style -> style.withLook(style.look().withUnit(typed)));
         }
-        session.beginLive();
-        session.live(style -> style.withLineAt(PriceLine.AGE, 3));
-        session.live(style -> style.withLineAt(PriceLine.AGE, 0));
-        session.endLive(true);
-        session.beginLive();
-        session.live(style -> style.withLineAt(PriceLine.AGE, 5));
-        session.endLive(false);
+        int last = session.listedLines().indexOf(PriceLine.AGE);
+        session.previewMove(last, 3);
+        assertEquals(3, session.listedLines().indexOf(PriceLine.AGE));
+        session.previewMove(last, 0);
+        session.moveLine(last, 0);
+        session.previewMove(0, 5);
+        session.previewMove(0, 0); // Taken back
         assertEquals(PriceLine.AGE, session.style().order().getFirst());
 
-        session.undo();
+        session.history().undo();
         assertEquals(PriceLine.AGE, session.style().order().getLast());
         assertEquals("coi", session.style().look().unit());
-        session.undo();
+        session.history().undo();
         assertEquals(PriceStyle.DEFAULT, session.style());
-        assertFalse(session.canUndo());
-        assertFalse(session.isDirty());
+        assertFalse(session.history().canUndo());
+        assertFalse(session.history().isDirty());
     }
 }

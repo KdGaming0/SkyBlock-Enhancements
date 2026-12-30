@@ -16,9 +16,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiTheme;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.UiTheme;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;

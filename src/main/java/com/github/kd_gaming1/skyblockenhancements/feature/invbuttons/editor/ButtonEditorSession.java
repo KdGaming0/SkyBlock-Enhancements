@@ -17,7 +17,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiHistory;
+import com.github.kdgaming0.enhancedui.UiHistory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -596,25 +596,12 @@ public final class ButtonEditorSession {
 
     // ── Undo / Redo ────────────────────────────────────────────────────────────
 
-    boolean canUndo() {
-        return history.canUndo();
+    public UiHistory<StoreData> history() {
+        return history;
     }
 
-    boolean canRedo() {
-        return history.canRedo();
-    }
-
-    public void undo() {
-        history.undo();
-        afterHistoryStep();
-    }
-
-    void redo() {
-        history.redo();
-        afterHistoryStep();
-    }
-
-    private void afterHistoryStep() {
+    /** Call this after Undo and Redo, since the selected button may not exist any more. */
+    void afterHistoryStep() {
         selectedIds.removeIf(id -> findButton(id) == null);
     }
 }

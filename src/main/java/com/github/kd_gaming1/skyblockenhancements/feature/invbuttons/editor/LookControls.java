@@ -2,9 +2,9 @@ package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.editor;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ButtonStyle;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
-import com.github.kd_gaming1.skyblockenhancements.ui.layout.UiSidebar;
-import com.github.kd_gaming1.skyblockenhancements.ui.widget.UiStepper;
+import com.github.kdgaming0.enhancedui.UiGraphic;
+import com.github.kdgaming0.enhancedui.layout.UiSidebar;
+import com.github.kdgaming0.enhancedui.widget.UiStepper;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import net.minecraft.network.chat.Component;

@@ -49,8 +49,10 @@ class ButtonEditorSessionTest {
 
         session.editSelected(button -> button.withShowIn(inventory));
         assertTrue(session.isSelectedHiddenByPreset());
-        session.undo();
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(ShowIn.EVERYWHERE, session.activePreset().showIn());
     }
 
@@ -89,7 +91,8 @@ class ButtonEditorSessionTest {
         session.selectPreset(starter);
         session.toggleIsland("garden");
         assertNull(session.data().presetFor("garden"));
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(starter, session.data().presetFor("garden").id());
 
         session.duplicateActivePreset("Copy");
@@ -153,9 +156,10 @@ class ButtonEditorSessionTest {
         session.editSelected("label", b -> b.withLabel("Home"));
         assertEquals("Home", session.selected().label());
 
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(original, session.selected().label());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -164,11 +168,12 @@ class ButtonEditorSessionTest {
         String original = session.selected().label();
 
         session.editSelected("label", b -> b.withLabel(original));
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
 
         session.editSelected("label", b -> b.withLabel("Changed"));
-        assertTrue(session.canUndo());
-        session.undo();
+        assertTrue(session.history().canUndo());
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(original, session.selected().label());
     }
 
@@ -176,10 +181,11 @@ class ButtonEditorSessionTest {
     void undoStartsANewTypingRun() {
         ButtonEditorSession session = newSession();
         session.editSelected("label", b -> b.withLabel("A"));
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         session.editSelected("label", b -> b.withLabel("B"));
-        assertTrue(session.canUndo());
-        assertFalse(session.canRedo());
+        assertTrue(session.history().canUndo());
+        assertFalse(session.history().canRedo());
     }
 
     @Test
@@ -187,16 +193,17 @@ class ButtonEditorSessionTest {
         ButtonEditorSession session = newSession();
         session.clearSelection();
         session.select(session.activePreset().buttons().getLast().id());
-        assertFalse(session.isDirty());
+        assertFalse(session.history().isDirty());
 
         session.nudgeSelected(1, 0);
-        assertTrue(session.isDirty());
-        session.undo();
-        assertFalse(session.isDirty());
+        assertTrue(session.history().isDirty());
+        session.history().undo();
+        session.afterHistoryStep();
+        assertFalse(session.history().isDirty());
 
         session.nudgeSelected(1, 0);
         session.nudgeSelected(-1, 0);
-        assertFalse(session.isDirty());
+        assertFalse(session.history().isDirty());
     }
 
     @Test
@@ -208,13 +215,14 @@ class ButtonEditorSessionTest {
         session.beginLiveEdit();
         session.previewDrag(id, new Anchored(Anchor.TOP_LEFT, 1, 1));
         session.previewDrag(id, new Anchored(Anchor.TOP_LEFT, 9, 9));
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
         session.commitLiveEdit();
 
         assertEquals(new Anchored(Anchor.TOP_LEFT, 9, 9), session.selected().placement());
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -266,16 +274,18 @@ class ButtonEditorSessionTest {
         session.nudgeSelected(1, 0);
         session.nudgeSelected(1, 0);
         session.nudgeSelected(0, 5);
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
 
         // Selecting another button ends the run.
         session.nudgeSelected(1, 0);
         session.select(session.activePreset().buttons().getLast().id());
         session.nudgeSelected(1, 0);
-        session.undo();
-        assertTrue(session.canUndo());
+        session.history().undo();
+        session.afterHistoryStep();
+        assertTrue(session.history().canUndo());
     }
 
     @Test
@@ -290,9 +300,10 @@ class ButtonEditorSessionTest {
         session.commitLiveEdit();
 
         assertEquals(List.of(List.of("b", "c", "a")), topRows(session));
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -304,7 +315,7 @@ class ButtonEditorSessionTest {
         session.cancelLiveEdit();
         session.commitLiveEdit();
         assertEquals(before, session.data());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -343,10 +354,12 @@ class ButtonEditorSessionTest {
         assertEquals(List.of(List.of("a", copy, "b", "c", added)), topRows(session));
 
         // Each is one undo step.
-        session.undo();
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(List.of(List.of("a", "b", "c")), topRows(session));
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -358,9 +371,11 @@ class ButtonEditorSessionTest {
         assertEquals(new Docked(DockEdge.LEFT, 0, 0, 0, 0), session.selected().placement());
         assertEquals(List.of(List.of("a", "b", "c"), List.of(second)), topRows(session));
 
-        session.undo();
-        session.undo();
-        assertFalse(session.canUndo());
+        session.history().undo();
+        session.afterHistoryStep();
+        session.history().undo();
+        session.afterHistoryStep();
+        assertFalse(session.history().canUndo());
     }
 
     @Test
@@ -379,7 +394,8 @@ class ButtonEditorSessionTest {
         session.addFreeButton(place, "Free");
         assertEquals(26, session.selected().size());
         assertEquals(place, session.selected().placement());
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(4, session.activePreset().buttons().size());
     }
 
@@ -397,8 +413,10 @@ class ButtonEditorSessionTest {
         assertEquals(ButtonStyle.FLAT_DARK, session.findButton("a").style());
         assertEquals(30, session.findButton("a").size());
         assertEquals(22, session.findButton("b").size());
-        session.undo();
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
 
         session.resetSelectedLook();
@@ -424,8 +442,10 @@ class ButtonEditorSessionTest {
         assertEquals(0x00FF00, session.findButton("b").color());
         session.addButtonAt(DockEdge.TOP, 0, "New");
         assertEquals(0x00FF00, session.selected().color());
-        session.undo();
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
 
         session.select("b");
@@ -469,7 +489,8 @@ class ButtonEditorSessionTest {
         StoreData before = session.data();
         session.resetAllCustom();
         assertTrue(session.activePreset().buttons().stream().noneMatch(session.activePreset()::isCustom));
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(before, session.data());
     }
 
@@ -499,7 +520,8 @@ class ButtonEditorSessionTest {
         session.resetSelectedNudge();
         assertEquals(
                 new Docked(nudged.edge(), nudged.group(), nudged.order(), 0, 0), session.selected().placement());
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals(nudged, session.selected().placement());
     }
 
@@ -602,9 +624,10 @@ class ButtonEditorSessionTest {
         session.renameActivePreset("Dungeons ");
         assertEquals("Dungeons", session.activePreset().name());
 
-        session.undo();
+        session.history().undo();
+        session.afterHistoryStep();
         assertEquals("P", session.activePreset().name());
-        assertFalse(session.canUndo());
+        assertFalse(session.history().canUndo());
     }
 
     @Test

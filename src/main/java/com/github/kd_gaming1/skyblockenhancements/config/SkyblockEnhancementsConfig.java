@@ -14,8 +14,8 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindLin
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotBindOutlineVisibility;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.HorizontalScrollMode;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiThemeMode;
 import com.github.kd_gaming1.skyblockenhancements.util.ItemRarity;
+import com.github.kdgaming0.enhancedui.UiThemeMode;
 import com.google.gson.JsonObject;
 import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;

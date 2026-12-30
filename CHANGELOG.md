@@ -1,3 +1,8 @@
+## Update 2.1.1
+
+### Changes
+- **Enhanced UI:** The Inventory Button Editor and the Item Price Editor now use Enhanced UI, a sharded menu library made to be used by all Enhanced mods. For you nothing should change, but if you notice any issues please report them.
+
 ## Update 2.1.0
 
 SkyBlock Enhancements 2.1 adds two big features: **Inventory Buttons**, shortcut buttons around your inventory, and **Item Prices**, which shows what your items are worth. Both have their own editor, so you can make them look and work the way you want.

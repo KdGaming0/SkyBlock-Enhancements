@@ -1,9 +1,9 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.icon;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
-import com.github.kd_gaming1.skyblockenhancements.ui.UiGraphic;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiTextures;
 import com.github.kd_gaming1.skyblockenhancements.util.ImageScaler;
+import com.github.kdgaming0.enhancedui.UiGraphic;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.util.HashMap;

@@ -200,7 +200,7 @@ class ButtonImportExportTest {
 
         assertEquals("old", session.activePreset().id());
         assertEquals(List.of("hub"), session.activePreset().areas());
-        session.undo();
+        session.history().undo();
         assertEquals(List.of(owner), session.data().presets());
     }
 

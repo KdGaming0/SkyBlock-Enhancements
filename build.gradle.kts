@@ -28,6 +28,7 @@ repositories {
     strictMaven("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1", "DevAuth", "me.djtheredstoner")
     strictMaven("https://maven.azureaaron.net/releases", "AzureAaron Maven", "net.azureaaron")
     strictMaven("https://repo.polyfrost.org/releases", "Polyfrost", "org.polyfrost.oneconfig")
+    strictMaven("https://maven.kdhub.dev/releases", "KdHub", "com.github.kdgaming0")
 }
 
 dependencies {
@@ -38,6 +39,9 @@ dependencies {
 
     modImplementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
     include("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
+
+    modImplementation("com.github.kdgaming0:enhanced-ui-fabric:${property("deps.enhanced_ui_version")}")
+    include("com.github.kdgaming0:enhanced-ui-fabric:${property("deps.enhanced_ui_version")}")
 
     modImplementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
     include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
@@ -128,6 +132,7 @@ tasks {
             register("minecraft", "mod.mc_compat")
             register("fabric_api", "deps.fabric_api")
             register("fabricloader", "deps.fabric_loader")
+            register("enhanced_ui", "deps.enhanced_ui_version")
             put("java", "JAVA_${requiredJava.majorVersion}")
         }
 
