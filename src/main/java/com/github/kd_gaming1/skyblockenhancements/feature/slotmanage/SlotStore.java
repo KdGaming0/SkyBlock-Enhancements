@@ -33,7 +33,7 @@ public final class SlotStore extends ProfileScopedStore {
     private final byte[] hotbarBindCounts = new byte[HOTBAR_SLOT_COUNT];
 
     public SlotStore() {
-        super(FILE_NAME, VERSION);
+        super(FILE_NAME, VERSION, "skyblock_enhancements.file.slot_locks");
         Arrays.fill(bindTargetBySource, (byte) -1);
     }
 

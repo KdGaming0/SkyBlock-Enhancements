@@ -48,7 +48,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -309,19 +308,6 @@ class ButtonStoreTest {
     }
 
     @Test
-    void saysWhenSavingFails() throws IOException {
-        Path folder = tempDir.resolve("config");
-        Files.writeString(folder, "A file where the folder should be");
-        AtomicInteger failures = new AtomicInteger();
-
-        ButtonStore store = new ButtonStore(folder.resolve("inventory_buttons.json"), failures::incrementAndGet);
-        store.setData(ButtonStore.createDefaultStoreData());
-        AtomicFiles.awaitWrites();
-
-        assertEquals(1, failures.get());
-    }
-
-    @Test
     void unreadableFileIsLeftAloneUntilItLoads() throws IOException {
         Path file = tempDir.resolve("inventory_buttons.json");
         Files.createDirectory(file); // Exists, but reading it fails.
@@ -451,7 +437,7 @@ class ButtonStoreTest {
     }
 
     private static RecentMenus loadRecentMenus(Path file) {
-        return RecentMenus.load(new JsonFile<>(file, AtomicFiles.prettyGson(), String[].class));
+        return RecentMenus.load(JsonFile.logOnly(file, AtomicFiles.prettyGson(), String[].class));
     }
 
     @Test
@@ -460,7 +446,7 @@ class ButtonStoreTest {
         RecentMenus menus = new RecentMenus();
         menus.add("Bazaar");
         menus.add("Auction House");
-        Files.writeString(file, menus.toJson());
+        AtomicFiles.writeJson(file, menus.toSaved());
         assertEquals(List.of("Auction House", "Bazaar"), loadRecentMenus(file).newestFirst());
 
         Files.writeString(file, "{broken");

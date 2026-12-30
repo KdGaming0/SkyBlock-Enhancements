@@ -1,6 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotStore;
+import com.github.kd_gaming1.skyblockenhancements.io.FileProblems.Problem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -8,7 +9,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 
@@ -146,16 +146,17 @@ class ProfileSessionTest {
     void tellsWhichStoresCouldNotBeLoaded(@TempDir Path root) throws IOException {
         // Exists, but reading it fails.
         Path file = Files.createDirectories(root.resolve("profiles/acct-1/profile-a/slot_locks.json"));
-        List<ProfileScopedStore> failed = new ArrayList<>();
+        FileProblems.Report failed =
+                new FileProblems.Report(Problem.NOT_LOADED, "skyblock_enhancements.file.slot_locks", file);
+        FileProblems.takeAll();
         SlotStore store = new SlotStore();
         ProfileSession session = new ProfileSession(root, () -> "acct-1");
         session.register(store);
-        session.onLoadFailed(failed::add);
 
         session.onEnterSkyblock();
-        assertEquals(List.of(), failed); // Without a profile there is nothing to load yet.
+        assertEquals(List.of(), FileProblems.takeAll()); // Without a profile there is nothing to load yet.
         session.onProfileSeen("profile-a");
-        assertEquals(List.of(store), failed);
+        assertEquals(List.of(failed), FileProblems.takeAll());
         assertTrue(store.hasLoadFailed());
         // The profile is known, so nobody has to wait for it.
         assertTrue(session.isLoaded());
@@ -166,14 +167,38 @@ class ProfileSessionTest {
         session.onDisconnect();
         assertFalse(store.hasLoadFailed());
         session.onEnterSkyblock();
-        assertEquals(List.of(store, store), failed);
+        assertEquals(List.of(failed), FileProblems.takeAll());
 
         Files.delete(file);
         session.onDisconnect();
         session.onEnterSkyblock();
-        assertEquals(2, failed.size());
+        assertEquals(List.of(), FileProblems.takeAll());
         assertTrue(store.isLoaded());
         assertFalse(store.hasLoadFailed());
+        AtomicFiles.awaitWrites();
+    }
+
+    @Test
+    void tellsAboutADamagedStoreOnce(@TempDir Path root) throws IOException {
+        Path file = Files.createDirectories(root.resolve("profiles/acct-1/profile-a")).resolve("slot_locks.json");
+        Files.writeString(file, "corrupt{{{");
+        FileProblems.takeAll();
+        SlotStore store = new SlotStore();
+        ProfileSession session = new ProfileSession(root, () -> "acct-1");
+        session.register(store);
+
+        session.onEnterSkyblock();
+        session.onProfileSeen("profile-a");
+        assertTrue(store.isLoaded());
+        assertEquals(
+                List.of(new FileProblems.Report(
+                        Problem.MOVED_ASIDE, "skyblock_enhancements.file.slot_locks", file)),
+                FileProblems.takeAll());
+
+        AtomicFiles.awaitWrites();
+        session.onDisconnect();
+        session.onEnterSkyblock();
+        assertEquals(List.of(), FileProblems.takeAll());
         AtomicFiles.awaitWrites();
     }
 

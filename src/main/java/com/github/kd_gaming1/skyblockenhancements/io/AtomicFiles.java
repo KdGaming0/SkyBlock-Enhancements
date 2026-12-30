@@ -19,7 +19,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 
 /**
@@ -126,14 +125,15 @@ public final class AtomicFiles {
     }
 
     /**
-     * Reads a JSON file, which is never null. How it fails says what to do with the file, for all files that
+     * Reads a JSON file, which is never null. Only for {@link JsonFile} and {@link ProfileScopedStore}, which also
+     * tell the player about problems. How it fails says what to do with the file, for all files that
      * cannot be downloaded or made again.
      *
      * @throws JsonParseException if it is damaged: empty, not text, or not the expected JSON. Move it aside with
      *     {@link #quarantine} and start over.
      * @throws IOException if it could not be read now, but may be fine. Keep it, and do not save over it.
      */
-    public static <T> T readJson(Path file, Gson gson, Class<T> type) throws IOException {
+    static <T> T readJson(Path file, Gson gson, Class<T> type) throws IOException {
         T value;
         try {
             value = gson.fromJson(readString(file), type);
@@ -151,23 +151,15 @@ public final class AtomicFiles {
         writer().execute(task);
     }
 
-    /** Serializes {@code json} on the calling thread and writes it atomically in the background. */
-    public static void writeStringAsync(Path target, String content, Consumer<Exception> onFailure) {
+    /** Writes a file atomically in the background. If that fails, it is only logged. */
+    public static void writeStringAsync(Path target, String content) {
         writer().execute(() -> {
             try {
                 writeString(target, content);
             } catch (IOException | RuntimeException e) {
-                if (onFailure != null) {
-                    onFailure.accept(e);
-                } else {
-                    SkyblockEnhancements.LOGGER.error("Failed to write {}", target, e);
-                }
+                SkyblockEnhancements.LOGGER.error("Failed to write {}", target, e);
             }
         });
-    }
-
-    public static void writeStringAsync(Path target, String content) {
-        writeStringAsync(target, content, null);
     }
 
     /** Blocks until every queued background write has finished. No-op if no async I/O ever ran. */

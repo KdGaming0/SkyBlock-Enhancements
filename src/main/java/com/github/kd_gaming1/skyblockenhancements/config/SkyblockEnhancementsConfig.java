@@ -287,7 +287,8 @@ public class SkyblockEnhancementsConfig extends MidnightConfig {
         Path file = configInstances.get(SkyblockEnhancements.MOD_ID).getJsonFilePath();
         AtomicFiles.executeAsync(() -> {
             try {
-                JsonObject saved = AtomicFiles.readJson(file, AtomicFiles.prettyGson(), JsonObject.class);
+                // Not a JsonFile, as this one belongs to MidnightLib and must never be moved aside.
+                JsonObject saved = AtomicFiles.prettyGson().fromJson(AtomicFiles.readString(file), JsonObject.class);
                 saved.addProperty(field, true);
                 AtomicFiles.writeJson(file, saved);
             } catch (IOException | RuntimeException e) {

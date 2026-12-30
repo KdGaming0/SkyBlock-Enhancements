@@ -1,12 +1,14 @@
 package com.github.kd_gaming1.skyblockenhancements.io;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
+import com.github.kd_gaming1.skyblockenhancements.io.FileProblems.Problem;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 
 /**
  * Base class for JSON data persisted per SkyBlock profile directory.
@@ -22,15 +24,18 @@ public abstract class ProfileScopedStore {
 
     private final String fileName;
     private final int version;
+    private final String nameKey;
 
     private volatile boolean dirty;
     private boolean loaded;
     private boolean loadFailed;
     private volatile int loadGeneration;
 
-    protected ProfileScopedStore(String fileName, int version) {
+    /** {@code nameKey} is what the player is told if there is a problem with the file, see {@link FileProblems}. */
+    protected ProfileScopedStore(String fileName, int version, String nameKey) {
         this.fileName = fileName;
         this.version = version;
+        this.nameKey = Objects.requireNonNull(nameKey, "nameKey");
     }
 
     protected abstract void writeTo(JsonObject root);
@@ -70,7 +75,7 @@ public abstract class ProfileScopedStore {
     }
 
     /** Snapshot produced off-thread by {@link #readFromDisk(Path)} and applied on the client thread. */
-    record DiskSnapshot(JsonObject root, boolean loadedWhenNoRoot) {}
+    record DiskSnapshot(Path file, JsonObject root, boolean loadedWhenNoRoot) {}
 
     /**
      * Loads this store synchronously from {@code profileDir}. If the file is missing, starts empty
@@ -86,23 +91,26 @@ public abstract class ProfileScopedStore {
     final DiskSnapshot readFromDisk(Path profileDir) {
         Path file = profileDir.resolve(fileName);
         if (!Files.exists(file)) {
-            return new DiskSnapshot(null, true);
+            return new DiskSnapshot(file, null, true);
         }
 
         try {
-            return new DiskSnapshot(AtomicFiles.readJson(file, AtomicFiles.prettyGson(), JsonObject.class), true);
+            JsonObject root = AtomicFiles.readJson(file, AtomicFiles.prettyGson(), JsonObject.class);
+            return new DiskSnapshot(file, root, true);
         } catch (IOException e) {
             SkyblockEnhancements.LOGGER.error(
                     "Could not read {}; saving is disabled until the next load, to keep the file", file, e);
-            return new DiskSnapshot(null, false);
+            return new DiskSnapshot(file, null, false);
         } catch (JsonParseException e) {
             SkyblockEnhancements.LOGGER.error("{} is damaged; quarantining and starting fresh", file, e);
             boolean quarantined = AtomicFiles.quarantine(file);
-            if (!quarantined) {
+            if (quarantined) { // Said here, since it is not found again if this load is dropped for another one.
+                FileProblems.report(Problem.MOVED_ASIDE, nameKey, file);
+            } else {
                 SkyblockEnhancements.LOGGER.error(
                         "Saving {} is disabled until the next load, to keep the broken file", fileName);
             }
-            return new DiskSnapshot(null, quarantined);
+            return new DiskSnapshot(file, null, quarantined);
         }
     }
 
@@ -113,7 +121,9 @@ public abstract class ProfileScopedStore {
         JsonObject root = snapshot.root();
         if (root == null) {
             loaded = snapshot.loadedWhenNoRoot();
-            loadFailed = !loaded;
+            if (!loaded) {
+                onLoadFailed(snapshot.file());
+            }
             return;
         }
 
@@ -126,11 +136,16 @@ public abstract class ProfileScopedStore {
             SkyblockEnhancements.LOGGER.error(
                     "Failed to decode {}; saving is disabled until the next load", fileName, e);
             clearMemory();
-            loadFailed = true;
+            onLoadFailed(snapshot.file());
             return;
         }
 
         loaded = true;
+    }
+
+    private void onLoadFailed(Path file) {
+        loadFailed = true;
+        FileProblems.report(Problem.NOT_LOADED, nameKey, file);
     }
 
     /**
@@ -161,11 +176,10 @@ public abstract class ProfileScopedStore {
             return;
         }
 
-        AtomicFiles.writeStringAsync(profileDir.resolve(fileName), json, e -> {
+        FileProblems.save(profileDir.resolve(fileName), json, nameKey, () -> {
             if (loadGeneration == generation) {
                 dirty = true;
             }
-            SkyblockEnhancements.LOGGER.error("Failed to save {}", fileName, e);
         });
     }
 }

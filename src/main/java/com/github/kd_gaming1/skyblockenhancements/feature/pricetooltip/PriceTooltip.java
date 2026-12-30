@@ -12,7 +12,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Hel
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleStore;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
-import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import java.nio.file.Path;
@@ -78,9 +77,7 @@ public final class PriceTooltip {
             Path folder = configFolder != null
                     ? configFolder
                     : FabricLoader.getInstance().getConfigDir().resolve(SkyblockEnhancements.MOD_ID);
-            styles = new PriceStyleStore(
-                    folder.resolve("price_tooltip.json"),
-                    () -> HudFeedback.sendError("skyblock_enhancements.price_editor.save_failed"));
+            styles = new PriceStyleStore(folder.resolve("price_tooltip.json"));
             prices = PriceData.create(folder.resolve("data"), Minecraft.getInstance());
             instance = new PriceTooltip(prices, text -> Minecraft.getInstance().font.width(text));
         }

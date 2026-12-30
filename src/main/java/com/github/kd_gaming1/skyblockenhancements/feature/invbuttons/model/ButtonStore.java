@@ -30,11 +30,8 @@ public final class ButtonStore {
     public static final String FILE_NAME = "inventory_buttons.json";
     public static final String STARTER_PRESET_ID = "starter";
 
-
     private final Path file;
     private final JsonFile<StoreData> saved;
-    /** Called on the writer thread. */
-    private final Runnable onSaveFailed;
     private StoreData data;
     private long revision;
     /** The key of the SkyBlock island the player is on, or null. */
@@ -49,13 +46,9 @@ public final class ButtonStore {
     private long visibleRevision;
 
     public ButtonStore(Path file) {
-        this(file, () -> {});
-    }
-
-    public ButtonStore(Path file, Runnable onSaveFailed) {
         this.file = Objects.requireNonNull(file, "file");
-        this.saved = new JsonFile<>(file, ButtonJson.GSON, StoreData.class);
-        this.onSaveFailed = Objects.requireNonNull(onSaveFailed, "onSaveFailed");
+        this.saved = JsonFile.playerData(
+                file, ButtonJson.GSON, StoreData.class, "skyblock_enhancements.file.inventory_buttons");
         this.data = createDefaultStoreData();
         this.revision = 1L;
     }
@@ -189,8 +182,11 @@ public final class ButtonStore {
             parsed = null;
         }
         if (parsed == null) {
-            setData(isFirst ? firstLayout.get() : createDefaultStoreData());
-            return;
+            parsed = isFirst ? firstLayout.get() : createDefaultStoreData();
+            if (!saved.isReadOnly()) { // Otherwise the player would also be told that this was not saved.
+                setData(parsed);
+                return;
+            }
         }
         this.data = parsed;
         this.revision++;
@@ -261,19 +257,7 @@ public final class ButtonStore {
     public void setData(StoreData newData) {
         this.data = Objects.requireNonNull(newData, "newData");
         this.revision++;
-        saveAsync();
-    }
-
-    private void saveAsync() {
-        if (!saved.canWrite()) {
-            SkyblockEnhancements.LOGGER.error("Not saving inventory buttons, to keep the existing file {}", file);
-            return;
-        }
-        String json = ButtonJson.GSON.toJson(data, StoreData.class);
-        AtomicFiles.writeStringAsync(file, json, e -> {
-            SkyblockEnhancements.LOGGER.error("Could not save inventory buttons to {}", file, e);
-            onSaveFailed.run();
-        });
+        saved.save(newData);
     }
 
     public static StoreData createDefaultStoreData() {

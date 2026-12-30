@@ -2,10 +2,10 @@ package com.github.kd_gaming1.skyblockenhancements.feature.slotmanage;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.io.JsonFile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,18 +37,7 @@ public final class LegacySlotMigration {
 
     /** Null if there is no such file or it cannot be used. One that cannot be read now is kept for the next start. */
     private static JsonObject readOrNull(Path legacyFile) {
-        if (!Files.exists(legacyFile)) {
-            return null;
-        }
-        try {
-            return AtomicFiles.readJson(legacyFile, AtomicFiles.prettyGson(), JsonObject.class);
-        } catch (JsonParseException e) {
-            SkyblockEnhancements.LOGGER.warn("Legacy {} is damaged; quarantining", legacyFile, e);
-            AtomicFiles.quarantine(legacyFile);
-        } catch (IOException e) {
-            SkyblockEnhancements.LOGGER.warn("Could not read legacy {}; trying again next start", legacyFile, e);
-        }
-        return null;
+        return JsonFile.logOnly(legacyFile, AtomicFiles.prettyGson(), JsonObject.class).readOrNull();
     }
 
     private static void migrateSlotLocks(Path modConfigDir) {

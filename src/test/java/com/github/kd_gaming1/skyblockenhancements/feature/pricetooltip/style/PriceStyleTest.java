@@ -277,6 +277,6 @@ class PriceStyleTest {
     }
 
     private PriceStyleStore store() {
-        return new PriceStyleStore(folder.resolve("price_tooltip.json"), () -> {});
+        return new PriceStyleStore(folder.resolve("price_tooltip.json"));
     }
 }

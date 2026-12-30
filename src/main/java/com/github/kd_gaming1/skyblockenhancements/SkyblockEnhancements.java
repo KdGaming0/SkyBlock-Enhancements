@@ -14,6 +14,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager
 import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotOverlayRenderer;
 import com.github.kd_gaming1.skyblockenhancements.feature.tooltipscroll.TooltipScroll;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
+import com.github.kd_gaming1.skyblockenhancements.io.FileProblems;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileIdRequester;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileSession;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
@@ -41,6 +42,7 @@ public class SkyblockEnhancements implements ClientModInitializer {
 
         // Shared infrastructure
         AtomicFiles.registerLifecycle();
+        FileProblems.registerLifecycle();
         HypixelLocationState.register();
         ProfileSession.registerLifecycle();
         ProfileIdRequester.register();

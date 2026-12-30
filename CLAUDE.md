@@ -34,6 +34,7 @@ Run all Gradle commands through the wrapper (`./gradlew`):
 
 - Menus are made with **Enhanced UI** (`com.github.kdgaming0.enhancedui`), a separate library mod bundled with jar-in-jar. General widgets, themes and UI textures belong there; only what a single menu here needs belongs in this repo.
 - All user-facing text goes in `src/main/resources/assets/skyblock_enhancements/lang/en_us.json` (literal `%` written as `%%`), not hardcoded English `Component.literal(...)`.
+- New JSON files with something the player made or chose use `JsonFile.playerData(...)`, or `ProfileScopedStore` if there is one per SkyBlock profile. Both keep files that cannot be used and tell the player in the chat (`FileProblems`), so features need no warnings of their own. Each needs a `skyblock_enhancements.file.<name>` text and a `.missing` one. Only use `JsonFile.logOnly(...)` for what the player would not miss.
 - When asked to create a git commit, always include a `Co-Authored-By` trailer (e.g. `Co-Authored-By: Antigravity <noreply@google.com>`).
 
 ## graphify

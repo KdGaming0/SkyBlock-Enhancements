@@ -29,7 +29,7 @@ public final class RecentMenus {
     private String newestKey;
 
     public static void init(Path file) {
-        savedFile = new JsonFile<>(file, AtomicFiles.prettyGson(), String[].class);
+        savedFile = JsonFile.logOnly(file, AtomicFiles.prettyGson(), String[].class);
         loaded = false;
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!InventoryButtons.isEnabled()
@@ -41,8 +41,8 @@ public final class RecentMenus {
             if (title != null) {
                 ensureLoaded();
                 // Reordering alone is not worth writing to disk every time a menu opens.
-                if (instance.add(title) && savedFile.canWrite()) {
-                    AtomicFiles.writeStringAsync(file, instance.toJson());
+                if (instance.add(title)) {
+                    savedFile.save(instance.toSaved());
                 }
             }
         });
@@ -96,7 +96,7 @@ public final class RecentMenus {
         return new ArrayList<>(titles.values()).reversed();
     }
 
-    public String toJson() {
-        return AtomicFiles.prettyGson().toJson(titles.values());
+    public String[] toSaved() {
+        return titles.values().toArray(String[]::new);
     }
 }

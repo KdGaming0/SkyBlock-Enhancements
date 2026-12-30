@@ -59,11 +59,6 @@ public final class SlotManager {
         ProfileSession session = ProfileSession.getInstance();
         session.register(STORE);
         session.onProfileChanged(SlotManager::clearTransientUiState);
-        session.onLoadFailed(store -> {
-            if (store == STORE && isEnabled()) {
-                HudFeedback.sendError("skyblock_enhancements.slotlock.load_failed");
-            }
-        });
 
         editKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.skyblock_enhancements.lock_slot",

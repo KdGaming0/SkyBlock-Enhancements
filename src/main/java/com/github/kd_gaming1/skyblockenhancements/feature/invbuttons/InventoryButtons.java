@@ -20,7 +20,6 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.Rece
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ConversionMessage;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.InventoryButtonsMod;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
-import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -89,8 +88,7 @@ public final class InventoryButtons {
     public static void init() {
         configFolder = FabricLoader.getInstance().getConfigDir();
         Path file = configFolder.resolve(SkyblockEnhancements.MOD_ID).resolve(ButtonStore.FILE_NAME);
-        store = new ButtonStore(
-                file, () -> HudFeedback.sendError("skyblock_enhancements.invbuttons.save_failed"));
+        store = new ButtonStore(file);
         // Load eagerly only when enabled or when an un-migrated Inventory Buttons mod folder exists.
         if (SkyblockEnhancementsConfig.enableInventoryButtons
                 || (Files.notExists(file) && Files.isDirectory(configFolder.resolve(InventoryButtonsMod.MOD_ID)))) {

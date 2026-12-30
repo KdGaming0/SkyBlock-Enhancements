@@ -60,12 +60,12 @@ public final class HudFeedback {
     }
 
     /** A red message in the chat, for when no screen can show it. Can be called on any thread. */
-    public static void sendError(String translationKey) {
+    public static void sendError(String translationKey, Object... args) {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.player != null) {
                 client.player.sendSystemMessage(
-                        Component.translatable(translationKey).withStyle(ChatFormatting.RED));
+                        Component.translatable(translationKey, args).withStyle(ChatFormatting.RED));
             }
         });
     }

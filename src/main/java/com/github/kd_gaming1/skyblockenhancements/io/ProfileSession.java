@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -42,7 +41,6 @@ public final class ProfileSession {
     private final Executor clientExecutor;
     private final List<ProfileScopedStore> stores = new ArrayList<>();
     private final List<Runnable> profileChangeListeners = new ArrayList<>();
-    private final List<Consumer<ProfileScopedStore>> loadFailureListeners = new ArrayList<>();
 
     private State state = State.UNKNOWN;
     private String profileId;
@@ -102,11 +100,6 @@ public final class ProfileSession {
 
     public void onProfileChanged(Runnable listener) {
         profileChangeListeners.add(listener);
-    }
-
-    /** {@code listener} gets every store with a file that could not be loaded, on the client thread. */
-    public void onLoadFailed(Consumer<ProfileScopedStore> listener) {
-        loadFailureListeners.add(listener);
     }
 
     public State state() {
@@ -308,11 +301,7 @@ public final class ProfileSession {
             List<ProfileScopedStore> storeList,
             List<ProfileScopedStore.DiskSnapshot> snapshots) {
         for (int i = 0, size = storeList.size(); i < size; i++) {
-            ProfileScopedStore store = storeList.get(i);
-            store.applySnapshot(snapshots.get(i));
-            if (store.hasLoadFailed()) {
-                loadFailureListeners.forEach(listener -> listener.accept(store));
-            }
+            storeList.get(i).applySnapshot(snapshots.get(i));
         }
     }
 
