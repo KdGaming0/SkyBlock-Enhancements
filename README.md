@@ -18,48 +18,17 @@
 
 ## Features
 
-- **[Slot Locking & Binding](#slot-locking--binding):** Lock inventory slots against accidental moves or drops, and bind inventory slots to hotbar slots for one-click swapping.
+- **[Inventory Buttons](#inventory-buttons):** Add customizable shortcut buttons around inventory and container screens for quick commands, screens, settings, and presets.
+- **[Item Prices](#item-prices):** See Bazaar, Auction House, and NPC prices in item tooltips, and customize how they look.
+- **[Slot Locking & Binding](#slot-locking--binding):** Lock inventory slots against accidental moves or drops, bind inventory slots to hotbar slots for one-click swapping, and manage multiple slot layouts in the Slot Editor.
+- **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
+- **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
 - **[Rarity Drop Guard](#rarity-drop-guard):** Prevent accidentally dropping valuable SkyBlock items.
 - **[Save Cursor Position](#save-cursor-position):** Keep your cursor where you left it when switching between SkyBlock menus.
 - **[Potion & Compactor Overlay](#potion--compactor-overlay):** Highlight enabled and disabled slots in Toggle Potion Effects and Personal Compactor menus.
-- **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
-- **[Inventory Buttons](#inventory-buttons):** Add customizable shortcut buttons around inventory and container screens for quick commands, screens, settings, and presets.
-- **[Item Prices](#item-prices):** See Bazaar, Auction House, and NPC prices in item tooltips, and customize how they look.
-- **[Tooltip Scrolling](#tooltip-scrolling):** Smooth vertical and horizontal scrolling for long item tooltips.
-- **[Missing & Not-Maxed Enchantments](#missing--not-maxed-enchantments):** See missing and non-maxed enchantments directly in SkyBlock item tooltips.
 - **[Fullbright](#fullbright):** Adjustable 0–100% fullbright using a custom lightmap shader.
+- **[Auto Sprint](#auto-sprint):** Automatic sprinting on SkyBlock following normal vanilla sprint rules.
 - **[General Quality-of-Life](#general-quality-of-life):** No Double Sneak, a subtle incompatible resource pack indicator, hidden item frames, and multiplayer disconnect confirmation.
-
-### Slot Locking & Binding
-
-Keep important items safe and swap gear quickly between your inventory and hotbar. All locks and binds are saved per account and per SkyBlock profile so different profiles never overwrite each other.
-
-- **Locking Slots:** Tap the Slot Edit key (<kbd>L</kbd> by default) while hovering over a player inventory slot in any container screen to lock or unlock it. Locked slots cannot be clicked or moved, and Q-drop behavior can be set to **Never**, **In Dungeons Only**, or **Always**.
-- **Binding Slots:** Hold the Slot Edit key in your inventory to enter bind mode, then click or drag between an inventory slot and a hotbar slot (in either direction). You can bind multiple inventory slots to the same hotbar slot.
-- **Swapping & Unbinding:** <kbd>Shift</kbd> + Left-click a bound slot to swap the items between the inventory and hotbar. <kbd>Shift</kbd> + Right-click (or Right-click while in bind mode) to unbind from either end.
-- **Customization:** Choose the lock icon corner, optional locked-slot tint, outline and connecting line visibility (including **Hover Only**), **Straight** or **Elbow** lines, hover-focused dimming, optional item-rarity color matching, custom colors, and UI sound feedback.
-
-### Rarity Drop Guard
-
-Stops you from accidentally dropping valuable SkyBlock items. Disabled by default.
-
-- Protects items at or above a rarity you choose (**Rare** by default), both from the drop key and from being dragged out of an inventory screen.
-- **Triple-Drop Escape Hatch:** Lets you drop items at or above the minimum rarity by pressing drop three times in a short time window.
-
-### Save Cursor Position
-
-Keeps your cursor where it was when you quickly switch from one menu to the next.
-
-- Configurable timeout window (in milliseconds), or enable **Never Reset** to always restore your last cursor position when opening a container.
-- Optional **Whitelist** or **Blacklist** filtering by menu title.
-
-### Potion & Compactor Overlay
-
-Renders configurable colored overlays over toggleable slots in Hypixel's **Toggle Potion Effects** and **Personal Compactor** menus (green for enabled, red for disabled by default).
-
-### Auto Sprint
-
-Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open, with a separate option to allow **Auto Sprint in Water**. Disabled by default.
 
 ### Inventory Buttons
 
@@ -72,6 +41,7 @@ Add your own shortcut buttons around your inventory and container screens for qu
   - **Copy Text**, with the same placeholders.
   - **Open URL**, with the same placeholders and Minecraft's usual question before opening a link.
   - **Switch Preset** to change to another set of buttons with one click.
+  - **Switch Slot Layout** to switch to a specific slot layout or cycle to the next layout.
   - **Open Screen** (Minecraft options, SBE config, Button Editor, Mod Menu, or any other mod's config screen via Mod Menu).
   - **Toggle Setting** (SBE settings, selected vanilla options, and other mods' MidnightLib settings).
 - **Visual Button Editor:** Open with `/sbe buttons`, the configurable keybind, or the config screen. Supports **Docked** (edge/row) and **Free** (corner-anchored) buttons with drag-and-drop placement, optional grid and alignment snapping, live previews, a sidebar for editing button properties, **Undo / Redo**, 5 button styles (**Vanilla**, **Slot**, **Flat Dark**, **Transparent**, and **Custom Color**) with adjustable sizes (icons grow with larger buttons), and **Dark**, **Light**, and **Transparent** menu themes (Transparent by default).
@@ -98,15 +68,18 @@ Shows what an item is worth directly in its tooltip while you are on SkyBlock. E
 
 <br clear="right">
 
-### Tooltip Scrolling
+### Slot Locking & Binding
 
-<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/tooltip-scrolling.webp" alt="Scrolling in Enhanced Storage: normal scroll moves storage pages, Left Alt + Scroll scrolls the hovered Archaic Spade tooltip vertically, and Left Alt + Ctrl + Scroll scrolls it sideways" width="380" align="right" style="float: right; margin-left: 16px">
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/slot-editor.webp" alt="Slot Editor showing locked slots, dashed straight and curved gradient bind lines, and the layout and visual customization sidebar" width="380" align="right" style="float: right; margin-left: 16px">
 
-Scroll long item tooltips smoothly with your mouse wheel.
+Keep important items safe, swap gear quickly between your inventory and hotbar, and switch between multiple layouts for different activities. Your **Default** layout is saved per account and per SkyBlock profile so different profiles never overwrite each other, while custom layouts work across profiles (sharing your Default layout's per-profile locks or using their own).
 
-- **Smooth or Instant Scrolling:** Frame-rate-independent smooth scrolling by default (or switch to instant scrolling), with configurable scroll speed, inverted direction, and top-anchoring for tall tooltips.
-- **Horizontal Scroll Mode:** Choose between **Ctrl + Scroll** (default, keeping <kbd>Shift</kbd> free for expanding Missing Enchantments), **Shift + Scroll**, **Native Only** (trackpad/tilt-wheel), or **Off**.
-- **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens (shown here with [Enhanced Storage](https://modrinth.com/mod/skyblock-enhanced-storage)).
+- **Locking Slots:** Tap the Slot Edit key (<kbd>L</kbd> by default) while hovering over a player inventory slot in any container screen to lock or unlock it. Locked slots cannot be clicked or moved, and Q-drop behavior can be set to **Never**, **In Dungeons**, or **Always**.
+- **Binding Slots:** Hold the Slot Edit key in your inventory to enter bind mode, then click or drag between an inventory slot and a hotbar slot (in either direction). You can bind multiple inventory slots to the same hotbar slot.
+- **Swapping & Unbinding:** <kbd>Shift</kbd> + Left-click a bound slot to swap the items between the inventory and hotbar. When multiple inventory slots are bound to one hotbar slot, swapping from the hotbar returns to the slot you last swapped with. <kbd>Shift</kbd> + Right-click (or Right-click while in bind mode) to unbind from either end.
+- **Slot Layouts:** Create multiple sets of locks and binds (such as one for mining and one for dungeons). Switch between them with the **Next Slot Layout** keybind, an Inventory Button, or `/sbe slots layout <name>`, or assign layouts to **SkyBlock islands** so they switch automatically when you warp. Export and import layouts using `SBESLOT` codes.
+- **Slot Editor:** Open with `/sbe slots` or the config screen to lock and bind slots on a preview of your inventory, manage layouts, and adjust visual settings, with **Undo / Redo**.
+- **Customization:** In the Slot Editor, choose the lock icon corner, optional locked-slot tint, separate outline and line visibility, **Lines for** (**Hovered slot** by default, or **All slots**), **Straight** or **Curved** lines, adjustable line width, optional dashed lines with configurable dash length, color gradients between inventory and hotbar slots, optional item-rarity color matching, custom colors, and UI sound feedback.
 
 <br clear="right">
 
@@ -123,6 +96,36 @@ Appends missing enchantments and enchantments below their target max level direc
 
 <br clear="right">
 
+### Tooltip Scrolling
+
+<img src="https://raw.githubusercontent.com/KdGaming0/SkyBlock-Enhancements/main/docs/images/tooltip-scrolling.webp" alt="Scrolling in Enhanced Storage: normal scroll moves storage pages, Left Alt + Scroll scrolls the hovered Archaic Spade tooltip vertically, and Left Alt + Ctrl + Scroll scrolls it sideways" width="380" align="right" style="float: right; margin-left: 16px">
+
+Scroll long item tooltips smoothly with your mouse wheel.
+
+- **Smooth or Instant Scrolling:** Frame-rate-independent smooth scrolling by default (or switch to instant scrolling), with configurable scroll speed, inverted direction, and top-anchoring for tall tooltips.
+- **Horizontal Scroll Mode:** Choose between **Ctrl + Scroll** (default, keeping <kbd>Shift</kbd> free for expanding Missing Enchantments), **Shift + Scroll**, **Native Only** (trackpad/tilt-wheel), or **Off**.
+- **Scroll Priority Key:** Hold the **Tooltip Scroll Priority** key (<kbd>Left Alt</kbd> by default, rebindable in Controls) to prioritize scrolling the tooltip over scrollable screens (shown here with [Enhanced Storage](https://modrinth.com/mod/skyblock-enhanced-storage)).
+
+<br clear="right">
+
+### Rarity Drop Guard
+
+Stops you from accidentally dropping valuable SkyBlock items. Disabled by default.
+
+- Protects items at or above a rarity you choose (**Rare** by default), both from the drop key and from being dragged out of an inventory screen.
+- **Triple-Drop Escape Hatch:** Lets you drop items at or above the minimum rarity by pressing drop three times in a short time window.
+
+### Save Cursor Position
+
+Keeps your cursor where it was when you quickly switch from one menu to the next.
+
+- Configurable timeout window (in milliseconds), or enable **Never Reset** to always restore your last cursor position when opening a container.
+- Optional **Whitelist** or **Blacklist** filtering by menu title.
+
+### Potion & Compactor Overlay
+
+Renders configurable colored overlays over toggleable slots in Hypixel's **Toggle Potion Effects** and **Personal Compactor** menus (green for enabled, red for disabled by default).
+
 ### Fullbright
 
 Adjustable **0–100%** fullbright without messing up Minecraft's normal brightness slider.
@@ -130,6 +133,10 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 - **Shader Path (Default):** Uses a lightweight lightmap shader override that leaves your vanilla brightness setting untouched.
 - **Iris & Gamma Fallback:** Automatically switches to gamma mode when Iris shaders are active (or if you prefer gamma mode in settings).
 - Includes an optional keybind toggle (unbound by default).
+
+### Auto Sprint
+
+Automatically supplies sprint input while on Hypixel SkyBlock when no GUI screen is open, with a separate option to allow **Auto Sprint in Water**. Disabled by default.
 
 ### General Quality-of-Life
 
@@ -145,11 +152,14 @@ Adjustable **0–100%** fullbright without messing up Minecraft's normal brightn
 | Lock / unlock slot (tap) or bind slots (hold) | <kbd>L</kbd> (rebindable) |
 | Swap bound slots | <kbd>Shift</kbd> + Left-click |
 | Unbind slot | <kbd>Shift</kbd> + Right-click |
+| Next Slot Layout | Unbound by default (set in Controls) |
 | Tooltip Scroll Priority | <kbd>Left Alt</kbd> (rebindable) |
 | Toggle Fullbright | Unbound by default (set in Controls) |
 | Open Inventory Button Editor | Unbound by default (set in Controls) |
 | Open settings | `/sbe` or `/skyblockenhancements` |
 | Open settings (alias) | `/sbe config` or `/skyblockenhancements config` |
+| Open Slot Editor | `/sbe slots` (also `/skyblockenhancements slots`) |
+| Switch Slot Layout | `/sbe slots layout <name>` (also `/skyblockenhancements slots layout <name>`) |
 | Open Inventory Button Editor | `/sbe buttons` or `/sbe buttons edit` (also `/skyblockenhancements buttons`) |
 | Open Item Price Editor | `/sbe prices` (also `/skyblockenhancements prices`) |
 | Switch Inventory Buttons preset | `/sbe buttons preset <name>` (also `/skyblockenhancements buttons preset <name>`) |
@@ -162,7 +172,7 @@ Client-side only. Putting it on a server does nothing.
 
 You need [Fabric Loader](https://fabricmc.net/use/installer/) and [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is optional (and lets Inventory Buttons open other mods' config screens).
 
-Drop Fabric API and the [latest SkyBlock Enhancements](https://modrinth.com/mod/skyblock-enhancements/versions) into your `mods` folder, and you are ready to play. MidnightLib and HM API are included in the mod, so you don't need to download them separately.
+Drop Fabric API and the [latest SkyBlock Enhancements](https://modrinth.com/mod/skyblock-enhancements/versions) into your `mods` folder, and you are ready to play. MidnightLib, Enhanced UI, and HM API are included in the mod, so you don't need to download them separately.
 
 SkyBlock Enhancements 2.1 supports **Minecraft 26.3 & 26.4** (including **26.4.1**) for Fabric. All supported versions are listed on the [versions page](https://modrinth.com/mod/skyblock-enhancements/versions).
 

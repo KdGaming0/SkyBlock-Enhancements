@@ -1,7 +1,16 @@
 ## Update 2.1.1
 
-### Changes
-- **Enhanced UI:** The Inventory Button Editor and the Item Price Editor now use Enhanced UI, a sharded menu library made to be used by all Enhanced mods. For you nothing should change, but if you notice any issues please report them.
+### **Slot Layouts**
+- **Slot Layouts:** Make several sets of slot locks and binds, such as one for mining and one for dungeons. Switch between them with a keybind, an inventory button (specific layout or next layout), or `/sbe slots layout <name>`, or let them switch automatically by giving them a specific island to activate on.
+- **Slot Editor:** Open it with `/sbe slots` or from the config screen to lock and bind slots on a preview of your inventory, with **Undo / Redo**. The settings for how locks and binds look have moved here.
+- **Share Layouts:** Export and import layouts with `SBESLOT` codes.
+- **New Line Styles:** Lines between bound slots can be curved, dashed, thicker, or fade between two colors.
+
+### **Changes**
+- **Enhanced UI:** The Inventory Button Editor, Item Price Editor, and Slot Editor now use Enhanced UI, a shared menu library bundled for all Enhanced mods. Everything should work the same — please report any issues you notice.
+- **Bind Lines:** Lines are now only shown for the slot under your mouse by default. To see all of them again, set **Lines for** to **All slots** in the Slot Editor.
+- **Swapping Bound Slots:** If several slots are bound to one hotbar slot, swapping from the hotbar now goes back to the slot you last swapped with.
+- **Warnings for Broken Files:** If your slot locks, slot layouts, inventory buttons, or item price look cannot be loaded or saved, a chat message now tells you. Damaged files are kept, so nothing is deleted.
 
 ## Update 2.1.0
 
