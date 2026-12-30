@@ -4,12 +4,12 @@ import com.github.kdgaming0.enhancedui.UiTexts;
 import com.github.kdgaming0.enhancedui.UiTheme;
 import com.github.kdgaming0.enhancedui.layout.UiSidebar;
 import com.github.kdgaming0.enhancedui.layout.UiToolbar;
+import com.github.kdgaming0.enhancedui.layout.UiToolbar.Side;
 import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
 import com.github.kdgaming0.enhancedui.widget.UiButton;
 import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.CommonComponents;
@@ -89,11 +89,11 @@ final class EditorToolbar {
         int actionsX = right - actionsWidth(actionW);
         addCancelAndSave(actionsX, actionW);
         int undoX = actionsX - MARGIN - PAIR_W;
-        addHistory(undoX);
+        toolbarAt(undoX).history(Side.LEFT);
         int rightX = undoX; // Where the space for the preset and preview options ends.
         if (showTheme) {
             rightX -= themeW;
-            addThemeButton(rightX);
+            toolbarAt(rightX).theme(Side.LEFT, screen::switchTheme);
         }
 
         int previewW = MIN_PREVIEW_W + PAIR_W + GROUP_GAP;
@@ -141,24 +141,9 @@ final class EditorToolbar {
         saveButton.setSilent(); // Plays its own sound.
     }
 
-    private void addThemeButton(int x) {
-        addButton("theme", Variant.NEUTRAL, UiTexts.THEME, x, SIZE, screen::switchTheme)
-                .withPicture(ButtonEditorScreen.THEME.modeIcon())
-                .setTooltip(Tooltip.create(UiTexts.themeTip(ButtonEditorScreen.THEME.mode())));
-    }
-
-    private void addHistory(int x) {
-        addHistoryButton("undo", UiTexts.UNDO, UiTexts.UNDO_TIP, x, screen::canUndo, screen::undo);
-        addHistoryButton("redo", UiTexts.REDO, UiTexts.REDO_TIP, x + SIZE + GAP, screen::canRedo, screen::redo);
-    }
-
-    private void addHistoryButton(
-            String key, Component name, Component tip, int x, BooleanSupplier usable, Runnable onPress) {
-        UiButton button = addButton(key, Variant.NEUTRAL, name, x, SIZE, onPress)
-                .withIcon(ButtonEditorScreen.THEME.icon(key));
-        button.setTooltip(Tooltip.create(tip));
-        button.activeWhen(usable);
-        button.setSilent(); // Plays its own sound.
+    /** For the buttons that are the same in every menu, starting at {@code x}. */
+    private UiToolbar toolbarAt(int x) {
+        return new UiToolbar(screen, x - MARGIN, screen.width);
     }
 
     private void addPreviewOptions(int startX, boolean sidePanels) {

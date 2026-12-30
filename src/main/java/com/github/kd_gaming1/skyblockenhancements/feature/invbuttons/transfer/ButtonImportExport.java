@@ -264,7 +264,7 @@ public final class ButtonImportExport {
             return ShareCode.unpack(CODE_PREFIX, code, MAX_LENGTH);
         } catch (ShareCodeException e) {
             throw new ImportException(switch (e.problem()) {
-                case UNREADABLE -> Problem.UNREADABLE;
+                case NO_CODE, UNREADABLE -> Problem.UNREADABLE;
                 case NEWER_VERSION -> Problem.NEWER_VERSION;
                 case TOO_LARGE -> Problem.TOO_LARGE;
             });

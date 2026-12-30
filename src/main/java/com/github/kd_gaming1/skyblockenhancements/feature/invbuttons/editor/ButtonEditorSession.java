@@ -17,6 +17,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.VanillaIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
+import com.github.kd_gaming1.skyblockenhancements.util.FreeNames;
 import com.github.kdgaming0.enhancedui.UiHistory;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -500,7 +501,7 @@ public final class ButtonEditorSession {
 
     /** For a preset that is about to be added. */
     private String newName(String name) {
-        return freeName(cut(name.trim(), ButtonModel.MAX_PRESET_NAME), null);
+        return freeName(FreeNames.cut(name.trim(), ButtonModel.MAX_PRESET_NAME), null);
     }
 
     /**
@@ -508,21 +509,13 @@ public final class ButtonEditorSession {
      * which ignores case.
      */
     private String freeName(String name, Preset own) {
-        String free = name;
-        for (int number = 2; isNameTaken(free, own); number++) {
-            String suffix = " " + number;
-            int room = Math.max(name.length(), ButtonModel.MAX_PRESET_NAME) - suffix.length();
-            free = cut(name, room) + suffix;
-        }
-        return free;
+        // Presets from older versions can have longer names.
+        return FreeNames.free(
+                name, Math.max(name.length(), ButtonModel.MAX_PRESET_NAME), taken -> isNameTaken(taken, own));
     }
 
     private boolean isNameTaken(String name, Preset own) {
         return data().presets().stream().anyMatch(preset -> preset != own && preset.name().equalsIgnoreCase(name));
-    }
-
-    private static String cut(String name, int maxLength) {
-        return name.length() > maxLength ? name.substring(0, maxLength).trim() : name;
     }
 
     /** Gives a SkyBlock island to the active preset, or takes it away. Another preset's stays there. */

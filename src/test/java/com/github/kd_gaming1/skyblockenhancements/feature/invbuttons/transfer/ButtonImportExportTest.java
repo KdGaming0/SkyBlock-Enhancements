@@ -38,6 +38,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.ImportException;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.Problem;
+import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.Result;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.transfer.ButtonImportExport.Source;
 import com.google.gson.JsonArray;
@@ -354,7 +355,7 @@ class ButtonImportExportTest {
 
         assertEquals("/pay Evil warp hub", ButtonActions.toReadableCommand(hidden));
         assertTrue(lines.getFirst().endsWith("/pay Evil warp hub"), lines.getFirst());
-        assertEquals("abc\nd", ButtonActions.toReadable("a\u00A7bc\nd"));
+        assertEquals("abc\nd", TextUtil.toReadable("a\u00A7bc\nd"));
         assertTrue(lines.stream().noneMatch(line -> line.contains("\u00A7")));
     }
 

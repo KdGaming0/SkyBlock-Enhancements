@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.KeyAmounts.Key;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Show;
-import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleCode.Problem;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleCode.Result;
 import com.github.kd_gaming1.skyblockenhancements.io.ShareCode;
+import com.github.kd_gaming1.skyblockenhancements.io.ShareCode.Problem;
 import org.junit.jupiter.api.Test;
 
 class PriceStyleCodeTest {

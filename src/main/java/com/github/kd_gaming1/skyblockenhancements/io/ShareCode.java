@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -18,6 +20,8 @@ public final class ShareCode {
     private static final String VERSION = "v1:";
 
     public enum Problem {
+        /** Only when looking for a code in a text. */
+        NO_CODE,
         UNREADABLE,
         NEWER_VERSION,
         TOO_LARGE
@@ -47,6 +51,17 @@ public final class ShareCode {
             throw new UncheckedIOException(e); // Cannot happen in memory.
         }
         return prefix + VERSION + Base64.getEncoder().encodeToString(bytes.toByteArray());
+    }
+
+    /** The JSON in the first code in a text, such as a whole chat message. {@code text} can be null. */
+    public static String unpackFirst(String prefix, String text, int maxLength) throws ShareCodeException {
+        // Without a version or content it is still found, to say that it is broken.
+        Matcher matcher = Pattern.compile(Pattern.quote(prefix) + "(?:v\\d++:)?+[A-Za-z0-9+/]*+={0,2}")
+                .matcher(text != null ? text : "");
+        if (!matcher.find()) {
+            throw new ShareCodeException(Problem.NO_CODE);
+        }
+        return unpack(prefix, matcher.group(), maxLength);
     }
 
     /** The JSON in a code, which may have line breaks in it. {@code maxLength} is for the code and for the JSON. */

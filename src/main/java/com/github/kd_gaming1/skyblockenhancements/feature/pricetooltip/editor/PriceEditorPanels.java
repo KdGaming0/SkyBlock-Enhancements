@@ -17,6 +17,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.Pri
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle.Show;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyle;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.PriceStyleCode;
+import com.github.kd_gaming1.skyblockenhancements.io.ShareCode;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.style.TextLook;
 import com.github.kdgaming0.enhancedui.UiTheme;
 import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
@@ -70,7 +71,7 @@ final class PriceEditorPanels {
     /** How long the button for exporting or importing still says that it worked. */
     private int doneTicks;
     /** Why the last code could not be imported, until the sidebar is built again. Null if it could. */
-    private PriceStyleCode.Problem importProblem;
+    private ShareCode.Problem importProblem;
 
     PriceEditorPanels(PriceEditorScreen screen, PriceEditorSession session) {
         this.screen = screen;

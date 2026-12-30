@@ -18,6 +18,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Docked;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
+import com.github.kd_gaming1.skyblockenhancements.util.InventoryPlayer;
 import com.github.kdgaming0.enhancedui.UiDraw;
 import com.github.kdgaming0.enhancedui.UiGraphic;
 import com.github.kdgaming0.enhancedui.UiTheme;
@@ -28,11 +29,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
-//? if >=26.4 {
-import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
-//?} else {
-/*import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-*///?}
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -550,22 +546,7 @@ final class EditorCanvas {
 
     private void renderInventory(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         blit(graphics, INVENTORY_TEXTURE, previewLeft, previewTop, 0, 0, PREVIEW_W, INVENTORY_H);
-        var player = Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-        // Same area and scale as vanilla's inventory.
-        int left = previewLeft + 26;
-        int right = previewLeft + 75;
-        int boxTop = previewTop + 8;
-        int boxBottom = previewTop + 78;
-        //? if >=26.4 {
-        EntityPortraitWidget.extractEntityInInventoryFollowsMouse(
-                graphics, left, boxTop, right, boxBottom, 30.0f, 0.0625f, player);
-        //?} else {
-        /*InventoryScreen.extractEntityInInventoryFollowsMouse(
-                graphics, left, boxTop, right, boxBottom, 30, 0.0625f, mouseX, mouseY, player);
-        *///?}
+        InventoryPlayer.draw(graphics, previewLeft, previewTop, mouseX, mouseY);
     }
 
     private void renderChest(GuiGraphicsExtractor graphics) {

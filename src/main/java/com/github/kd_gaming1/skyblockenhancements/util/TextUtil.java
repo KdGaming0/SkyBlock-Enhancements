@@ -1,5 +1,7 @@
 package com.github.kd_gaming1.skyblockenhancements.util;
 
+import net.minecraft.util.StringUtil;
+
 /**
  * Shared text and formatting helpers.
  */
@@ -31,5 +33,17 @@ public final class TextUtil {
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * {@code raw} for showing it to the player, without what would hide or reorder a part of it: the font
+     * leaves out color codes with the letter after them, but only the {@code §} is removed when sending.
+     */
+    public static String toReadable(String raw) {
+        return StringUtil.filterText(raw, true)
+                .codePoints()
+                .filter(c -> Character.getType(c) != Character.FORMAT)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString();
     }
 }

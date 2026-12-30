@@ -4,9 +4,9 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryBu
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.IslandScope;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShowOn;
-import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
+import com.github.kd_gaming1.skyblockenhancements.util.IslandChecklist;
+import com.github.kd_gaming1.skyblockenhancements.util.IslandChecklist.Choice;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
-import com.github.kdgaming0.enhancedui.UiDraw;
 import com.github.kdgaming0.enhancedui.layout.UiSidebar;
 import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
 import com.github.kdgaming0.enhancedui.widget.UiButton;
@@ -14,24 +14,18 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
 /** Sidebar controls for the SkyBlock islands of a preset, or of one button. */
 final class IslandControls {
 
-    /** How much of the name of another preset fits beside the name of an island. */
-    private static final int MAX_OWNER_W = 90;
-
     private IslandControls() {}
 
     /** The islands a preset is for, and what is shown on the others. */
     static void addForPreset(UiSidebar builder, ButtonEditorScreen screen, ButtonEditorSession session) {
         builder.label(text("islands"));
-        addChecklist(builder, screen, "preset_islands", () -> withoutIslands(builder, screen, session),
+        IslandChecklist.add(builder, screen, "preset_islands", () -> withoutIslands(builder, screen, session),
                 () -> session.activePreset().areas(), session::toggleIsland, allIslands(session),
                 item -> withOwner(item, screen, session));
         Component explanation = explainIslands(session);
@@ -111,7 +105,7 @@ final class IslandControls {
                         || presetIslands.contains(island)
                         || current.islands().contains(island))
                 .toList();
-        addChecklist(builder, screen, "choose_islands", () -> text("choose_islands"),
+        IslandChecklist.add(builder, screen, "choose_islands", () -> text("choose_islands"),
                 () -> session.selected().islands().islands(),
                 island -> session.editSelected(button -> button.withIslands(button.islands().toggle(island))),
                 offered,
@@ -139,40 +133,12 @@ final class IslandControls {
                 : text("hidden_only_on.some");
     }
 
-    private record Choice(String island, boolean chosen, Item item) {}
-
-    /** {@code offered} cannot change while the list is open. */
-    private static void addChecklist(
-            UiSidebar builder,
-            ButtonEditorScreen screen,
-            String tip,
-            Supplier<Component> whenEmpty,
-            Supplier<List<String>> chosen,
-            Consumer<String> toggle,
-            List<String> offered,
-            Function<Choice, Item> style) {
-        Function<String, Item> itemFor = island -> {
-            boolean isChosen = chosen.get().contains(island);
-            Item item = Item.check(SkyblockIslands.name(island), isChosen, () -> {
-                toggle.accept(island);
-                // Not the one from below, which can be from before a rebuild.
-                if (screen.controls().find(tip) instanceof UiButton shown) {
-                    shown.setMessage(summary(chosen.get(), whenEmpty));
-                }
-            });
-            return style.apply(new Choice(island, isChosen, item));
-        };
-        builder.checklist(summary(chosen.get(), whenEmpty), builder.controlX(), builder.controlW(), tip,
-                () -> offered.stream().map(itemFor).toList());
-        builder.nextRow();
-    }
-
     /** An island of another preset cannot be chosen, and names that preset. */
     private static Item withOwner(Choice choice, ButtonEditorScreen screen, ButtonEditorSession session) {
         Preset owner = session.data().presetFor(choice.island());
         return owner == null || owner == session.activePreset()
                 ? choice.item()
-                : choice.item().withHint(usedBy(screen, owner)).enabledIf(false);
+                : choice.item().withHint(IslandChecklist.usedBy(screen, owner.name())).enabledIf(false);
     }
 
     /**
@@ -185,34 +151,18 @@ final class IslandControls {
             return choice.item();
         }
         Preset owner = session.data().presetFor(choice.island());
-        Component reason = active.areas().isEmpty() && owner != null ? usedBy(screen, owner) : text("not_in_preset");
+        Component reason = active.areas().isEmpty() && owner != null ? IslandChecklist.usedBy(screen, owner.name()) : text("not_in_preset");
         Item item = choice.item().withHint(reason);
         return choice.chosen() ? item.asMuted() : item.enabledIf(false);
     }
 
-    private static Component usedBy(ButtonEditorScreen screen, Preset owner) {
-        return UiDraw.fitText(screen.getFont(), text("islands.used_by", owner.name()), MAX_OWNER_W);
-    }
-
-    /** All known islands, and any others that are in use or that the player is on. */
     private static List<String> allIslands(ButtonEditorSession session) {
-        Set<String> islands = new LinkedHashSet<>(SkyblockIslands.KNOWN);
-        if (HypixelLocationState.getIsland() != null) {
-            islands.add(HypixelLocationState.getIsland());
-        }
+        Set<String> used = new LinkedHashSet<>();
         for (Preset preset : session.data().presets()) {
-            islands.addAll(preset.areas());
-            preset.buttons().forEach(button -> islands.addAll(button.islands().islands()));
+            used.addAll(preset.areas());
+            preset.buttons().forEach(button -> used.addAll(button.islands().islands()));
         }
-        return List.copyOf(islands);
-    }
-
-    private static Component summary(List<String> islands, Supplier<Component> whenEmpty) {
-        return switch (islands.size()) {
-            case 0 -> whenEmpty.get();
-            case 1 -> SkyblockIslands.name(islands.getFirst());
-            default -> text("islands.some", islands.size());
-        };
+        return IslandChecklist.all(used);
     }
 
     private static Component text(String key, Object... args) {

@@ -22,7 +22,6 @@ import com.github.kdgaming0.enhancedui.UiTheme;
 import com.github.kdgaming0.enhancedui.dialog.UiConfirm;
 import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
 import com.github.kdgaming0.enhancedui.layout.UiSidebar;
-import com.github.kdgaming0.enhancedui.popup.UiPopupMenu;
 import com.github.kdgaming0.enhancedui.popup.UiPopupMenu.Item;
 import com.github.kdgaming0.enhancedui.widget.UiTextField;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -608,8 +607,7 @@ public final class ButtonEditorScreen extends UiScreen {
     }
 
     void switchTheme() {
-        edit(() -> SkyblockEnhancementsConfig.setMenuTheme(
-                THEME.mode().next(), parent instanceof MidnightConfigScreen));
+        SkyblockEnhancementsConfig.setMenuTheme(THEME.mode().next(), parent instanceof MidnightConfigScreen);
     }
 
     /** The text field being typed in, or null. */

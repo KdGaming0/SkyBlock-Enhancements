@@ -4,6 +4,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonStore;
+import com.github.kd_gaming1.skyblockenhancements.util.FreeNames;
 import com.github.kdgaming0.enhancedui.UiTheme;
 import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
 import com.github.kdgaming0.enhancedui.layout.UiSidebar;
@@ -98,11 +99,8 @@ final class NewPresetPanel {
     /** The name used if none is typed. */
     private String unusedName() {
         Set<String> taken = session.data().presets().stream().map(Preset::name).collect(Collectors.toSet());
-        int number = taken.size() + 1;
-        while (taken.contains(text("new_preset", number).getString())) {
-            number++;
-        }
-        return text("new_preset", number).getString();
+        return FreeNames.numbered(
+                number -> text("new_preset", number).getString(), taken.size() + 1, taken::contains);
     }
 
     private static Component text(String key, Object... args) {

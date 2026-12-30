@@ -17,6 +17,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
+import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import com.github.kdgaming0.enhancedui.UiGraphic;
 import com.github.kdgaming0.enhancedui.UiTheme;
 import java.util.ArrayList;
@@ -375,7 +376,7 @@ public final class ButtonRenderer {
 
     /** Any text from a share code on one short line. */
     public static String shorten(String text) {
-        return truncate(ButtonActions.toReadable(text).replace('\n', ' ').strip());
+        return truncate(TextUtil.toReadable(text).replace('\n', ' ').strip());
     }
 
     /** Why the button cannot do something. */
@@ -395,13 +396,13 @@ public final class ButtonRenderer {
                     ? null
                     : Component.translatable(
                                     "skyblock_enhancements.invbuttons.tooltip.action.copy",
-                                    shorten.apply(ButtonActions.toReadable(text)))
+                                    shorten.apply(TextUtil.toReadable(text)))
                             .withStyle(ChatFormatting.GRAY);
             case OpenUrl(var url) -> url.isBlank()
                     ? null
                     : Component.translatable(
                                     "skyblock_enhancements.invbuttons.tooltip.action.url",
-                                    shorten.apply(ButtonActions.toReadable(url)))
+                                    shorten.apply(TextUtil.toReadable(url)))
                             .withStyle(ChatFormatting.AQUA);
             case SwitchPreset(var presetId) -> {
                 String name = presetName.apply(presetId);
