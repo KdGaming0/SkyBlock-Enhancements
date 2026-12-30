@@ -19,6 +19,7 @@
     "potionoverlay.PotionOverlayMixin",
     "resourcepack.PackCompatibilityMixin",
     "savecursorposition.SaveCursorPositionMixin",
+    "slotmanage.GuiGraphicsAccessor",
     "slotmanage.PlayerDropLockMixin",
     "slotmanage.SlotManageMixin",
     "slotmanage.SlotOverlayMixin",

@@ -14,8 +14,11 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.RunCommand;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchSlotLayout;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotLayoutList;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.util.ColorUtil;
 import com.github.kd_gaming1.skyblockenhancements.util.TextUtil;
 import com.github.kdgaming0.enhancedui.UiGraphic;
@@ -117,6 +120,9 @@ public final class ButtonRenderer {
             ResolvedButton button = buttons.get(i);
             drawBackground(graphics, button, button == hovered);
             drawIcon(graphics, button, icons[i]);
+            if (switchesToActiveLayout(button.button())) {
+                drawActiveLine(graphics, button);
+            }
         }
 
         if (hovered != null) {
@@ -142,6 +148,19 @@ public final class ButtonRenderer {
                 graphics.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
             }
         }
+    }
+
+    /** Only for the left click, or a button with a layout for every click would always be marked. */
+    private static boolean switchesToActiveLayout(ShortcutButton button) {
+        return button.actionFor(ClickTrigger.LEFT) instanceof SwitchSlotLayout(var layoutId)
+                && layoutId.equals(SlotManager.activeLayoutId());
+    }
+
+    private static void drawActiveLine(GuiGraphicsExtractor graphics, ResolvedButton button) {
+        int inset = button.width() / 4;
+        int bottom = button.y() + button.height() - 2;
+        graphics.fill(
+                button.x() + inset, bottom - 1, button.x() + button.width() - inset, bottom, UiTheme.ON_DARK.accent());
     }
 
     private static UiGraphic[] resolveIcons(long storeRevision, List<ResolvedButton> buttons) {
@@ -281,7 +300,7 @@ public final class ButtonRenderer {
             case RunCommand _, CopyText _, OpenUrl _ -> true;
             case SwitchPreset(var presetId) -> presetName.apply(presetId) != null;
             case OpenScreen(var target) -> ButtonScreens.label(target) != null;
-            case ToggleSetting _, UnknownAction _ -> false;
+            case SwitchSlotLayout _, ToggleSetting _, UnknownAction _ -> false;
         };
     }
 
@@ -329,6 +348,13 @@ public final class ButtonRenderer {
                         .append(summary));
             }
         }
+        if (actions.values().stream().anyMatch(SwitchSlotLayout.class::isInstance)) {
+            String active = SlotManager.layoutName(SlotManager.activeLayoutId());
+            if (active != null) {
+                lines.add(Component.translatable("skyblock_enhancements.invbuttons.tooltip.slot_layout_now", active)
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
         return List.copyOf(lines);
     }
 
@@ -343,13 +369,15 @@ public final class ButtonRenderer {
                 .withStyle(ChatFormatting.GRAY);
     }
 
-    /** Changes when a setting that the button toggles is switched, which other screens can do too. */
+    /** Changes when a setting or slot layout that the button switches does, which other screens can do too. */
     private static int toggleStates(ShortcutButton button) {
         int states = 0;
         for (ButtonAction action : button.actions().values()) {
             if (action instanceof ToggleSetting(var id)) {
                 ButtonSettings.Setting setting = ButtonSettings.find(id);
                 states = states * 3 + (setting == null ? 0 : setting.isOn() ? 1 : 2);
+            } else if (action instanceof SwitchSlotLayout) {
+                states = states * 31 + SlotManager.layoutRevision();
             }
         }
         return states;
@@ -409,6 +437,17 @@ public final class ButtonRenderer {
                 yield name == null
                         ? problem("missing_preset")
                         : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.preset", name)
+                                .withStyle(ChatFormatting.GOLD);
+            }
+            case SwitchSlotLayout(var layoutId) -> {
+                if (SlotLayoutList.NEXT.equals(layoutId)) {
+                    yield Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.next_slot_layout")
+                            .withStyle(ChatFormatting.GOLD);
+                }
+                String name = SlotManager.layoutName(layoutId);
+                yield name == null
+                        ? problem("missing_slot_layout")
+                        : Component.translatable("skyblock_enhancements.invbuttons.tooltip.action.slot_layout", name)
                                 .withStyle(ChatFormatting.GOLD);
             }
             case OpenScreen(var target) -> {

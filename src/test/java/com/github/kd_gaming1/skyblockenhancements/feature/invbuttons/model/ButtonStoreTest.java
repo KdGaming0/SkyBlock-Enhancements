@@ -32,6 +32,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchSlotLayout;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownIcon;
@@ -119,7 +120,9 @@ class ButtonStoreTest {
                 new SkyblockIcon("HYPERION", "minecraft:iron_sword", "hypixel_skyblock:hyperion", 7.5f, null, null, true),
                 ButtonStyle.TRANSPARENT,
                 ShowIn.EVERYWHERE,
-                Map.of(ClickTrigger.LEFT, new OpenScreen("editor")));
+                Map.of(
+                        ClickTrigger.LEFT, new OpenScreen("editor"),
+                        ClickTrigger.RIGHT, new SwitchSlotLayout("mining")));
 
         ShortcutButton b3 = new ShortcutButton(
                 "btn_skull",

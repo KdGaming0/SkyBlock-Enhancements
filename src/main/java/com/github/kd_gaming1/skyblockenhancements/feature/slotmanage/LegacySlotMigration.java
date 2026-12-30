@@ -3,7 +3,6 @@ package com.github.kd_gaming1.skyblockenhancements.feature.slotmanage;
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.io.AtomicFiles;
 import com.github.kd_gaming1.skyblockenhancements.io.JsonFile;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -120,54 +119,22 @@ public final class LegacySlotMigration {
     }
 
     private static JsonObject buildV1Payload(JsonElement value) {
-        JsonArray locked = new JsonArray();
-        JsonObject binds = new JsonObject();
-
-        if (value.isJsonArray()) {
-            // Earliest 1.x format: bare array of locked slot indices.
-            for (JsonElement el : value.getAsJsonArray()) {
-                if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
-                    locked.add(el.getAsInt());
-                }
-            }
-        } else if (value.isJsonObject()) {
-            JsonObject obj = value.getAsJsonObject();
-            if (obj.has("locked") && obj.get("locked").isJsonArray()) {
-                for (JsonElement el : obj.getAsJsonArray("locked")) {
-                    if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
-                        locked.add(el.getAsInt());
-                    }
-                }
-            }
-            if (obj.has("binds") && obj.get("binds").isJsonObject()) {
-                for (Map.Entry<String, JsonElement> bind : obj.getAsJsonObject("binds").entrySet()) {
-                    JsonElement val = bind.getValue();
-                    if (val == null || !val.isJsonPrimitive() || !val.getAsJsonPrimitive().isNumber()) {
-                        continue;
-                    }
-                    try {
-                        int source = Integer.parseInt(bind.getKey());
-                        int target = val.getAsInt();
-                        if (target >= 0 && target <= 8 && source >= 9 && source <= 40) {
-                            binds.addProperty(String.valueOf(source), target);
-                        }
-                    } catch (NumberFormatException ignored) {
-                        // Skip malformed bind entry.
-                    }
-                }
-            }
-        } else {
-            return null;
+        JsonElement locked = value; // Earliest 1.x format: bare array of locked slot indices.
+        JsonElement binds = null;
+        if (value instanceof JsonObject obj) {
+            locked = obj.get("locked");
+            binds = obj.get("binds");
         }
-
-        if (locked.isEmpty() && binds.isEmpty()) {
+        long locks = SlotJson.readLocks(locked);
+        LayoutSlots slots = new LayoutSlots(SlotJson.readBinds(binds), null);
+        if (locks == 0L && slots.binds().isEmpty()) {
             return null;
         }
 
         JsonObject out = new JsonObject();
         out.addProperty("version", 1);
-        out.add("locked", locked);
-        out.add("binds", binds);
+        out.add("locked", SlotJson.writeLocks(locks));
+        out.add("binds", SlotJson.writeBinds(slots.binds()));
         return out;
     }
 

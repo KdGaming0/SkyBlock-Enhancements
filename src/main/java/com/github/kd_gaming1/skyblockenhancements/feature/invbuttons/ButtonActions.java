@@ -7,8 +7,10 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.RunCommand;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchSlotLayout;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.SkyblockIslands;
@@ -99,6 +101,13 @@ public final class ButtonActions {
                     HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
                 } else {
                     showProblem(button.id(), "choose_preset");
+                }
+            }
+            case SwitchSlotLayout(var layoutId) -> {
+                if (SlotManager.switchLayout(layoutId)) {
+                    HudFeedback.playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.15f);
+                } else {
+                    showProblem(button.id(), SlotManager.isReady() ? "choose_slot_layout" : "slot_layouts_not_loaded");
                 }
             }
             case OpenScreen(var target) -> {

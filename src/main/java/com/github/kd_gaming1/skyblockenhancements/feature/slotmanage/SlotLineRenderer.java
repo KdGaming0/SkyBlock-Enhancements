@@ -1,127 +1,166 @@
 package com.github.kd_gaming1.skyblockenhancements.feature.slotmanage;
 
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotLinePath.Section;
+import com.github.kd_gaming1.skyblockenhancements.mixin.slotmanage.GuiGraphicsAccessor;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+//? if <26.4 {
+/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.joml.Matrix3x2fStack;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 
 /**
- * Draws edge-clipped connecting lines (straight or right-angle elbow) with a subtle dark shadow
- * backing so lines stay crisp over bright item icons without obscuring slot centers.
+ * Draws the lines between slots with a slight shadow, so that they can also be seen on bright items. They end at the
+ * edges of the slots, to not cover the items in them.
  */
 public final class SlotLineRenderer {
 
-    private static final int HALF_SLOT = 8;
+    private static final float MAX_SHADOW_OFFSET = 1f;
 
     private SlotLineRenderer() {}
 
-    /**
-     * Draws a connecting line between two 16×16 slots ({@code srcX, srcY} and {@code dstX, dstY}
-     * are slot top-left coordinates), clipped to the outer borders of each slot.
-     */
+    /** Between two slots at these positions, which are those of their items. The color fades if there are two. */
     public static void drawSlotToSlot(
             GuiGraphicsExtractor graphics,
             int srcX, int srcY,
             int dstX, int dstY,
-            int color,
-            SlotBindLineStyle style) {
-        int cx0 = srcX + HALF_SLOT;
-        int cy0 = srcY + HALF_SLOT;
-        int cx1 = dstX + HALF_SLOT;
-        int cy1 = dstY + HALF_SLOT;
-        if (cx0 == cx1 && cy0 == cy1) {
-            return;
-        }
-
-        if (style == SlotBindLineStyle.ELBOW && cx0 != cx1 && cy0 != cy1) {
-            int startX = cx0 + (cx1 > cx0 ? HALF_SLOT : -HALF_SLOT);
-            int endY = cy1 + (cy0 > cy1 ? HALF_SLOT : -HALF_SLOT);
-            drawShadowedOrthogonal(graphics, startX, cy0, cx1, cy0, color);
-            drawShadowedOrthogonal(graphics, cx1, cy0, cx1, endY, color);
-            return;
-        }
-
-        long p0 = clipToBoxEdge(cx0, cy0, cx1, cy1, HALF_SLOT);
-        long p1 = clipToBoxEdge(cx1, cy1, cx0, cy0, HALF_SLOT);
-        drawShadowedLine(graphics, unpackX(p0), unpackY(p0), unpackX(p1), unpackY(p1), color);
+            int srcColor, int dstColor,
+            SlotLineShape shape) {
+        SlotLinePath path = SlotLinePath.between(srcX, srcY, dstX, dstY, shape, srcColor != dstColor);
+        draw(graphics, path, srcColor, dstColor, shape);
     }
 
-    /**
-     * Draws a live preview line from a slot's outer border to an arbitrary point (e.g. cursor).
-     */
+    /** From a slot to any point, such as the mouse. */
     public static void drawSlotToPoint(
             GuiGraphicsExtractor graphics,
             int srcX, int srcY,
             int targetX, int targetY,
-            int color) {
-        int cx0 = srcX + HALF_SLOT;
-        int cy0 = srcY + HALF_SLOT;
-        if (Math.abs(targetX - cx0) <= HALF_SLOT && Math.abs(targetY - cy0) <= HALF_SLOT) {
+            int color,
+            SlotLineShape shape) {
+        draw(graphics, SlotLinePath.toPoint(srcX, srcY, targetX, targetY), color, color, shape);
+    }
+
+    private static void draw(
+            GuiGraphicsExtractor graphics, SlotLinePath path, int srcColor, int dstColor, SlotLineShape shape) {
+        // Anything thinner than a pixel of the screen would have holes.
+        float width = Math.max(shape.width(), 1f / Minecraft.getInstance().getWindow().getGuiScale());
+        List<List<Section>> strips = path.strips(shape, width);
+        if (strips.isEmpty()) {
             return;
         }
-        long p0 = clipToBoxEdge(cx0, cy0, targetX, targetY, HALF_SLOT);
-        drawShadowedLine(graphics, unpackX(p0), unpackY(p0), targetX, targetY, color);
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        float shadowOffset = Math.min(MAX_SHADOW_OFFSET, width); // Without a gap next to a thin line.
+        ((GuiGraphicsAccessor) graphics).sbe$getGuiRenderState().addGuiElement(
+                new Line(pose, strips, srcColor, dstColor, shadowOffset, boundsOf(strips).transformMaxBounds(pose)));
     }
 
-    /** Draws a 1px line with a proportional dark shadow offset by (1, 1) using at most 2 quads. */
-    public static void drawShadowedLine(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
-        int dx = x1 - x0;
-        int dy = y1 - y0;
-        if (dx == 0 || dy == 0) {
-            drawShadowedOrthogonal(graphics, x0, y0, x1, y1, color);
-            return;
+    private static ScreenRectangle boundsOf(List<List<Section>> strips) {
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (List<Section> strip : strips) {
+            for (Section section : strip) {
+                minX = Math.min(minX, Math.min(section.leftX(), section.rightX()));
+                minY = Math.min(minY, Math.min(section.leftY(), section.rightY()));
+                maxX = Math.max(maxX, Math.max(section.leftX(), section.rightX()));
+                maxY = Math.max(maxY, Math.max(section.leftY(), section.rightY()));
+            }
         }
-        int length = (int) Math.ceil(Math.hypot(dx, dy));
-        float angle = (float) Math.atan2(dy, dx);
-        int shadowColor = shadowFor(color);
-        Matrix3x2fStack pose = graphics.pose();
-
-        pose.pushMatrix();
-        pose.translate(x0 + 1.5f, y0 + 1.5f);
-        pose.rotate(angle);
-        graphics.fill(0, 0, length, 1, shadowColor);
-        pose.popMatrix();
-
-        pose.pushMatrix();
-        pose.translate(x0 + 0.5f, y0 + 0.5f);
-        pose.rotate(angle);
-        graphics.fill(0, 0, length, 1, color);
-        pose.popMatrix();
+        int x = (int) Math.floor(minX);
+        int y = (int) Math.floor(minY);
+        return new ScreenRectangle(
+                x,
+                y,
+                (int) Math.ceil(maxX + MAX_SHADOW_OFFSET) - x,
+                (int) Math.ceil(maxY + MAX_SHADOW_OFFSET) - y);
     }
 
-    private static void drawShadowedOrthogonal(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
-        int minX = Math.min(x0, x1);
-        int maxX = Math.max(x0, x1) + 1;
-        int minY = Math.min(y0, y1);
-        int maxY = Math.max(y0, y1) + 1;
-        graphics.fill(minX + 1, minY + 1, maxX + 1, maxY + 1, shadowFor(color));
-        graphics.fill(minX, minY, maxX, maxY, color);
-    }
-
-    private static long clipToBoxEdge(int cx, int cy, int tx, int ty, int halfExtent) {
-        double dx = tx - cx;
-        double dy = ty - cy;
-        double max = Math.max(Math.abs(dx), Math.abs(dy));
-        if (max < 1e-6) {
-            return pack(cx, cy);
+    /** The color between two others. Mixed by brightness, as the middle would be too dark otherwise. */
+    static int mix(int from, int to, float progress) {
+        if (from == to) {
+            return from;
         }
-        double scale = halfExtent / max;
-        return pack((int) Math.round(cx + dx * scale), (int) Math.round(cy + dy * scale));
+        int alpha = Math.round((from >>> 24) + ((to >>> 24) - (from >>> 24)) * progress);
+        return alpha << 24
+                | mixChannel(from >> 16 & 0xFF, to >> 16 & 0xFF, progress) << 16
+                | mixChannel(from >> 8 & 0xFF, to >> 8 & 0xFF, progress) << 8
+                | mixChannel(from & 0xFF, to & 0xFF, progress);
     }
 
-    private static long pack(int x, int y) {
-        return (((long) x) << 32) | (y & 0xFFFFFFFFL);
+    private static int mixChannel(int from, int to, float progress) {
+        return (int) Math.round(Math.sqrt(from * from + (to * to - from * from) * (double) progress));
     }
 
-    private static int unpackX(long packed) {
-        return (int) (packed >>> 32);
+    private static int shadowOf(int argb) {
+        return (argb >>> 24) * 70 / 255 << 24;
     }
 
-    private static int unpackY(long packed) {
-        return (int) packed;
-    }
+    /** One line as a single element, since separate pieces would overlap where they meet. */
+    private record Line(
+            Matrix3x2fc pose,
+            List<List<Section>> strips,
+            int srcColor,
+            int dstColor,
+            float shadowOffset,
+            ScreenRectangle bounds)
+            implements GuiElementRenderState {
 
-    private static int shadowFor(int argb) {
-        int alpha = (argb >>> 24) & 0xFF;
-        int shadowAlpha = (alpha * 70) / 255;
-        return shadowAlpha << 24;
+        @Override
+        public void buildVertices(VertexConsumer vertices) {
+            for (List<Section> strip : strips) {
+                addStrip(vertices, strip, true);
+            }
+            for (List<Section> strip : strips) {
+                addStrip(vertices, strip, false);
+            }
+        }
+
+        private void addStrip(VertexConsumer vertices, List<Section> strip, boolean shadow) {
+            for (int i = 1; i < strip.size(); i++) {
+                Section from = strip.get(i - 1);
+                Section to = strip.get(i);
+                // The same way around as vanilla's rectangles.
+                addVertex(vertices, from.leftX(), from.leftY(), from.progress(), shadow);
+                addVertex(vertices, from.rightX(), from.rightY(), from.progress(), shadow);
+                addVertex(vertices, to.rightX(), to.rightY(), to.progress(), shadow);
+                addVertex(vertices, to.leftX(), to.leftY(), to.progress(), shadow);
+            }
+        }
+
+        private void addVertex(VertexConsumer vertices, float x, float y, float progress, boolean shadow) {
+            int color = mix(srcColor, dstColor, progress);
+            float offset = shadow ? shadowOffset : 0;
+            vertices.addVertexWith2DPose(pose, x + offset, y + offset).setColor(shadow ? shadowOf(color) : color);
+        }
+
+        //? if >=26.4 {
+        @Override
+        public GuiPipeline pipeline() {
+            return GuiPipeline.DEFAULT;
+        }
+        //?} else {
+        /*@Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+        *///?}
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.noTexture();
+        }
+
+        @Override
+        public ScreenRectangle scissorArea() {
+            return null;
+        }
     }
 }

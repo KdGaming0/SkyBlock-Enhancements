@@ -7,6 +7,8 @@ import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.InventoryButtons;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.Preset;
 import com.github.kd_gaming1.skyblockenhancements.feature.pricetooltip.PriceTooltip;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotLayout;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -30,6 +32,12 @@ public final class Commands {
                     .executes(Commands::openConfig)
                     .then(literal("config").executes(Commands::openConfig))
                     .then(literal("prices").executes(ctx -> openInGame(ctx, () -> PriceTooltip.openEditor(null))))
+                    .then(literal("slots")
+                            .executes(ctx -> openInGame(ctx, () -> SlotManager.openEditor(null)))
+                            .then(literal("layout")
+                                    .then(argument("name", StringArgumentType.greedyString())
+                                            .suggests(Commands::suggestSlotLayouts)
+                                            .executes(Commands::switchSlotLayout))))
                     .then(literal("buttons")
                             .executes(Commands::openButtonEditor)
                             .then(literal("edit").executes(Commands::openButtonEditor))
@@ -83,6 +91,27 @@ public final class Commands {
             }
         }
         return builder.buildFuture();
+    }
+
+    private static CompletableFuture<Suggestions> suggestSlotLayouts(
+            CommandContext<FabricClientCommandSource> ctx, SuggestionsBuilder builder) {
+        String remaining = builder.getRemainingLowerCase();
+        for (SlotLayout layout : SlotManager.layouts()) {
+            if (layout.name().toLowerCase(Locale.ROOT).startsWith(remaining)) {
+                builder.suggest(layout.name());
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    private static int switchSlotLayout(CommandContext<FabricClientCommandSource> ctx) {
+        String requested = StringArgumentType.getString(ctx, "name");
+        SlotLayout layout = SlotManager.findLayout(requested);
+        if (layout == null) {
+            ctx.getSource().sendError(Component.translatable("skyblock_enhancements.slot_layout.not_found", requested));
+            return 0;
+        }
+        return SlotManager.switchLayout(layout.id()) ? 1 : 0; // It says on the screen what happened.
     }
 
     private static int switchPreset(CommandContext<FabricClientCommandSource> ctx) {

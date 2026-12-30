@@ -2,18 +2,23 @@ package com.github.kd_gaming1.skyblockenhancements.feature.slotmanage;
 
 import com.github.kd_gaming1.skyblockenhancements.SkyblockEnhancements;
 import com.github.kd_gaming1.skyblockenhancements.config.SkyblockEnhancementsConfig;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.editor.SlotEditorScreen;
 import com.github.kd_gaming1.skyblockenhancements.io.ProfileSession;
+import com.github.kd_gaming1.skyblockenhancements.util.GuiContext;
 import com.github.kd_gaming1.skyblockenhancements.util.HudFeedback;
 import com.github.kd_gaming1.skyblockenhancements.util.HypixelLocationState;
 import com.github.kd_gaming1.skyblockenhancements.util.KeybindCategories;
 import com.mojang.blaze3d.platform.InputConstants;
+import eu.midnightdust.lib.config.MidnightConfigScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -31,14 +36,21 @@ import java.util.Objects;
  * (or drag between) an inventory slot and a hotbar slot in either order to bind; right-click
  * either end to unbind. Outside bind mode, shift+left-click swaps via a single vanilla
  * {@code ContainerInput.SWAP}, and shift+right-click unbinds either end.
+ *
+ * <p>All of it is about the active layout, see {@link #switchLayout}.
  */
 public final class SlotManager {
 
     private static final long TAP_MAX_MILLIS = 250;
 
-    private static final SlotStore STORE = new SlotStore();
+    private static final SlotLayoutList LAYOUTS = new SlotLayoutList(
+            FabricLoader.getInstance().getConfigDir()
+                    .resolve(SkyblockEnhancements.MOD_ID)
+                    .resolve(SlotLayoutList.FILE_NAME));
+    private static final SlotStore STORE = new SlotStore(LAYOUTS);
 
     private static KeyMapping editKey;
+    private static KeyMapping nextLayoutKey;
     private static Integer pendingBindSlot;
     private static Integer pressAnchorSlot;
     private static boolean swallowedEditPress;
@@ -65,7 +77,14 @@ public final class SlotManager {
                 InputConstants.KEY_L,
                 KeybindCategories.GENERAL));
 
+        nextLayoutKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.skyblock_enhancements.next_slot_layout",
+                InputConstants.UNKNOWN.getValue(),
+                KeybindCategories.GENERAL));
+
+        ClientTickEvents.END_CLIENT_TICK.register(SlotManager::onNextLayoutKey);
         ClientTickEvents.END_CLIENT_TICK.register(SlotManager::onClientTick);
+        HypixelLocationState.onIslandChange(STORE::setIsland); // Some layouts are for certain islands.
         ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> client.execute(SlotManager::clearTransientUiState));
     }
@@ -90,6 +109,23 @@ public final class SlotManager {
                     && (SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << (button - 1))) != 0;
         }
         return false;
+    }
+
+    /**
+     * Whether the key is down for longer than a tap that locks a slot, or was already used to bind. Only in a
+     * container screen.
+     */
+    static boolean isEditKeyHeld() {
+        return editKeyWasDown
+                && isEditKeyDown()
+                && (editModeClickConsumed || Util.getMillis() - editKeyDownAtMillis > TAP_MAX_MILLIS);
+    }
+
+    /** The Slot Edit key as it is set right now, such as {@code L}. */
+    public static Component editKeyName() {
+        return editKey == null || editKey.isUnbound()
+                ? Component.translatable("skyblock_enhancements.slot_editor.no_key")
+                : editKey.getTranslatedKeyMessage();
     }
 
     public static boolean isShiftDown() {
@@ -193,6 +229,128 @@ public final class SlotManager {
         };
     }
 
+    // ── Layouts ─────────────────────────────────────────────────────────────────
+
+    /** The default one is empty here, see {@link SlotLayoutList}. */
+    public static List<SlotLayout> layouts() {
+        return LAYOUTS.all();
+    }
+
+    /** Whether changes to all layouts but the default one are lost when the game closes. */
+    public static boolean areLayoutsReadOnly() {
+        return LAYOUTS.isReadOnly();
+    }
+
+    /** Null if there is no such layout. */
+    public static String layoutName(String id) {
+        SlotLayout layout = LAYOUTS.findById(id);
+        return layout != null ? layout.name() : null;
+    }
+
+    /** Null while no profile is loaded. */
+    public static String activeLayoutId() {
+        return isReady() ? STORE.activeId() : null;
+    }
+
+    /** Changes whenever {@link #activeLayoutId} or something in the layout does. */
+    public static int layoutRevision() {
+        return STORE.revision();
+    }
+
+    /** For names typed by the player. Null if there is no such layout. */
+    public static SlotLayout findLayout(String name) {
+        return LAYOUTS.findByName(name);
+    }
+
+    /**
+     * Uses another layout from now on. This only changes which slots are bound and locked, and never moves items.
+     * {@code id} can be {@link SlotLayoutList#NEXT}. Returns false if there is no such layout, or no profile yet.
+     */
+    public static boolean switchLayout(String id) {
+        if (!ensureReady(true)) {
+            return false;
+        }
+        SlotLayout layout = SlotLayoutList.NEXT.equals(id) ? LAYOUTS.after(STORE.activeId()) : LAYOUTS.findById(id);
+        if (layout == null) {
+            return false;
+        }
+        if (!layout.id().equals(STORE.activeId())) {
+            STORE.switchTo(layout.id());
+            ProfileSession.getInstance().saveAll();
+        }
+        onLayoutSwitched();
+        return true;
+    }
+
+    private static void onLayoutSwitched() {
+        pendingBindSlot = null;
+        pressAnchorSlot = null;
+        STORE.markKnown();
+        HudFeedback.showOverlay("skyblock_enhancements.slot_layout.switched", layoutName(STORE.activeId()));
+    }
+
+    /**
+     * Tells the player about a layout that was switched to by the island or the SkyBlock profile. That is only known
+     * once the profile has loaded, which is after the island changed. Until the location is known after changing
+     * servers, the store has what is used outside SkyBlock.
+     */
+    private static void announceNewLayout(Minecraft client) {
+        if (client.gui.screen() == null && HypixelLocationState.isOnSkyblock() && STORE.pollSwitched()) {
+            onLayoutSwitched();
+        }
+    }
+
+    private static void onNextLayoutKey(Minecraft client) {
+        boolean pressed = false;
+        while (nextLayoutKey.consumeClick()) {
+            pressed = true;
+        }
+        if (pressed && isEnabled() && switchLayout(SlotLayoutList.NEXT)) {
+            playFeedbackClick(true);
+        }
+    }
+
+    // ── Editor ──────────────────────────────────────────────────────────────────
+
+    /** Does nothing outside a world. */
+    public static void openEditor(Screen parent) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) {
+            return;
+        }
+        if (!ensureReady(true)) {
+            HudFeedback.sendError("skyblock_enhancements.slot_editor.not_ready");
+            return;
+        }
+        SlotSetup setup = STORE.toSetup(SlotLook.fromConfig());
+        String profile = ProfileSession.getInstance().currentProfileId().orElse(null);
+        GuiContext.closeOpenContainer();
+        client.gui.setScreen(new SlotEditorScreen(
+                parent, setup, edited -> saveEdited(setup, edited, profile, parent instanceof MidnightConfigScreen)));
+    }
+
+    /**
+     * {@code profile} is the one that was loaded when the editor opened, which is the only one this may change. With
+     * another one, such as after a wrong guess, this only saves what is the same on all profiles. Returns false if
+     * nothing can be saved right now.
+     */
+    private static boolean saveEdited(SlotSetup opened, SlotSetup edited, String profile, boolean configScreenOpen) {
+        if (!ensureReady(true)) {
+            HudFeedback.sendError("skyblock_enhancements.slot_editor.not_ready");
+            return false;
+        }
+        clearTransientUiState();
+        SlotSetup saved = STORE.apply(
+                opened, edited, Objects.equals(profile, ProfileSession.getInstance().currentProfileId().orElse(null)));
+        if (!saved.equals(edited)) {
+            HudFeedback.sendError("skyblock_enhancements.slot_editor.profile_changed");
+        }
+        ProfileSession.getInstance().saveAll();
+        SkyblockEnhancementsConfig.saveSlotLook(
+                saved.look(), saved.addsLocks(opened), saved.addsBinds(opened), configScreenOpen);
+        return true;
+    }
+
     // ── Mutations ───────────────────────────────────────────────────────────────
 
     public static void toggleLock(int containerSlot) {
@@ -260,6 +418,11 @@ public final class SlotManager {
         pendingBindSlot = anchor;
     }
 
+    /** Call this after every swap, see {@link SlotStore#getSourceBoundToHotbar}. */
+    public static void onSwapped(int sourceSlot) {
+        STORE.onSwapped(sourceSlot);
+    }
+
     /** Unbinds either end (inventory source or hotbar target) of a bound pair. */
     public static boolean unbindSlot(Slot slot) {
         if (!(slot.container instanceof Inventory) || !ensureReady(false)) {
@@ -279,14 +442,10 @@ public final class SlotManager {
     }
 
     private static boolean tryBindPair(int slotA, int slotB) {
-        boolean aHotbar = isHotbarSlot(slotA);
-        boolean bHotbar = isHotbarSlot(slotB);
-        if (aHotbar == bHotbar) {
+        if (!LayoutSlots.areOpposite(slotA, slotB) || !ensureReady(true)) {
             return false;
         }
-        if (!ensureReady(true)) {
-            return false;
-        }
+        boolean aHotbar = LayoutSlots.isHotbar(slotA);
         int source = aHotbar ? slotB : slotA;
         int hotbar = aHotbar ? slotA : slotB;
         STORE.setBind(source, hotbar);
@@ -306,29 +465,16 @@ public final class SlotManager {
     // ── Tick ────────────────────────────────────────────────────────────────────
 
     private static void onClientTick(Minecraft client) {
-        if (!SkyblockEnhancementsConfig.modEnabled
-                || (!SkyblockEnhancementsConfig.enableSlotLocking
-                        && !SkyblockEnhancementsConfig.enableSlotBinding)) {
-            if (pendingBindSlot != null
-                    || pressAnchorSlot != null
-                    || swallowedEditPress
-                    || contextHoveredSlot != null
-                    || editKeyWasDown) {
-                clearTransientUiState();
-            }
+        if (!isEnabled()) {
+            clearTransientUiState();
             return;
         }
         if (client.player != null) {
             ensureReady(false); // Loads outside SkyBlock before the first key press or click needs it.
+            announceNewLayout(client);
         }
         if (!(client.gui.screen() instanceof AbstractContainerScreen<?>)) {
-            if (pendingBindSlot != null
-                    || pressAnchorSlot != null
-                    || swallowedEditPress
-                    || contextHoveredSlot != null
-                    || editKeyWasDown) {
-                clearTransientUiState();
-            }
+            clearTransientUiState();
             return;
         }
         boolean down = isEditKeyDown();
@@ -376,10 +522,6 @@ public final class SlotManager {
             HudFeedback.showOverlay("skyblock_enhancements.slotlock.waiting_profile");
         }
         return false;
-    }
-
-    static boolean isHotbarSlot(int containerSlot) {
-        return containerSlot >= 0 && containerSlot <= 8;
     }
 
     public static void clearTransientUiState() {

@@ -21,9 +21,13 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.RunCommand;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ShortcutButton;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchSlotLayout;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.picker.ChoicePickerScreen;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotLayout;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotLayoutList;
+import com.github.kd_gaming1.skyblockenhancements.feature.slotmanage.SlotManager;
 import com.github.kdgaming0.enhancedui.UiTheme;
 import com.github.kdgaming0.enhancedui.layout.UiScrollArea;
 import com.github.kdgaming0.enhancedui.layout.UiSidebar;
@@ -33,6 +37,7 @@ import com.github.kdgaming0.enhancedui.widget.UiButton.Variant;
 import com.github.kdgaming0.enhancedui.widget.UiSegmentedControl.Segment;
 import com.github.kdgaming0.enhancedui.widget.UiStepper;
 import com.github.kdgaming0.enhancedui.widget.UiTextField;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -54,6 +59,7 @@ final class ButtonInspector {
         COPY_TEXT,
         OPEN_URL,
         SWITCH_PRESET,
+        SWITCH_SLOT_LAYOUT,
         OPEN_SCREEN,
         TOGGLE_SETTING
     }
@@ -200,6 +206,9 @@ final class ButtonInspector {
                                     preset.id().equals(presetId),
                                     () -> setAction(new SwitchPreset(preset.id()))))
                             .toList());
+            case SwitchSlotLayout(var layoutId) -> builder.dropdown(
+                    orMissing(slotLayoutName(layoutId), "missing_slot_layout"), "value.switch_slot_layout",
+                    () -> slotLayoutItems(layoutId));
             case OpenScreen(var target) -> builder.picker(
                     orMissing(ButtonScreens.label(target), "missing_screen", target), "value.open_screen",
                     () -> openScreenPicker(target));
@@ -218,6 +227,29 @@ final class ButtonInspector {
     private Component presetName(String presetId) {
         String name = session.presetDisplayName(presetId);
         return name != null ? Component.literal(name) : null;
+    }
+
+    private static Component slotLayoutName(String layoutId) {
+        if (SlotLayoutList.NEXT.equals(layoutId)) {
+            return text("next_slot_layout");
+        }
+        String name = SlotManager.layoutName(layoutId);
+        return name != null ? Component.literal(name) : null;
+    }
+
+    private List<Item> slotLayoutItems(String current) {
+        List<Item> items = new ArrayList<>();
+        for (SlotLayout layout : SlotManager.layouts()) {
+            items.add(choice(
+                    Component.literal(layout.name()),
+                    layout.id().equals(current),
+                    () -> setAction(new SwitchSlotLayout(layout.id()))));
+        }
+        items.add(choice(
+                text("next_slot_layout"),
+                SlotLayoutList.NEXT.equals(current),
+                () -> setAction(new SwitchSlotLayout(SlotLayoutList.NEXT))).withDivider());
+        return items;
     }
 
     private static Component orMissing(Component name, String key, Object... args) {
@@ -526,6 +558,7 @@ final class ButtonInspector {
             case CopyText _ -> ActionKind.COPY_TEXT;
             case OpenUrl _ -> ActionKind.OPEN_URL;
             case SwitchPreset _ -> ActionKind.SWITCH_PRESET;
+            case SwitchSlotLayout _ -> ActionKind.SWITCH_SLOT_LAYOUT;
             case OpenScreen _ -> ActionKind.OPEN_SCREEN;
             case ToggleSetting _ -> ActionKind.TOGGLE_SETTING;
             case UnknownAction _ -> ActionKind.NONE;
@@ -539,6 +572,7 @@ final class ButtonInspector {
             case COPY_TEXT -> new CopyText("{player}");
             case OPEN_URL -> new OpenUrl("https://wiki.hypixel.net");
             case SWITCH_PRESET -> new SwitchPreset(session.firstOtherPresetId());
+            case SWITCH_SLOT_LAYOUT -> new SwitchSlotLayout(SlotLayoutList.NEXT);
             case OPEN_SCREEN -> new OpenScreen(ButtonScreens.CONFIG);
             case TOGGLE_SETTING -> new ToggleSetting(ButtonSettings.DEFAULT);
         };

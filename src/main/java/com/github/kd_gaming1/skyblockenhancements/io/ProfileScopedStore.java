@@ -44,6 +44,9 @@ public abstract class ProfileScopedStore {
 
     protected abstract void clearMemory();
 
+    /** Called after every load that worked, also if there was no file yet and {@link #readFrom} was not called. */
+    protected void onLoaded() {}
+
     /** Marks this store as having unsaved changes. */
     protected final void markDirty() {
         dirty = true;
@@ -121,7 +124,9 @@ public abstract class ProfileScopedStore {
         JsonObject root = snapshot.root();
         if (root == null) {
             loaded = snapshot.loadedWhenNoRoot();
-            if (!loaded) {
+            if (loaded) {
+                onLoaded();
+            } else {
                 onLoadFailed(snapshot.file());
             }
             return;
@@ -141,6 +146,7 @@ public abstract class ProfileScopedStore {
         }
 
         loaded = true;
+        onLoaded();
     }
 
     private void onLoadFailed(Path file) {

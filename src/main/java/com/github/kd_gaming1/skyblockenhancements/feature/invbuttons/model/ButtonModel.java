@@ -490,7 +490,8 @@ public final class ButtonModel {
     // ── Actions ────────────────────────────────────────────────────────────────
 
     public sealed interface ButtonAction
-            permits RunCommand, CopyText, OpenUrl, SwitchPreset, OpenScreen, ToggleSetting, UnknownAction {
+            permits RunCommand, CopyText, OpenUrl, SwitchPreset, SwitchSlotLayout, OpenScreen, ToggleSetting,
+                    UnknownAction {
 
         default boolean isSupported() {
             return true;
@@ -518,6 +519,13 @@ public final class ButtonModel {
     public record SwitchPreset(String presetId) implements ButtonAction {
         public SwitchPreset {
             presetId = presetId != null ? presetId : "";
+        }
+    }
+
+    /** {@code layoutId} can also be {@code SlotLayoutList.NEXT}. */
+    public record SwitchSlotLayout(String layoutId) implements ButtonAction {
+        public SwitchSlotLayout {
+            layoutId = layoutId != null ? layoutId : "";
         }
     }
 

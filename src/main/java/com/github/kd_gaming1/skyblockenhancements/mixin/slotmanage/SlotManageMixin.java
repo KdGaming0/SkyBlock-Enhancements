@@ -125,6 +125,7 @@ public abstract class SlotManageMixin {
             } finally {
                 sbe$performingBoundSwap = false;
             }
+            SlotManager.onSwapped(source.getContainerSlot());
             cir.setReturnValue(true);
         } else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (SlotManager.unbindSlot(slot)) {

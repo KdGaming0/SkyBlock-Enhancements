@@ -37,18 +37,16 @@ public final class SlotOverlayRenderer {
 
     private static final int OUTLINE_ALPHA = 0xCC;
     private static final int LOCK_TINT_ALPHA = 0x24;
-    private static final int LINE_ALPHA_FULL = 0xEE;
-    private static final int LINE_ALPHA_DIM = 0x4D;
-    private static final int PENDING_RGB = 0x00FFFF;
-    private static final int VALID_TARGET_RGB = 0x55FF55;
+    public static final int LINE_ALPHA_FULL = 0xEE;
+    /** How much is left of the opacity of a line that is not in focus. */
+    private static final float DIMMED = 0.32f;
+    public static final int PENDING_RGB = 0x00FFFF;
+    public static final int VALID_TARGET_RGB = 0x55FF55;
     private static final int FALLBACK_RGB = 0xFFFF00;
     private static final int LOCK_FALLBACK_RGB = 0xFF5555;
 
-    private static final int INVENTORY_SLOT_COUNT = 41;
-    private static final int HOTBAR_SLOT_COUNT = 9;
-
     // Reusable per-frame containerSlot -> Slot lookup table (cleared after renderLines).
-    private static final Slot[] INVENTORY_SLOTS = new Slot[INVENTORY_SLOT_COUNT];
+    private static final Slot[] INVENTORY_SLOTS = new Slot[LayoutSlots.SLOTS];
 
     // 2-way set-associative identity cache (64 sets x 2 ways = 128 entries) from ItemLore -> rarity RGB (-1 = none).
     private static final int RARITY_CACHE_SET_MASK = 63;
@@ -62,11 +60,11 @@ public final class SlotOverlayRenderer {
     private static String cachedLockTintHex;
     private static int cachedLockTintArgb;
     private static String cachedSourceHex;
-    private static int cachedSourceRgb;
+    private static int cachedSourceArgb;
     private static String cachedTargetHex;
-    private static int cachedTargetRgb;
+    private static int cachedTargetArgb;
     private static String cachedLineHex;
-    private static int cachedLineRgb;
+    private static int cachedLineArgb;
 
     // Frame-hoisted state for batch slot rendering (prepareSlotFrame -> renderPreparedSlot).
     private static boolean frameLockEnabled;
@@ -102,7 +100,7 @@ public final class SlotOverlayRenderer {
         if (frameLockEnabled) {
             frameShowLockTint = SkyblockEnhancementsConfig.showLockedSlotTint;
             if (frameShowLockTint) {
-                frameLockTintArgb = cachedLockTintArgb();
+                frameLockTintArgb = lockTintArgb();
             }
             frameLockSprite = lockSprite();
         }
@@ -114,7 +112,8 @@ public final class SlotOverlayRenderer {
             } else {
                 frameActiveAnchor = -1;
             }
-            frameShowBoundOutlines = SlotManager.hasAnyBindingsUnchecked() && boundOutlinesVisible();
+            frameShowBoundOutlines = SlotManager.hasAnyBindingsUnchecked()
+                    && isVisible(SkyblockEnhancementsConfig.slotBindOutlineVisibility);
             if (frameActiveAnchor < 0 && !frameShowBoundOutlines) {
                 frameBindEnabled = false;
             }
@@ -144,18 +143,18 @@ public final class SlotOverlayRenderer {
                 if (frameActiveAnchor == containerSlot) {
                     graphics.outline(x, y, 16, 16, (framePulseAlpha << 24) | PENDING_RGB);
                     drewActiveOutline = true;
-                } else if (slot == hoveredSlot && isOppositeSide(frameActiveAnchor, containerSlot)) {
+                } else if (slot == hoveredSlot && LayoutSlots.areOpposite(frameActiveAnchor, containerSlot)) {
                     graphics.outline(x, y, 16, 16, (0xEE << 24) | VALID_TARGET_RGB);
                     drewActiveOutline = true;
                 }
             }
             if (!drewActiveOutline && frameShowBoundOutlines) {
                 if (SlotManager.hasBindingForSourceUnchecked(containerSlot)) {
-                    int rgb = resolveSlotRgb(slot, true);
-                    graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+                    int argb = resolveSlotColor(slot, true);
+                    graphics.outline(x, y, 16, 16, argb);
                 } else if (SlotManager.isHotbarBoundUnchecked(containerSlot)) {
-                    int rgb = resolveSlotRgb(slot, false);
-                    graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+                    int argb = resolveSlotColor(slot, false);
+                    graphics.outline(x, y, 16, 16, argb);
                 }
             }
         }
@@ -201,7 +200,7 @@ public final class SlotOverlayRenderer {
         if (SkyblockEnhancementsConfig.enableSlotLocking
                 && SkyblockEnhancementsConfig.showLockedSlotTint
                 && SlotManager.isLockedUnchecked(containerSlot)) {
-            graphics.fill(x, y, x + 16, y + 16, cachedLockTintArgb());
+            graphics.fill(x, y, x + 16, y + 16, lockTintArgb());
         }
 
         if (!inInventory || !SkyblockEnhancementsConfig.enableSlotBinding) {
@@ -214,21 +213,22 @@ public final class SlotOverlayRenderer {
                 graphics.outline(x, y, 16, 16, (pulseAlpha() << 24) | PENDING_RGB);
                 return;
             }
-            if (slot == hoveredSlot && isOppositeSide(activeAnchor, containerSlot)) {
+            if (slot == hoveredSlot && LayoutSlots.areOpposite(activeAnchor, containerSlot)) {
                 graphics.outline(x, y, 16, 16, (0xEE << 24) | VALID_TARGET_RGB);
                 return;
             }
         }
 
-        if (!SlotManager.hasAnyBindingsUnchecked() || !boundOutlinesVisible()) {
+        if (!SlotManager.hasAnyBindingsUnchecked()
+                || !isVisible(SkyblockEnhancementsConfig.slotBindOutlineVisibility)) {
             return;
         }
         if (SlotManager.hasBindingForSourceUnchecked(containerSlot)) {
-            int rgb = resolveSlotRgb(slot, true);
-            graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+            int argb = resolveSlotColor(slot, true);
+            graphics.outline(x, y, 16, 16, argb);
         } else if (SlotManager.isHotbarBoundUnchecked(containerSlot)) {
-            int rgb = resolveSlotRgb(slot, false);
-            graphics.outline(x, y, 16, 16, (OUTLINE_ALPHA << 24) | rgb);
+            int argb = resolveSlotColor(slot, false);
+            graphics.outline(x, y, 16, 16, argb);
         }
     }
 
@@ -245,7 +245,8 @@ public final class SlotOverlayRenderer {
             return;
         }
 
-        boolean showSavedLines = SlotManager.hasAnyBindingsUnchecked() && shouldRenderSavedLines(hoveredSlot);
+        boolean showSavedLines = SlotManager.hasAnyBindingsUnchecked()
+                && isVisible(SkyblockEnhancementsConfig.slotBindLineVisibility);
         Integer rawAnchor = SlotManager.getActiveBindAnchorSlot();
         Integer activeAnchor = (rawAnchor != null
                         && (SlotManager.isEditKeyDown() || SlotManager.hasSwallowedEditPress()))
@@ -277,7 +278,7 @@ public final class SlotOverlayRenderer {
             Slot slot = slots.get(i);
             if (slot.container instanceof Inventory) {
                 int idx = slot.getContainerSlot();
-                if (idx >= 0 && idx < INVENTORY_SLOT_COUNT) {
+                if (idx >= 0 && idx < LayoutSlots.SLOTS) {
                     INVENTORY_SLOTS[idx] = slot;
                 }
             }
@@ -291,15 +292,14 @@ public final class SlotOverlayRenderer {
         boolean hoverMatchesAnyBind = hoveredContainerSlot >= 0
                 && (SlotManager.hasBindingForSourceUnchecked(hoveredContainerSlot)
                         || SlotManager.isHotbarBoundUnchecked(hoveredContainerSlot));
-        boolean hoverOnly = SkyblockEnhancementsConfig.slotBindLineVisibility == SlotBindLineVisibility.HOVER_ONLY;
-        SlotBindLineStyle style = SkyblockEnhancementsConfig.slotBindLineStyle != null
-                ? SkyblockEnhancementsConfig.slotBindLineStyle
-                : SlotBindLineStyle.STRAIGHT;
+        boolean hoverOnly = SkyblockEnhancementsConfig.slotBindHoveredLines;
+        boolean gradient = SkyblockEnhancementsConfig.slotBindGradientLines;
+        SlotLineShape shape = SlotLineShape.fromConfig();
 
         // Draw dimmed background lines first, then focused lines on top.
         for (int pass = 0; pass < 2; pass++) {
             boolean focusPass = (pass == 1);
-            for (int srcIdx = HOTBAR_SLOT_COUNT; srcIdx < INVENTORY_SLOT_COUNT; srcIdx++) {
+            for (int srcIdx = LayoutSlots.HOTBAR_SLOTS; srcIdx < LayoutSlots.SLOTS; srcIdx++) {
                 int dstIdx = SlotManager.getBindingPrimitiveUnchecked(srcIdx);
                 if (dstIdx < 0) {
                     continue;
@@ -320,14 +320,15 @@ public final class SlotOverlayRenderer {
                     continue;
                 }
 
-                int rgb = resolveLineRgb(source, target);
-                int alpha = focused ? LINE_ALPHA_FULL : LINE_ALPHA_DIM;
+                int sourceArgb = gradient ? resolveSlotColor(source, true) : resolveLineColor(source, target);
+                int targetArgb = gradient ? resolveSlotColor(target, false) : sourceArgb;
                 SlotLineRenderer.drawSlotToSlot(
                         graphics,
                         source.x, source.y,
                         target.x, target.y,
-                        (alpha << 24) | rgb,
-                        style);
+                        focused ? sourceArgb : dimmed(sourceArgb),
+                        focused ? targetArgb : dimmed(targetArgb),
+                        shape);
             }
         }
     }
@@ -338,55 +339,67 @@ public final class SlotOverlayRenderer {
             int mouseX, int mouseY,
             Slot hoveredSlot,
             int anchorSlotIndex) {
-        Slot anchor = (anchorSlotIndex >= 0 && anchorSlotIndex < INVENTORY_SLOT_COUNT)
+        Slot anchor = (anchorSlotIndex >= 0 && anchorSlotIndex < LayoutSlots.SLOTS)
                 ? INVENTORY_SLOTS[anchorSlotIndex]
                 : null;
         if (anchor == null) {
             return;
         }
         int alpha = pulseAlpha();
+        SlotLineShape shape = SlotLineShape.fromConfig();
         if (hoveredSlot != null
                 && hoveredSlot.container instanceof Inventory
-                && isOppositeSide(anchorSlotIndex, hoveredSlot.getContainerSlot())) {
+                && LayoutSlots.areOpposite(anchorSlotIndex, hoveredSlot.getContainerSlot())) {
             SlotLineRenderer.drawSlotToSlot(
                     graphics,
                     anchor.x, anchor.y,
                     hoveredSlot.x, hoveredSlot.y,
                     (alpha << 24) | VALID_TARGET_RGB,
-                    SkyblockEnhancementsConfig.slotBindLineStyle);
+                    (alpha << 24) | VALID_TARGET_RGB,
+                    shape);
         } else {
             SlotLineRenderer.drawSlotToPoint(
                     graphics,
                     anchor.x, anchor.y,
                     mouseX - leftPos, mouseY - topPos,
-                    (alpha << 24) | PENDING_RGB);
+                    (alpha << 24) | PENDING_RGB,
+                    shape);
         }
     }
 
-    private static int resolveSlotRgb(Slot slot, boolean isSource) {
-        if (SkyblockEnhancementsConfig.slotBindMatchItemRarity) {
-            int rarityRgb = cachedRarityRgb(slot.getItem());
-            if (rarityRgb >= 0) {
-                return rarityRgb;
-            }
-        }
-        return isSource ? cachedSourceRgb() : cachedTargetRgb();
+    public static int dimmed(int argb) {
+        return withRgb(Math.round((argb >>> 24) * DIMMED) << 24, argb);
     }
 
-    private static int resolveLineRgb(Slot source, Slot target) {
-        if (SkyblockEnhancementsConfig.slotBindMatchItemRarity) {
-            int sourceRgb = cachedRarityRgb(source.getItem());
-            if (sourceRgb >= 0) {
-                return sourceRgb;
-            }
-            int targetRgb = cachedRarityRgb(target.getItem());
-            if (targetRgb >= 0) {
-                return targetRgb;
-            }
-        }
-        return cachedLineRgb();
+    /** The opacity of one color with another color. */
+    private static int withRgb(int argb, int rgb) {
+        return argb & 0xFF000000 | rgb & 0xFFFFFF;
     }
 
+    private static int resolveSlotColor(Slot slot, boolean isSource) {
+        return withRarity(
+                isSource ? sourceArgb() : targetArgb(),
+                slot.getItem(),
+                SkyblockEnhancementsConfig.slotBindMatchItemRarity);
+    }
+
+    private static int resolveLineColor(Slot source, Slot target) {
+        return lineColor(
+                lineArgb(), source.getItem(), target.getItem(), SkyblockEnhancementsConfig.slotBindMatchItemRarity);
+    }
+
+    /** {@code color}, or the rarity color of the item with the same opacity if it has one and they are to match. */
+    public static int withRarity(int color, ItemStack stack, boolean matchRarity) {
+        int rarityRgb = matchRarity ? cachedRarityRgb(stack) : -1;
+        return rarityRgb >= 0 ? withRgb(color, rarityRgb) : color;
+    }
+
+    /** For a line without a gradient. The rarity of the item in the inventory slot goes first. */
+    public static int lineColor(int color, ItemStack source, ItemStack target, boolean matchRarity) {
+        return withRarity(withRarity(color, target, matchRarity), source, matchRarity);
+    }
+
+    /** The color of the SkyBlock rarity of an item, or -1 if it has none. */
     private static int cachedRarityRgb(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return -1;
@@ -423,7 +436,9 @@ public final class SlotOverlayRenderer {
         return rgb;
     }
 
-    private static int cachedLockTintArgb() {
+    // Colors in the config have no opacity until they are changed in the editor, and get the usual one then.
+
+    static int lockTintArgb() {
         String hex = SkyblockEnhancementsConfig.lockedSlotTintColor;
         if (!Objects.equals(hex, cachedLockTintHex)) {
             cachedLockTintHex = hex;
@@ -432,48 +447,52 @@ public final class SlotOverlayRenderer {
         return cachedLockTintArgb;
     }
 
-    private static int cachedSourceRgb() {
+    static int sourceArgb() {
         String hex = SkyblockEnhancementsConfig.slotBindSourceColor;
         if (!Objects.equals(hex, cachedSourceHex)) {
             cachedSourceHex = hex;
-            cachedSourceRgb = ColorUtil.parseRgb(hex, FALLBACK_RGB);
+            cachedSourceArgb = ColorUtil.parseArgb(hex, OUTLINE_ALPHA, FALLBACK_RGB);
         }
-        return cachedSourceRgb;
+        return cachedSourceArgb;
     }
 
-    private static int cachedTargetRgb() {
+    static int targetArgb() {
         String hex = SkyblockEnhancementsConfig.slotBindTargetColor;
         if (!Objects.equals(hex, cachedTargetHex)) {
             cachedTargetHex = hex;
-            cachedTargetRgb = ColorUtil.parseRgb(hex, FALLBACK_RGB);
+            cachedTargetArgb = ColorUtil.parseArgb(hex, OUTLINE_ALPHA, FALLBACK_RGB);
         }
-        return cachedTargetRgb;
+        return cachedTargetArgb;
     }
 
-    private static int cachedLineRgb() {
+    static int lineArgb() {
         String hex = SkyblockEnhancementsConfig.slotBindLineColor;
         if (!Objects.equals(hex, cachedLineHex)) {
             cachedLineHex = hex;
-            cachedLineRgb = ColorUtil.parseRgb(hex, FALLBACK_RGB);
+            cachedLineArgb = ColorUtil.parseArgb(hex, LINE_ALPHA_FULL, FALLBACK_RGB);
         }
-        return cachedLineRgb;
+        return cachedLineArgb;
     }
 
-    private static boolean shouldRenderSavedLines(Slot hoveredSlot) {
-        SlotBindLineVisibility visibility = SkyblockEnhancementsConfig.slotBindLineVisibility;
+    /** {@code visibility} is null if the config has a value it does not know. */
+    private static boolean isVisible(SlotBindVisibility visibility) {
         if (visibility == null) {
             return false;
         }
         return switch (visibility) {
             case ALWAYS -> true;
-            case ACTIVE_ONLY -> SlotManager.isEditKeyDown() || SlotManager.isShiftDown();
-            case HOVER_ONLY -> hoveredSlot != null && hoveredSlot.container instanceof Inventory;
+            case ACTIVE_ONLY -> SlotManager.isEditKeyHeld() || SlotManager.isShiftDown();
+            case KEY_ONLY -> SlotManager.isEditKeyHeld();
+            case SHIFT_ONLY -> SlotManager.isShiftDown();
             case HIDDEN -> false;
         };
     }
 
     private static Identifier lockSprite() {
-        LockCornerPosition corner = SkyblockEnhancementsConfig.lockCornerPosition;
+        return lockSprite(SkyblockEnhancementsConfig.lockCornerPosition);
+    }
+
+    public static Identifier lockSprite(LockCornerPosition corner) {
         if (corner == null) {
             return LOCK_SPRITE_TOP_LEFT;
         }
@@ -483,22 +502,6 @@ public final class SlotOverlayRenderer {
             case BOTTOM_LEFT -> LOCK_SPRITE_BOTTOM_LEFT;
             case BOTTOM_RIGHT -> LOCK_SPRITE_BOTTOM_RIGHT;
         };
-    }
-
-    private static boolean boundOutlinesVisible() {
-        SlotBindOutlineVisibility visibility = SkyblockEnhancementsConfig.slotBindOutlineVisibility;
-        if (visibility == null) {
-            return false;
-        }
-        return switch (visibility) {
-            case ALWAYS -> true;
-            case ACTIVE_ONLY -> SlotManager.isEditKeyDown() || SlotManager.isShiftDown();
-            case HIDDEN -> false;
-        };
-    }
-
-    private static boolean isOppositeSide(int slotA, int slotB) {
-        return SlotManager.isHotbarSlot(slotA) != SlotManager.isHotbarSlot(slotB);
     }
 
     private static int pulseAlpha() {

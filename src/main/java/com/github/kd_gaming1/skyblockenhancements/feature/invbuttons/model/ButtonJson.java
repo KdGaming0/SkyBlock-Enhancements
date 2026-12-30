@@ -27,6 +27,7 @@ import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.Butto
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SkyblockIcon;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.StoreData;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchPreset;
+import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.SwitchSlotLayout;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.TitleMatch;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.ToggleSetting;
 import com.github.kd_gaming1.skyblockenhancements.feature.invbuttons.model.ButtonModel.UnknownAction;
@@ -224,6 +225,10 @@ public final class ButtonJson {
                     obj.addProperty("type", "switch_preset");
                     obj.addProperty("presetId", a.presetId());
                 }
+                case SwitchSlotLayout a -> {
+                    obj.addProperty("type", "switch_slot_layout");
+                    obj.addProperty("layoutId", a.layoutId());
+                }
                 case OpenScreen a -> {
                     obj.addProperty("type", "open_screen");
                     obj.addProperty("target", a.target());
@@ -251,6 +256,7 @@ public final class ButtonJson {
                 case "copy_text" -> new CopyText(getString(obj, "text", ""));
                 case "open_url" -> new OpenUrl(getString(obj, "url", ""));
                 case "switch_preset" -> new SwitchPreset(getString(obj, "presetId", ""));
+                case "switch_slot_layout" -> new SwitchSlotLayout(getString(obj, "layoutId", ""));
                 case "open_screen" -> new OpenScreen(getString(obj, "target", ""));
                 case "toggle_setting" -> new ToggleSetting(getString(obj, "setting", ""));
                 default -> new UnknownAction(type.isEmpty() ? "unknown" : type, obj);
